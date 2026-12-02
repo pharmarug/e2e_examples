@@ -209,11 +209,12 @@ function Div(el)
   local sas_tab = clone_all(sas)
   if sas_out then sas_tab:extend(sas_out) end
 
-  local tabs = {
+  -- must be a pandoc.List: newer Quarto calls tabs:map(...)
+  local tabs = pandoc.List({
     quarto.Tab({ title = "并排对比 Side by side", content = side }),
     quarto.Tab({ title = "SAS", content = sas_tab }),
     quarto.Tab({ title = "R", content = r }),
-  }
+  })
 
   return quarto.Tabset({
     level = 3,
