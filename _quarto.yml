@@ -79,9 +79,6 @@ website:
         contents:
           - workflow/qc.qmd
           - workflow/cheatsheet.qmd
-  page-footer:
-    left: "基于《SAS2R临床试验实战教程》· 使用 Quarto 构建"
-    right: "Powered by [pharmaverse](https://pharmaverse.org) & [NEST](https://github.com/insightsengineering)"
 
 filters:
   - filters/sas-r.lua
