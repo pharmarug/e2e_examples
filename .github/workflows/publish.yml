@@ -8,10 +8,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -24,13 +28,25 @@ jobs:
       # committed _freeze/ directory (execute: freeze: auto). Re-render
       # locally and commit _freeze/ whenever you change R chunks.
       - name: Render site
-        if: github.event_name == 'pull_request'
         uses: quarto-dev/quarto-actions/render@v2
 
-      - name: Render and publish to GitHub Pages (gh-pages branch)
+      - name: Upload site artifact
         if: github.event_name != 'pull_request'
-        uses: quarto-dev/quarto-actions/publish@v2
+        uses: actions/upload-pages-artifact@v5
         with:
-          target: gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
