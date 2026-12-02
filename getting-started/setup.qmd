@@ -1,0 +1,329 @@
+---
+title: "环境搭建与第一个临床 R 脚本"
+subtitle: "Day 1 + Day 7 · 安装、项目结构、编码规范与可重复性"
+---
+
+## 学习目标
+
+搭建临床试验 R 开发环境，熟悉 RStudio 和 R 项目管理；写出第一个探索 SDTM 数据的 R 脚本，并建立临床 R 编程的规范和习惯（编码规范、`renv` 版本锁定、会话信息记录）。
+
+## 安装核心软件和包
+
+1. 安装 R：<https://cran.r-project.org/>
+2. 安装 RStudio：<https://posit.co/download/rstudio-desktop/>
+3. 在 R 控制台安装临床试验核心包。
+
+下面的安装代码只需运行一次，因此在本站中不执行（`eval: false`）。
+
+```{r}
+#| eval: false
+# Pharmaverse 核心包
+install.packages(c(
+  "admiral",         # ADaM 开发
+  "pharmaversesdtm", # 示例 SDTM 数据
+  "pharmaverseadam", # 示例 ADaM 数据
+  "sdtm.oak",        # SDTM 映射
+  "xportr",          # XPT 导出
+  "metacore",        # 元数据
+  "metatools",       # 元数据工具
+  "haven",           # 读写 SAS 文件
+  "diffdf"           # 数据集比对
+))
+
+# NEST 核心包
+install.packages(c(
+  "rtables",              # 表格引擎
+  "tern",                 # 统计分析函数
+  "rlistings",            # Listings
+  "formatters",           # 格式化工具
+  "chevron",              # 标准 TLG 模板
+  "teal",                 # 交互式分析框架
+  "teal.modules.clinical" # 临床 teal 模块
+))
+
+# 基础数据科学包
+install.packages(c(
+  "tidyverse", # dplyr / ggplot2 / tidyr 等
+  "lubridate", # 日期处理
+  "stringr",   # 字符串处理
+  "rmarkdown"  # 报告生成
+))
+```
+
+安装完成后，可以用 `packageVersion()` 确认版本（类似在 SAS 日志中确认产品版本）：
+
+```{r}
+pkgs <- c("admiral", "pharmaversesdtm", "xportr", "rtables", "tern")
+sapply(pkgs, function(p) as.character(packageVersion(p)))
+```
+
+## 创建 R 项目（对标 SAS Project）
+
+推荐的临床试验 R 项目目录结构如下。RStudio 的 `.Rproj` 文件把工作目录固定在项目根目录，作用类似 SAS 中统一的 `autoexec.sas` + `LIBNAME` 设定。
+
+```text
+study_abc123/
+├── study_abc123.Rproj    # RStudio 项目文件
+├── data/
+│   ├── raw/              # 原始数据（CRF 导出）
+│   ├── sdtm/             # SDTM 数据集 (.xpt)
+│   └── adam/             # ADaM 数据集 (.xpt)
+├── programs/
+│   ├── sdtm/             # SDTM 映射程序
+│   ├── adam/             # ADaM 推导程序
+│   └── tlf/              # TFL 产出程序
+├── output/
+│   ├── tables/           # 输出表格
+│   ├── figures/          # 输出图表
+│   └── listings/         # 输出列表
+├── metadata/             # define.xml 等元数据
+├── macros/               # 自定义函数（对应 SAS 宏库）
+└── validation/           # 验证和比对结果
+```
+
+SAS 用 `LIBNAME` 指向逻辑库；R 里没有逻辑库的概念，通常把路径存在变量里，读写时拼接文件名：
+
+::: {.sas-r}
+```sas
+/* autoexec.sas / setup.sas */
+%let root = /study_abc123;
+
+libname raw  "&root/data/raw";
+libname sdtm "&root/data/sdtm";
+libname adam "&root/data/adam";
+
+options mautosource sasautos=("&root/macros" sasautos);
+```
+
+```{r}
+# setup.R —— 在每个程序开头 source("programs/setup.R")
+root <- "study_abc123"   # 用 .Rproj 时可直接用相对路径
+path <- list(
+  raw  = file.path(root, "data", "raw"),
+  sdtm = file.path(root, "data", "sdtm"),
+  adam = file.path(root, "data", "adam")
+)
+# 相当于 SASAUTOS：加载自定义函数
+# invisible(lapply(list.files("macros", full.names = TRUE),
+#                  source))
+path$sdtm
+```
+:::
+
+## 第一个临床 R 脚本
+
+`pharmaversesdtm` 自带 CDISC Pilot 研究的 SDTM 数据，加载包后即可直接使用 `dm`、`ae`、`vs`、`ex`、`lb` 等数据集。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(pharmaversesdtm)
+
+dm <- pharmaversesdtm::dm   # Demographics
+ae <- pharmaversesdtm::ae   # Adverse Events
+vs <- pharmaversesdtm::vs   # Vital Signs
+ex <- pharmaversesdtm::ex   # Exposure
+lb <- pharmaversesdtm::lb   # Lab Results
+```
+
+::: {.callout-tip}
+## SAS 程序员提示
+`pharmaversesdtm` 自带 CDISC Pilot SDTM 数据，不需要自己准备测试数据。真实项目中，用 `haven::read_xpt()` / `haven::read_sas()` 读取 SAS 数据集，见 [SAS 数据集与 XPT](../sdtm/xpt.qmd)。
+:::
+
+### 数据集结构：PROC CONTENTS
+
+::: {.sas-r}
+```sas
+proc contents data=sdtm.dm varnum;
+run;
+
+/* 只要行列数 */
+proc sql;
+  select count(*) as nobs from sdtm.dm;
+quit;
+```
+
+```{r}
+dim(dm)          # 行数、列数
+names(dm)        # 变量名（按 VARNUM 顺序）
+str(dm[, 1:8])   # 类型 + 前几个值，类似 PROC CONTENTS
+```
+:::
+
+### 查看数据：PROC PRINT
+
+::: {.sas-r}
+```sas
+proc print data=sdtm.dm(obs=10) noobs;
+  var usubjid arm age sex race;
+run;
+```
+
+```{r}
+dm %>%
+  select(USUBJID, ARM, AGE, SEX, RACE) %>%
+  head(10)
+```
+:::
+
+### 描述统计：PROC MEANS
+
+`summary()` 对数值变量给出最小值、四分位数、均值和最大值；分组统计用 `group_by()` + `summarise()`。
+
+::: {.sas-r}
+```sas
+proc means data=sdtm.dm n mean std min median max maxdec=1;
+  var age;
+run;
+
+proc means data=sdtm.dm n mean std maxdec=1;
+  class arm;
+  var age;
+run;
+```
+
+```{r}
+summary(dm$AGE)
+
+dm %>%
+  group_by(ARM) %>%
+  summarise(
+    N    = n(),
+    MEAN = mean(AGE, na.rm = TRUE),
+    SD   = sd(AGE, na.rm = TRUE)
+  )
+```
+:::
+
+### 频数统计：PROC FREQ
+
+::: {.sas-r}
+```sas
+proc freq data=sdtm.dm;
+  tables arm;          /* 单向频数   */
+  tables sex*arm;      /* 交叉表     */
+run;
+
+proc freq data=sdtm.dm noprint;
+  tables arm*sex / out=cnt(drop=percent) list;
+run;
+```
+
+```{r}
+table(dm$ARM)               # 单向频数
+table(dm$SEX, dm$ARM)       # 交叉表
+dm %>% count(ARM, SEX)      # dplyr 方式，结果是数据框
+```
+:::
+
+::: {.callout-note}
+`table()` 返回的是 R 的表对象，适合快速查看；`count()` 返回数据框，适合继续加工（类似 `PROC FREQ ... OUT=`）。日常编程更推荐 `count()`。
+:::
+
+## 编码规范（Day 7）
+
+参考 pharmaverse 编程策略，临床 R 程序建议遵循：
+
+1. 脚本头部写明程序信息（与 SAS 程序头一致）；
+2. 统一使用 `<-` 赋值；
+3. CDISC 标准变量名用全大写（`USUBJID`），临时变量用蛇形命名（`temp_var`）；
+4. 管道操作符 `%>%` 每个动词换行；
+5. 每个数据步骤加注释说明推导逻辑；
+6. 注释中引用 SAP / 规格书的章节号。
+
+::: {.sas-r}
+```sas
+/*============================================================
+  Program : adsl.sas
+  Purpose : Create ADSL (Subject-Level Analysis Dataset)
+  Input   : sdtm.dm, sdtm.ex, sdtm.ds
+  Output  : adam.adsl (adsl.xpt)
+  Author  : Your Name
+  Date    : 2024-03-15
+  Version : 1.0
+============================================================*/
+
+data adsl;
+  set sdtm.dm;
+  /* Derive treatment variables per SAP Section 3.1 */
+  length trt01p trt01a $40 agegr1 $5;
+  trt01p = arm;
+  trt01a = actarm;
+
+  /* Derive age group per SAP Section 3.2 */
+  if . < age < 65 then agegr1 = '<65';
+  else if age >= 65 then agegr1 = '>=65';
+run;
+```
+
+```{r}
+# ============================================================
+# Program : adsl.R
+# Purpose : Create ADSL (Subject-Level Analysis Dataset)
+# Input   : sdtm.dm, sdtm.ex, sdtm.ds
+# Output  : adam.adsl (adsl.xpt)
+# Author  : Your Name
+# Date    : 2024-03-15
+# Version : 1.0
+# ============================================================
+
+adsl <- dm %>%
+  # Derive treatment variables per SAP Section 3.1
+  mutate(
+    TRT01P = ARM,
+    TRT01A = ACTARM
+  ) %>%
+  # Derive age group per SAP Section 3.2
+  mutate(
+    AGEGR1 = case_when(
+      AGE < 65  ~ "<65",
+      AGE >= 65 ~ ">=65"
+    )
+  )
+
+adsl %>% count(TRT01P, AGEGR1)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 中 `. < age < 65` 用来排除缺失值；R 的 `case_when()` 中 `NA < 65` 的结果是 `NA`（不是 `TRUE`），因此缺失年龄自然落入「未匹配」分支，得到 `NA`，不需要额外写缺失判断。
+:::
+
+## 环境管理与可重复性
+
+SAS 环境通常由服务器统一锁定版本；R 包更新频繁，需要在项目级别锁定包版本。`renv` 会在项目目录中生成 `renv.lock`，记录每个包的精确版本，别人拿到项目后一键恢复。
+
+```{r}
+#| eval: false
+# install.packages("renv")
+renv::init()      # 初始化项目级包管理（生成 renv/ 和 renv.lock）
+renv::snapshot()  # 锁定当前包版本到 renv.lock
+renv::restore()   # 在另一台机器 / 另一时间恢复锁定的版本
+```
+
+上面的代码会修改项目目录，所以本站不执行。会话信息则应在每个产出程序的末尾记录到日志中，这对于验证和重复性至关重要：
+
+::: {.sas-r}
+```sas
+/* 在日志中记录 SAS 版本与已安装产品 */
+%put NOTE: SAS version &sysvlong on &sysscpl;
+proc product_status;
+run;
+```
+
+```{r}
+sessionInfo()   # R 版本、操作系统、已加载包的版本
+```
+:::
+
+## 练习任务
+
+1. 安装所有核心包，确认无报错。
+2. 创建一个 RStudio 项目，建立推荐的目录结构。
+3. 加载 `pharmaversesdtm` 的 `dm`、`ae`、`vs` 数据集，用 `str()` 和 `summary()` 探索。
+4. 用 `haven::read_sas()` 读取一个真实 SAS 数据集（如果有的话）。
+5. 按规范重写 Day 1–6 的练习代码，加入头部信息和注释。
+6. 用 `renv` 初始化项目包管理。
+7. 回顾：列出 SAS → R 的 10 个核心对应关系。

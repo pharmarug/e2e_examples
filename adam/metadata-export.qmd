@@ -1,0 +1,450 @@
+---
+title: "元数据驱动编程与 XPT 导出"
+subtitle: "Day 5.2 / 6 / 14 · metacore · metatools · xportr · ADaM 主控脚本"
+---
+
+## 学习目标
+
+- 理解元数据驱动的编程思想：**规格书（spec / define.xml）是唯一的事实来源**，变量顺序、标签、长度、类型、编码表都从规格书读取，而不是在程序里硬编码。
+- 掌握 metacore（读入规格书）、metatools（按规格书检查和整理数据）、xportr（按规格书导出提交级 XPT）。
+- 把 ADSL → ADAE → ADVS → ADTTE 串成一个完整的 ADaM 生产流水线。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(haven)
+library(metacore)
+library(metatools)
+library(xportr)
+```
+
+## 1. metacore：把规格书变成 R 对象
+
+metacore 将 define.xml 或 Excel 规格书转化为一个 R 中的元数据对象，包含 6 张表：
+
+| 组件 | 内容 | SAS 中通常的来源 |
+|---|---|---|
+| `ds_spec` | 数据集元数据（名称、结构、标签） | spec 的 Datasets 页 |
+| `ds_vars` | 每个数据集包含哪些变量、顺序、主键 | spec 的 Variables 页 |
+| `var_spec` | 变量类型、长度、标签、格式 | 同上 |
+| `value_spec` | 值级元数据（如不同 PARAMCD 的 AVAL 定义） | Value Level 页 |
+| `derivations` | 推导方法文字说明 | Methods / Comments 页 |
+| `codelist` | 受控术语 / 编码字典 | Codelists 页 |
+
+metacore 自带 CDISC pilot 研究的 ADaM define.xml，可以直接读取：
+
+::: {.sas-r}
+```sas
+/* SAS：规格书通常是 Excel，用 PROC IMPORT 读入各个 sheet */
+proc import datafile="/project/specs/adam_spec.xlsx"
+            out=spec_vars dbms=xlsx replace;
+  sheet="Variables";
+run;
+
+proc import datafile="/project/specs/adam_spec.xlsx"
+            out=spec_cl dbms=xlsx replace;
+  sheet="Codelists";
+run;
+
+data spec_adsl;
+  set spec_vars;
+  where upcase(dataset) = 'ADSL';
+run;
+
+proc sort data=spec_adsl; by order; run;
+```
+
+```{r}
+# 实际项目：spec_to_metacore("specs/adam_spec.xlsx")
+#          或 define_to_metacore("define.xml")
+mc <- define_to_metacore(
+  metacore_example("ADaM_define_CDISC_pilot3.xml"),
+  verbose = "silent"
+)
+
+mc$ds_spec
+
+# 只取 ADSL 的规格（相当于 WHERE dataset = 'ADSL'）
+adsl_spec <- select_dataset(mc, "ADSL", verbose = "silent")
+
+adsl_spec$var_spec %>% head(4)
+```
+:::
+
+```{r}
+# 推导方法与编码表
+adsl_spec$derivations %>% head(3)
+get_control_term(adsl_spec, AGEGR1N)
+```
+
+::: {.callout-note}
+## 与原教程 / 旧版本的差异
+- metacore 0.3 中 `select_dataset()`、`spec_to_metacore()` 的 `quiet` 参数已弃用，改为 `verbose = "silent" / "message" / "warn"`。
+- metatools 0.2+ 中 `order_cols()`、`check_variables()` 等函数的 `dataset_name` 参数已弃用，需要先用 `select_dataset()` 得到单数据集的规格对象再传入。
+- metacore 0.3 中 `ds_vars` 表的 `keep` 列更名为 `mandatory`。
+:::
+
+## 2. metatools：按规格书整理和检查数据
+
+下面用 metatools 自带的 CDISC pilot ADSL（`metatools_example("adsl.xpt")`）模拟「我们推导好的 ADSL」。
+
+```{r}
+adsl <- read_xpt(metatools_example("adsl.xpt"))
+dim(adsl)
+```
+
+### 2.1 从编码字典生成数值变量
+
+`create_var_from_codelist()` 根据规格书中的 code/decode 对生成新变量——SAS 中通常是从 Codelists sheet 生成 `PROC FORMAT CNTLIN=` 的格式再 `INPUT()`。
+
+::: {.sas-r}
+```sas
+/* 由规格书的编码表生成 informat */
+data cntlin;
+  set spec_cl(where=(codelist = 'AGEGR1N'));
+  fmtname = 'AGEGR1N';
+  type    = 'I';             /* informat: decode -> code */
+  start   = decode;
+  label   = code;
+  keep fmtname type start label;
+run;
+
+proc format cntlin=cntlin; run;
+
+data adsl;
+  set adsl;
+  agegr1n = input(agegr1, agegr1n.);
+run;
+```
+
+```{r}
+adsl_cl <- adsl %>%
+  select(-AGEGR1N, -TRT01PN) %>%                  # 先删掉，再按规格书重建
+  create_var_from_codelist(adsl_spec, AGEGR1, AGEGR1N) %>%
+  create_var_from_codelist(adsl_spec, TRT01P, TRT01PN)
+
+adsl_cl %>% count(AGEGR1N, AGEGR1)
+adsl_cl %>% count(TRT01PN, TRT01P)
+```
+:::
+
+### 2.2 检查受控术语
+
+::: {.sas-r}
+```sas
+proc sql;
+  title "SEX values not in codelist";
+  select distinct a.sex
+  from adsl as a
+  where a.sex not in (select code from spec_cl
+                      where codelist = 'SEX');
+quit;
+```
+
+```{r}
+#| warning: true
+# 通过时返回数据本身；这里只看是否报错
+invisible(check_ct_col(adsl, adsl_spec, SEX))
+
+# 检查所有带编码表的变量；不符合的会给出警告
+bad <- get_bad_ct(adsl, adsl_spec, AGEGR2)
+bad
+```
+:::
+
+::: {.callout-note}
+`get_bad_ct()` 发现 pilot 数据中 `AGEGR2` 的取值是 `"18-64 years"` 等，而 define.xml 编码表中是 `"18-64"`——这正是元数据驱动检查要发现的「数据与规格书不一致」。生产环境中可以用 `check_ct_data(adsl, adsl_spec)` 一次检查全部变量。
+:::
+
+### 2.3 排列顺序、设置标签、检查变量
+
+::: {.sas-r}
+```sas
+/* 由规格书生成 ATTRIB 语句，实现「排序 + 标签 + 长度」 */
+data _null_;
+  set spec_adsl end=eof;
+  if _n_ = 1 then call execute('data adam.adsl; attrib');
+  call execute(catx(' ', variable,
+       cats('length=', ifc(type = 'text', '$', ''), length),
+       cats("label='", label, "'")));
+  if eof then call execute('; set adsl; run;');
+run;
+
+/* 检查多余 / 缺失变量 */
+proc contents data=adam.adsl out=cont(keep=name) noprint; run;
+
+proc sql;
+  title "Variables in data but not in spec";
+  select upcase(name) from cont
+  except select upcase(variable) from spec_adsl;
+  title "Variables in spec but not in data";
+  select upcase(variable) from spec_adsl
+  except select upcase(name) from cont;
+quit;
+```
+
+```{r}
+#| message: true
+adsl_meta <- adsl %>%
+  select(rev(names(adsl))) %>%          # 故意打乱顺序
+  order_cols(adsl_spec) %>%             # 按规格书排列变量顺序
+  set_variable_labels(adsl_spec) %>%    # 设置变量标签
+  check_variables(adsl_spec)            # 检查变量是否与规格书一致
+
+names(adsl_meta)[1:8]
+attr(adsl_meta$TRT01PN, "label")
+```
+:::
+
+如果数据中有多余的变量或缺少规格书中的变量，`check_variables()` 默认报错（`strict = TRUE`），设 `strict = FALSE` 时改为警告：
+
+```{r}
+#| warning: true
+adsl %>%
+  mutate(DUMMY = 1) %>%                  # 多余变量
+  select(-EOSSTT) %>%                    # 缺少变量
+  check_variables(adsl_spec, strict = FALSE) %>%
+  invisible()
+
+# drop_unspec_vars() 删除规格书中没有的变量（相当于 KEEP=）
+adsl %>%
+  mutate(DUMMY = 1, tmp_flag = "Y") %>%
+  drop_unspec_vars(adsl_spec) %>%
+  ncol()
+```
+
+::: {.callout-tip}
+## SAS 程序员提示
+元数据驱动编程 = SAS 的 define.xml + 自动化宏（`CALL EXECUTE` 生成 `ATTRIB`、`PROC SQL` 比对变量清单）。metacore 让规格书和代码紧密关联：规格书一改，重新运行即可，不需要手动同步程序里的 `LABEL` / `LENGTH` 语句。
+:::
+
+## 3. xportr：导出提交级 XPT 文件
+
+FDA / PMDA 电子提交要求 SAS Transport V5 格式：变量名 ≤ 8 字符、标签 ≤ 40 字符、字符长度 ≤ 200、数据集标签、正确的类型和显示格式。xportr 按规格书逐项设置并检查，最后写出 XPT。
+
+### 3.1 用 metacore 规格书驱动 xportr（推荐）
+
+::: {.sas-r}
+```sas
+/* 1) ATTRIB 设置长度 / 标签 / 格式（见上一节 CALL EXECUTE） */
+/* 2) 数据集标签 */
+proc datasets lib=adam nolist;
+  modify adsl(label='Subject-Level Analysis Dataset');
+quit;
+
+/* 3) 导出 V5 XPT */
+libname xptout xport "/project/submission/adam/adsl.xpt";
+
+proc copy in=adam out=xptout memtype=data;
+  select adsl;
+run;
+
+libname xptout clear;
+
+/* 或者使用 SAS 提供的宏（支持 V5/V8） */
+%loc2xpt(libref=adam, memlist=adsl,
+         filespec='/project/submission/adam/adsl.xpt',
+         format=V5);
+```
+
+```{r}
+#| message: true
+#| warning: true
+xpt_path <- file.path(tempdir(), "adsl.xpt")
+
+adsl %>%
+  xportr_metadata(adsl_spec, domain = "ADSL") %>%  # 绑定规格书
+  xportr_type() %>%       # 按规格书转换类型（字符 / 数值）
+  xportr_length() %>%     # 设置变量长度
+  xportr_label() %>%      # 设置变量标签
+  xportr_order() %>%      # 按规格书排列变量顺序
+  xportr_format() %>%     # 设置显示格式（如 DATE9.）
+  xportr_df_label() %>%   # 数据集标签
+  xportr_write(xpt_path)  # 写出 V5 XPT（含合规性检查）
+```
+
+```{r}
+# 读回验证（往返测试）
+chk <- read_xpt(xpt_path)
+attr(chk, "label")
+c(TRTSDT_format = attr(chk$TRTSDT, "format.sas"),
+  AGE_label     = attr(chk$AGE, "label"))
+```
+:::
+
+注意上面 `xportr_length()` 给出的警告：规格书中 `AGEGR2` 的长度是 5，但数据中的值（`"18-64 years"`）有 11 个字符——与 2.2 节 `get_bad_ct()` 发现的是同一个问题。在 SAS 中用 `ATTRIB` 指定更短的长度会直接截断数据（日志里只有一条 "Multiple lengths" 警告）；xportr 则不截断，而是加宽并提示，由程序员决定修数据还是改规格书。
+
+### 3.2 用 data.frame 规格书（原教程写法的修正版）
+
+没有 define.xml 时，也可以直接传一个 data.frame 作为规格书。xportr 默认识别的列名是 `dataset`、`variable`、`type`、`label`、`length`、`order`、`format`。
+
+::: {.sas-r}
+```sas
+data adsl_xpt;
+  attrib
+    STUDYID length=$12 label='Study Identifier'
+    USUBJID length=$20 label='Unique Subject Identifier'
+    SUBJID  length=$8  label='Subject Identifier for the Study'
+    SITEID  length=$4  label='Study Site Identifier'
+    ARM     length=$40 label='Description of Planned Arm'
+    TRT01P  length=$40 label='Planned Treatment for Period 01'
+    TRT01A  length=$40 label='Actual Treatment for Period 01'
+    AGE     length=8   label='Age'
+    AGEGR1  length=$10 label='Pooled Age Group 1'
+    SEX     length=$1  label='Sex'
+    RACE    length=$60 label='Race';
+  set adam.adsl(keep=studyid usubjid subjid siteid arm trt01p
+                     trt01a age agegr1 sex race);
+run;
+
+proc datasets lib=work nolist;
+  modify adsl_xpt(label='Subject-Level Analysis Dataset');
+quit;
+
+libname xptout xport "%sysfunc(pathname(work))/adsl2.xpt";
+proc copy in=work out=xptout memtype=data;
+  select adsl_xpt;
+run;
+```
+
+```{r}
+#| message: true
+vars <- c("STUDYID", "USUBJID", "SUBJID", "SITEID", "ARM",
+          "TRT01P", "TRT01A", "AGE", "AGEGR1", "SEX", "RACE")
+
+var_spec <- data.frame(
+  dataset  = "ADSL",
+  variable = vars,
+  type     = if_else(vars == "AGE", "numeric", "character"),
+  label    = c("Study Identifier", "Unique Subject Identifier",
+               "Subject Identifier for the Study",
+               "Study Site Identifier", "Description of Planned Arm",
+               "Planned Treatment for Period 01",
+               "Actual Treatment for Period 01", "Age",
+               "Pooled Age Group 1", "Sex", "Race"),
+  length   = c(12, 20, 8, 4, 40, 40, 40, 8, 10, 1, 60),
+  order    = seq_along(vars),
+  format   = NA_character_
+)
+
+ds_spec <- data.frame(
+  dataset = "ADSL",
+  label   = "Subject-Level Analysis Dataset"
+)
+
+pharmaverseadam::adsl %>%
+  select(all_of(vars)) %>%
+  xportr_type(var_spec, domain = "ADSL") %>%
+  xportr_length(var_spec, domain = "ADSL") %>%
+  xportr_label(var_spec, domain = "ADSL") %>%
+  xportr_order(var_spec, domain = "ADSL") %>%
+  xportr_format(var_spec, domain = "ADSL") %>%
+  xportr_df_label(ds_spec, domain = "ADSL") %>%
+  xportr_write(file.path(tempdir(), "adsl2.xpt"))
+
+str(read_xpt(file.path(tempdir(), "adsl2.xpt"))[, 1:4])
+```
+:::
+
+::: {.callout-note}
+## 原教程代码的修正
+1. 原教程的 `type = c(rep("character", 6), rep("numeric", 1), "character", rep("character", 2))` 只有 **10** 个元素，而变量有 11 个，并且把第 7 个变量 `TRT01A` 标成了 numeric、`AGE` 标成了 character——`data.frame()` 会直接报错。这里改为按变量名生成。
+2. `xportr_write(..., label = "...")` 的 `label` 参数在当前 xportr（0.5）中已经移除，数据集标签改用 `xportr_df_label()` 设置。
+3. 使用 data.frame 规格书时，需要通过 `domain = "ADSL"` 告诉 xportr 用哪个数据集的行（或先用 `xportr_metadata()` 统一设置）。
+4. 原教程的 `USUBJID` 标签 "Unique Subject ID"、`SUBJID` 标签 "Subject ID" 不是 CDISC 标准标签，已改为 ADaM IG 标准标签。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+xportr 确保导出的 XPT 文件符合 FDA / PMDA 电子提交的技术要求，包括 V5 格式、变量名/标签长度限制、类型一致性等。`xportr_length()` 发现数据中的值比规格书长度更长时会给出提示（类似 SAS 日志中的截断 WARNING），`xportr_write()` 写出前还会检查变量名和标签是否合规。
+:::
+
+## 4. ADaM 生产流水线：主控脚本
+
+ADaM 数据集之间有依赖关系，所有分析数据集都依赖 ADSL 的治疗和人群变量：
+
+```
+SDTM 域 → ADSL → ADAE / ADVS / ADLB / ADTTE
+              └──> 全部依赖 ADSL 的治疗和人群变量
+```
+
+因此主控脚本必须**先跑 ADSL**。在 SAS 中这就是一个 `%include` 驱动程序；在 R 中用 `source()`。
+
+下面的代码依赖项目目录中的 `programs/adam/*.R` 文件，在本网站中无法运行，所以设为 `eval: false`。
+
+::: {.sas-r}
+```sas
+/* run_adam.sas —— ADaM 主控程序 */
+%let root = /project/study01;
+options mprint mlogic symbolgen nofmterr;
+
+libname sdtm "&root/data/sdtm" access=readonly;
+libname adam "&root/data/adam";
+
+%macro run(pgm);
+  %put NOTE: ===== Running &pgm =====;
+  proc printto log="&root/logs/&pgm..log" new; run;
+  %include "&root/programs/adam/&pgm..sas";
+  proc printto; run;
+  %if &syserr > 4 %then %put ERROR: &pgm failed (syserr=&syserr);
+%mend run;
+
+%run(adsl);   /* 先 ADSL */
+%run(adae);   /* 再 ADAE */
+%run(advs);   /* 再 ADVS */
+%run(adlb);   /* 再 ADLB */
+%run(adtte);  /* 最后 ADTTE */
+
+/* 每个程序结尾导出 XPT：%loc2xpt(...) */
+%put NOTE: === All ADaM datasets created ===;
+```
+
+```{r}
+#| eval: false
+# run_adam.R —— ADaM 主控脚本
+programs <- c("adsl", "adae", "advs", "adlb", "adtte")
+
+cat("=== ADaM Production Pipeline ===\n")
+for (i in seq_along(programs)) {
+  pgm <- programs[i]
+  cat(sprintf("Step %d: %s...\n", i, toupper(pgm)))
+  # local = new.env(): 每个程序独立环境，避免对象互相污染
+  source(file.path("programs", "adam", paste0(pgm, ".R")),
+         local = new.env(), echo = FALSE)
+}
+cat("=== All ADaM datasets created ===\n")
+
+# 每个脚本结尾按规格书导出 XPT，例如 programs/adam/adsl.R 末尾：
+# adsl %>%
+#   xportr_metadata(adsl_spec, domain = "ADSL") %>%
+#   xportr_type() %>% xportr_length() %>% xportr_label() %>%
+#   xportr_order() %>% xportr_format() %>% xportr_df_label() %>%
+#   xportr_write("data/adam/adsl.xpt")
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+- `source(..., local = new.env())` 相当于每个 `%include` 都在一个干净的 WORK 库中运行，防止上一个程序残留的对象（如 `ae`、`tmp`）被下一个程序误用。
+- 下游程序（ADAE 等）应从 `data/adam/adsl.xpt`（或 `.rds`）**重新读入** ADSL，而不是依赖内存中的对象，这样单独重跑某个程序时结果一致——与 SAS 中从 `adam.adsl` 永久库读取是同一个道理。
+- 需要日志时可以用 `logrx::axecute("programs/adam/adsl.R")`，生成类似 SAS log 的运行记录（见 [QC 与工作流](../workflow/qc.qmd)）。
+:::
+
+## 练习任务
+
+**Day 5 / Day 6：**
+
+1. 了解 metacore 的对象结构，探索 `ds_spec`、`ds_vars`、`var_spec`、`value_spec`、`derivations`、`codelist` 各组件。
+2. 用 metatools 自动排列变量顺序和设置标签。
+3. 实现元数据驱动的变量检查，对比数据与规格书是否一致（`check_variables()`、`check_ct_data()`）。
+4. 用 xportr 导出一个简单的 data.frame 为 XPT 文件；做往返测试：R 读取 XPT → 修改 → 写回 XPT → 再读取验证标签和长度。
+
+**Day 14 第二周综合练习 —— 完整 ADaM 包开发：**
+
+1. 用 pharmaversesdtm 数据开发 ADSL（[ADSL](adsl.qmd)）。
+2. 开发 ADAE，含 TRTEMFL、严重程度、持续时间（[ADAE](adae.qmd)）。
+3. 开发 ADVS，含基线、变化值（[ADVS](advs.qmd)）。
+4. 开发 ADTTE，OS 参数（[ADTTE](adtte.qmd)）。
+5. 全部导出为 XPT 文件，并写一个主控脚本按顺序运行。
+6. 与 pharmaverseadam 示例数据做比对（`diffdf`）。
+7. 编写 ADaM 开发规范文档：变量命名规则、推导标准、QC 清单。

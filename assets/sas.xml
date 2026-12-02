@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language>
+<!-- Minimal SAS syntax for Quarto/Pandoc (skylighting) -->
+<language name="SAS" section="Scientific" version="1" kateversion="5.0" extensions="*.sas" casesensitive="0" author="sas2r site" license="MIT">
+  <highlighting>
+    <list name="steps">
+      <item>data</item>
+      <item>endsas</item>
+      <item>filename</item>
+      <item>footnote</item>
+      <item>footnote1</item>
+      <item>footnote2</item>
+      <item>libname</item>
+      <item>ods</item>
+      <item>ods_graphics</item>
+      <item>options</item>
+      <item>proc</item>
+      <item>quit</item>
+      <item>run</item>
+      <item>title</item>
+      <item>title1</item>
+      <item>title2</item>
+      <item>title3</item>
+    </list>
+    <list name="keywords">
+      <item>across</item>
+      <item>analysis</item>
+      <item>ancillary</item>
+      <item>and</item>
+      <item>array</item>
+      <item>atrisk</item>
+      <item>break</item>
+      <item>by</item>
+      <item>call</item>
+      <item>cards</item>
+      <item>chisq</item>
+      <item>cimport</item>
+      <item>class</item>
+      <item>close</item>
+      <item>cmh</item>
+      <item>column</item>
+      <item>compute</item>
+      <item>computed</item>
+      <item>contrast</item>
+      <item>copy</item>
+      <item>cport</item>
+      <item>datalines</item>
+      <item>dbms</item>
+      <item>define</item>
+      <item>delete</item>
+      <item>descending</item>
+      <item>display</item>
+      <item>do</item>
+      <item>drop</item>
+      <item>else</item>
+      <item>end</item>
+      <item>endcomp</item>
+      <item>eq</item>
+      <item>estimate</item>
+      <item>exact</item>
+      <item>exclude</item>
+      <item>file</item>
+      <item>first</item>
+      <item>format</item>
+      <item>freq</item>
+      <item>ge</item>
+      <item>group</item>
+      <item>gt</item>
+      <item>hazardratio</item>
+      <item>id</item>
+      <item>if</item>
+      <item>in</item>
+      <item>include</item>
+      <item>infile</item>
+      <item>informat</item>
+      <item>input</item>
+      <item>keep</item>
+      <item>label</item>
+      <item>last</item>
+      <item>le</item>
+      <item>length</item>
+      <item>list</item>
+      <item>listing</item>
+      <item>lsmeans</item>
+      <item>lt</item>
+      <item>merge</item>
+      <item>missing</item>
+      <item>model</item>
+      <item>modify</item>
+      <item>ne</item>
+      <item>nocol</item>
+      <item>nocum</item>
+      <item>nodup</item>
+      <item>nodupkey</item>
+      <item>nopercent</item>
+      <item>noprint</item>
+      <item>norow</item>
+      <item>not</item>
+      <item>nway</item>
+      <item>ods</item>
+      <item>of</item>
+      <item>or</item>
+      <item>order</item>
+      <item>otherwise</item>
+      <item>out</item>
+      <item>outfile</item>
+      <item>output</item>
+      <item>pdf</item>
+      <item>plots</item>
+      <item>put</item>
+      <item>rbreak</item>
+      <item>rename</item>
+      <item>replace</item>
+      <item>retain</item>
+      <item>return</item>
+      <item>risklimits</item>
+      <item>rtf</item>
+      <item>select</item>
+      <item>set</item>
+      <item>stop</item>
+      <item>strata</item>
+      <item>survival</item>
+      <item>table</item>
+      <item>tables</item>
+      <item>test</item>
+      <item>then</item>
+      <item>ties</item>
+      <item>time</item>
+      <item>to</item>
+      <item>transport</item>
+      <item>until</item>
+      <item>update</item>
+      <item>var</item>
+      <item>weight</item>
+      <item>when</item>
+      <item>where</item>
+      <item>while</item>
+      <item>xport</item>
+      <item>xpt</item>
+    </list>
+    <list name="procs">
+      <item>append</item>
+      <item>cimport</item>
+      <item>compare</item>
+      <item>contents</item>
+      <item>copy</item>
+      <item>cport</item>
+      <item>datasets</item>
+      <item>document</item>
+      <item>export</item>
+      <item>format</item>
+      <item>freq</item>
+      <item>glm</item>
+      <item>import</item>
+      <item>lifetest</item>
+      <item>logistic</item>
+      <item>means</item>
+      <item>mixed</item>
+      <item>npar1way</item>
+      <item>phreg</item>
+      <item>print</item>
+      <item>report</item>
+      <item>sgpanel</item>
+      <item>sgplot</item>
+      <item>sort</item>
+      <item>sql</item>
+      <item>summary</item>
+      <item>tabulate</item>
+      <item>template</item>
+      <item>transpose</item>
+      <item>ttest</item>
+      <item>univariate</item>
+    </list>
+    <list name="functions">
+      <item>abs</item>
+      <item>anyalpha</item>
+      <item>anydigit</item>
+      <item>call</item>
+      <item>cat</item>
+      <item>cats</item>
+      <item>catt</item>
+      <item>catx</item>
+      <item>ceil</item>
+      <item>coalesce</item>
+      <item>coalescec</item>
+      <item>compress</item>
+      <item>countw</item>
+      <item>date</item>
+      <item>datepart</item>
+      <item>day</item>
+      <item>dhms</item>
+      <item>dif</item>
+      <item>execute</item>
+      <item>exp</item>
+      <item>find</item>
+      <item>floor</item>
+      <item>hms</item>
+      <item>ifc</item>
+      <item>ifn</item>
+      <item>index</item>
+      <item>indexw</item>
+      <item>input</item>
+      <item>int</item>
+      <item>intck</item>
+      <item>intnx</item>
+      <item>lag</item>
+      <item>lag1</item>
+      <item>lag2</item>
+      <item>left</item>
+      <item>length</item>
+      <item>lengthn</item>
+      <item>log</item>
+      <item>lowcase</item>
+      <item>max</item>
+      <item>mdy</item>
+      <item>mean</item>
+      <item>min</item>
+      <item>missing</item>
+      <item>month</item>
+      <item>n</item>
+      <item>nmiss</item>
+      <item>propcase</item>
+      <item>put</item>
+      <item>right</item>
+      <item>round</item>
+      <item>scan</item>
+      <item>sqrt</item>
+      <item>strip</item>
+      <item>substr</item>
+      <item>sum</item>
+      <item>symget</item>
+      <item>symput</item>
+      <item>symputx</item>
+      <item>timepart</item>
+      <item>today</item>
+      <item>translate</item>
+      <item>tranwrd</item>
+      <item>trim</item>
+      <item>upcase</item>
+      <item>vname</item>
+      <item>vvalue</item>
+      <item>weekday</item>
+      <item>year</item>
+    </list>
+    <contexts>
+      <context name="Normal" attribute="Normal Text" lineEndContext="#stay">
+        <Detect2Chars attribute="Comment" context="BlockComment" char="/" char1="*"/>
+        <RegExpr attribute="Comment" context="LineComment" String="^\s*\*" />
+        <DetectChar attribute="String" context="SQString" char="'"/>
+        <DetectChar attribute="String" context="DQString" char="&quot;"/>
+        <RegExpr attribute="Macro" context="#stay" String="%[A-Za-z_]\w*"/>
+        <RegExpr attribute="Macro" context="#stay" String="&amp;[A-Za-z_]\w*\.?"/>
+        <RegExpr attribute="ControlFlow" context="#stay" String="\bproc\s+\w+" insensitive="true"/>
+        <keyword attribute="ControlFlow" context="#stay" String="steps"/>
+        <keyword attribute="Keyword" context="#stay" String="keywords"/>
+        <keyword attribute="Function" context="#stay" String="functions"/>
+        <RegExpr attribute="Decimal" context="#stay" String="\b\d+(\.\d+)?\b"/>
+      </context>
+      <context name="BlockComment" attribute="Comment" lineEndContext="#stay">
+        <Detect2Chars attribute="Comment" context="#pop" char="*" char1="/"/>
+      </context>
+      <context name="LineComment" attribute="Comment" lineEndContext="#stay">
+        <DetectChar attribute="Comment" context="#pop" char=";"/>
+      </context>
+      <context name="SQString" attribute="String" lineEndContext="#stay">
+        <DetectChar attribute="String" context="#pop" char="'"/>
+      </context>
+      <context name="DQString" attribute="String" lineEndContext="#stay">
+        <DetectChar attribute="String" context="#pop" char="&quot;"/>
+      </context>
+    </contexts>
+    <itemDatas>
+      <itemData name="Normal Text" defStyleNum="dsNormal"/>
+      <itemData name="Keyword" defStyleNum="dsKeyword"/>
+      <itemData name="ControlFlow" defStyleNum="dsControlFlow"/>
+      <itemData name="Function" defStyleNum="dsFunction"/>
+      <itemData name="Macro" defStyleNum="dsPreprocessor"/>
+      <itemData name="Decimal" defStyleNum="dsDecVal"/>
+      <itemData name="String" defStyleNum="dsString"/>
+      <itemData name="Comment" defStyleNum="dsComment"/>
+    </itemDatas>
+  </highlighting>
+  <general>
+    <comments>
+      <comment name="multiLine" start="/*" end="*/"/>
+    </comments>
+    <keywords casesensitive="0"/>
+  </general>
+</language>

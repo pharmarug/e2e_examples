@@ -1,0 +1,17 @@
+# Quarto build output / cache
+/_site/
+/.quarto/
+*_files/
+
+# Large generated data (recreate with: Rscript sas-run/export_data.R)
+sas-run/data/
+
+# Source tutorial PDF (not needed to build the site)
+*.pdf
+
+# Misc
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+.DS_Store

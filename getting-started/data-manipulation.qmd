@@ -1,0 +1,187 @@
+---
+title: "dplyr 数据操作 —— SAS DATA 步的 R 版"
+subtitle: "Day 2 · filter / select / mutate / arrange / summarise"
+---
+
+## 学习目标
+
+掌握 dplyr 五大动词，用管道操作符 `%>%` 处理临床数据。下面每个示例都给出了 **SAS** 与 **R** 完成同一件事的代码，可以在标签页之间切换，或在「并排对比」中同时查看。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(pharmaversesdtm)
+
+dm <- pharmaversesdtm::dm
+ae <- pharmaversesdtm::ae
+vs <- pharmaversesdtm::vs
+```
+
+## 管道操作符 + 五大动词
+
+| SAS | dplyr | 作用 |
+|---|---|---|
+| `WHERE` / 子集 `IF` | `filter()` | 筛选行 |
+| `KEEP` / `DROP` | `select()` | 选择列 |
+| 赋值语句 / `IF-THEN-ELSE` | `mutate()` / `case_when()` | 新增或修改列 |
+| `PROC SORT` | `arrange()` | 排序 |
+| `PROC MEANS` / `PROC SUMMARY` | `group_by()` + `summarise()` | 汇总 |
+
+::: {.sas-r}
+```sas
+/* SAS 临床数据处理 */
+data dm_subset;
+  set sdtm.dm;
+  where arm ne 'Screen Failure' and age >= 18;
+  keep usubjid arm age sex race age_group;
+  length age_group $11;
+  if age >= 65 then age_group = 'Elderly';
+  else age_group = 'Non-Elderly';
+run;
+
+proc sort data=dm_subset;
+  by arm age;
+run;
+```
+
+```{r}
+# R dplyr 管道一气呵成
+dm_subset <- dm %>%
+  filter(ARM != "Screen Failure", AGE >= 18) %>%       # WHERE
+  select(USUBJID, ARM, AGE, SEX, RACE) %>%             # KEEP
+  mutate(
+    AGE_GROUP = if_else(AGE >= 65, "Elderly", "Non-Elderly")
+  ) %>%                                                # 新增列
+  arrange(ARM, AGE)                                    # PROC SORT
+
+head(dm_subset)
+```
+:::
+
+## 临床数据操作常用模式
+
+### 筛选 (WHERE)
+
+::: {.sas-r}
+```sas
+data itt;   set sdtm.dm; where arm ne 'Screen Failure'; run;
+data arms;  set sdtm.dm; where armcd in ('Pbo' 'Xan_Hi'); run;
+data sae;   set sdtm.ae; where aeser = 'Y'; run;
+```
+
+```{r}
+itt  <- dm %>% filter(ARM != "Screen Failure")          # 排除筛败
+arms <- dm %>% filter(ARMCD %in% c("Pbo", "Xan_Hi"))    # IN 运算
+sae  <- ae %>% filter(AESER == "Y")                     # 严重不良事件
+
+c(itt = nrow(itt), arms = nrow(arms), sae = nrow(sae))
+```
+:::
+
+### 新增 / 修改列 (多重 IF-THEN-ELSE)
+
+::: {.sas-r}
+```sas
+data dm_agegr;
+  set sdtm.dm;
+  length agegr1 $5;
+  if      . < age < 65  then do; agegr1 = '<65';   agegr1n = 1; end;
+  else if 65 <= age < 75 then do; agegr1 = '65-74'; agegr1n = 2; end;
+  else if age >= 75      then do; agegr1 = '>=75';  agegr1n = 3; end;
+run;
+
+proc freq data=dm_agegr;
+  tables agegr1n*agegr1 / list nocum;
+run;
+```
+
+```{r}
+dm_agegr <- dm %>%
+  mutate(
+    AGEGR1 = case_when(
+      AGE < 65              ~ "<65",
+      AGE >= 65 & AGE < 75  ~ "65-74",
+      AGE >= 75             ~ ">=75",
+      TRUE                  ~ NA_character_
+    ),
+    AGEGR1N = case_when(
+      AGEGR1 == "<65"   ~ 1,
+      AGEGR1 == "65-74" ~ 2,
+      AGEGR1 == ">=75"  ~ 3
+    )
+  )
+
+dm_agegr %>% count(AGEGR1N, AGEGR1)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`case_when()` 是 SAS 多重 `IF-THEN-ELSE` 的完美替代，在 ADaM 推导中大量使用。条件按顺序判断，第一个为 `TRUE` 的分支生效，与 `ELSE IF` 链一致。
+:::
+
+### 排序 (PROC SORT)
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.ae out=ae_sorted;
+  by usubjid aestdtc;
+run;
+
+proc sort data=sdtm.ae out=ae_sorted2;
+  by usubjid descending aesev;
+run;
+```
+
+```{r}
+ae_sorted  <- ae %>% arrange(USUBJID, AESTDTC)        # 升序
+ae_sorted2 <- ae %>% arrange(USUBJID, desc(AESEV))    # 降序
+
+ae_sorted2 %>% select(USUBJID, AESEV, AEDECOD) %>% head()
+```
+:::
+
+### 汇总 (PROC MEANS)
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.vs out=vs_s; by usubjid; run;
+proc sort data=sdtm.dm out=dm_s(keep=usubjid arm); by usubjid; run;
+
+data sysbp;
+  merge vs_s(in=a where=(vstestcd='SYSBP')) dm_s;
+  by usubjid;
+  if a;
+run;
+
+proc means data=sysbp n mean std min max maxdec=1;
+  class arm;
+  var vsstresn;
+run;
+```
+
+```{r}
+vs %>%
+  filter(VSTESTCD == "SYSBP") %>%
+  left_join(select(dm, USUBJID, ARM), by = "USUBJID") %>%
+  group_by(ARM) %>%
+  summarise(
+    N    = n(),
+    MEAN = mean(VSSTRESN, na.rm = TRUE),
+    SD   = sd(VSSTRESN, na.rm = TRUE),
+    MIN  = min(VSSTRESN, na.rm = TRUE),
+    MAX  = max(VSSTRESN, na.rm = TRUE)
+  )
+```
+:::
+
+::: {.callout-note}
+SDTM 的 VS 域本身不包含 `ARM`，所以需要先从 DM 合并处理组信息（原教程代码直接 `group_by(ARM)` 会报错）。合并的细节见下一节 [数据合并与重塑](merge-reshape.qmd)。
+:::
+
+## 练习任务
+
+1. 从 `dm` 中筛选 ITT 人群（排除筛败），统计各 ARM 的人数、平均年龄。
+2. 从 `ae` 中筛选 SAE，统计各 SOC (`AEBODSYS`) 的 SAE 例次数。
+3. 用 `case_when()` 对年龄做分组（<65, 65-74, >=75），统计各组人数。
+4. 从 `vs` 中提取基线收缩压，计算各 ARM 组的描述统计。

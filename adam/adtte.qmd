@@ -1,0 +1,317 @@
+---
+title: "开发 ADTTE —— 生存分析数据集"
+subtitle: "Day 12 · event_source / censor_source / derive_param_tte"
+---
+
+## 学习目标
+
+用 admiral 开发 ADTTE，掌握事件时间（Time-to-Event）类 ADaM 的推导：定义**事件源**和**删失源**，得到每个受试者每个参数一行的 `ADT` / `CNSR` / `AVAL`。
+
+ADTTE 的核心变量：
+
+| 变量 | 含义 |
+|---|---|
+| `PARAMCD` / `PARAM` | 终点，如 `OS`（总生存）、`TTAE`（至首次 TEAE 的时间） |
+| `STARTDT` | 起始日期（通常为首次给药日 `TRTSDT` 或随机日 `RANDDT`） |
+| `ADT` | 事件日期或删失日期 |
+| `CNSR` | 0 = 发生事件，≥1 = 删失 |
+| `AVAL` | `ADT - STARTDT + 1`（天） |
+| `EVNTDESC` / `SRCDOM` / `SRCVAR` / `SRCSEQ` | 溯源信息：事件/删失描述、来源数据集、变量、记录号 |
+
+本页使用 `pharmaverseadam::adsl`（已包含 `DTHFL`、`DTHDT`、`LSTALVDT`、`TRTSDT`）和 `pharmaverseadam::adae` 作为输入，可独立运行。
+
+```{r}
+#| label: setup
+library(admiral)
+library(dplyr)
+
+adsl <- pharmaverseadam::adsl %>% filter(SAFFL == "Y")
+adae <- pharmaverseadam::adae
+
+adsl %>% count(DTHFL)
+```
+
+## 参数 1：总生存 OS
+
+### Step 1: 定义事件源和删失源
+
+- **事件**：死亡（`DTHFL == "Y"`），日期 `DTHDT`；
+- **删失**：最后已知存活日期 `LSTALVDT`。
+
+`derive_param_tte()` 对每个受试者取**最早**的事件日期；没有事件的受试者取删失日期（删失源有多个时取最晚的）。
+
+在 SAS 中，通常是分别准备「事件」和「删失」数据集，再合并、按优先级选择：
+
+::: {.sas-r}
+```sas
+data adtte_os;
+  set adam.adsl(where=(saffl = 'Y'));
+  length paramcd $8 param $40 evntdesc $40 srcdom $8 srcvar $8;
+  paramcd = 'OS';
+  param   = 'Overall Survival (Days)';
+  startdt = trtsdt;
+
+  if dthfl = 'Y' and not missing(dthdt) then do;
+    adt      = dthdt;
+    cnsr     = 0;
+    evntdesc = 'DEATH';
+    srcdom   = 'ADSL';
+    srcvar   = 'DTHDT';
+  end;
+  else do;
+    adt      = lstalvdt;
+    cnsr     = 1;
+    evntdesc = 'LAST KNOWN ALIVE';
+    srcdom   = 'ADSL';
+    srcvar   = 'LSTALVDT';
+  end;
+
+  if nmiss(adt, startdt) = 0 then aval = adt - startdt + 1;
+  format startdt adt date9.;
+  keep studyid usubjid paramcd param startdt adt aval cnsr
+       evntdesc srcdom srcvar;
+run;
+```
+
+```{r}
+# 事件：死亡
+death_event <- event_source(
+  dataset_name = "adsl",
+  filter = DTHFL == "Y",
+  date = DTHDT,
+  set_values_to = exprs(
+    EVNTDESC = "DEATH",
+    SRCDOM = "ADSL",
+    SRCVAR = "DTHDT"
+  )
+)
+
+# 删失：最后已知存活日期
+last_alive_censor <- censor_source(
+  dataset_name = "adsl",
+  date = LSTALVDT,
+  censor = 1,                 # CNSR = 1
+  set_values_to = exprs(
+    EVNTDESC = "LAST KNOWN ALIVE",
+    SRCDOM = "ADSL",
+    SRCVAR = "LSTALVDT"
+  )
+)
+
+adtte <- derive_param_tte(
+  dataset_adsl = adsl,
+  source_datasets = list(adsl = adsl),
+  start_date = TRTSDT,
+  event_conditions = list(death_event),
+  censor_conditions = list(last_alive_censor),
+  set_values_to = exprs(
+    PARAMCD = "OS",
+    PARAM = "Overall Survival (Days)"
+  )
+)
+
+adtte %>% count(PARAMCD, CNSR, EVNTDESC)
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+1. 原教程在 `set_values_to` 中写了 `CNSR = 0` / `CNSR = 1`。在 admiral 1.x 中这是多余的：`event_source()` 自动设置 `CNSR = 0`，`censor_source()` 通过 `censor` 参数（默认 1）设置删失值。需要区分多种删失原因时，可用 `censor = 2`、`censor = 3` …。
+2. 原教程直接把全部 ADSL 传给 `dataset_adsl`。`pharmaverseadam::adsl` 包含 52 名筛选失败者（`TRTSDT` 缺失），这里先筛选安全性人群 `SAFFL == "Y"`。
+3. `derive_param_tte()` 只生成 `STARTDT` / `ADT` / `CNSR`，**不会生成 `AVAL`**——原教程漏了这一步，需用 `derive_vars_duration()` 计算（见 Step 3）。
+:::
+
+::: {.callout-tip}
+admiral 还预定义了常用的事件/删失源对象：`death_event`（ADSL 死亡）、`lastalive_censor`（ADSL 最后存活日期）、`ae_event`、`ae_ser_event`（严重 AE）、`ae_sev_event` 等，可以直接 `event_conditions = list(death_event)` 使用。本页手写是为了展示结构，也注意上面自定义的 `death_event` 覆盖了 admiral 自带的同名对象。
+:::
+
+## 参数 2：至首次 TEAE 的时间 TTAE
+
+CDISC pilot 研究只有 3 例死亡，OS 并不是这个研究的有意义终点。更贴近这份数据（也更像 PFS 的「多源事件」写法）的例子是**至首次治疗期间出现的不良事件的时间**：
+
+- **事件**：ADAE 中 `TRTEMFL == "Y"` 的最早 `ASTDT`；
+- **删失**：TEAE 观察窗结束 = min(末次给药 + 30 天, 研究结束日期 `EOSDT`)。
+
+`order = exprs(ASTDT, AESEQ)` 保证同一天有多条 TEAE 时选取唯一一条（并用于 `SRCSEQ` 溯源）。
+
+::: {.sas-r}
+```sas
+/* 事件：每个受试者最早的 TEAE */
+proc sort data=adam.adae(where=(trtemfl = 'Y' and
+                                not missing(astdt)))
+          out=teae;
+  by usubjid astdt aeseq;
+run;
+
+data first_teae(keep=usubjid evtdt srcseq);
+  set teae;
+  by usubjid astdt aeseq;
+  if first.usubjid;
+  evtdt  = astdt;
+  srcseq = aeseq;
+run;
+
+/* 合并到安全性人群，选择事件 / 删失 */
+data adtte_ttae;
+  merge adam.adsl(in=a where=(saffl = 'Y')) first_teae(in=e);
+  by usubjid;
+  if a;
+  length paramcd $8 param $40 evntdesc $40 srcdom $8 srcvar $8;
+  paramcd = 'TTAE';
+  param   = 'Time to First TEAE (Days)';
+  startdt = trtsdt;
+  tewindt = min(trtedt + 30, eosdt);
+
+  if e then do;
+    adt = evtdt; cnsr = 0; evntdesc = 'FIRST TEAE';
+    srcdom = 'ADAE'; srcvar = 'ASTDT';
+  end;
+  else do;
+    adt = tewindt; cnsr = 1; evntdesc = 'END OF TEAE WINDOW';
+    srcdom = 'ADSL'; srcvar = 'TRTEDT'; srcseq = .;
+  end;
+  format startdt adt date9.;
+run;
+```
+
+```{r}
+# 删失日期：TEAE 观察窗结束
+adsl_tte <- adsl %>%
+  mutate(TEWINDT = pmin(TRTEDT + 30, EOSDT, na.rm = TRUE))
+
+first_teae <- event_source(
+  dataset_name = "adae",
+  filter = TRTEMFL == "Y",
+  date = ASTDT,
+  order = exprs(ASTDT, AESEQ),
+  set_values_to = exprs(
+    EVNTDESC = "FIRST TEAE",
+    SRCDOM = "ADAE",
+    SRCVAR = "ASTDT",
+    SRCSEQ = AESEQ
+  )
+)
+
+teae_window_censor <- censor_source(
+  dataset_name = "adsl",
+  date = TEWINDT,
+  set_values_to = exprs(
+    EVNTDESC = "END OF TEAE WINDOW",
+    SRCDOM = "ADSL",
+    SRCVAR = "TRTEDT"
+  )
+)
+
+adtte <- adtte %>%
+  derive_param_tte(
+    dataset_adsl = adsl_tte,
+    source_datasets = list(adsl = adsl_tte, adae = adae),
+    start_date = TRTSDT,
+    event_conditions = list(first_teae),
+    censor_conditions = list(teae_window_censor),
+    set_values_to = exprs(
+      PARAMCD = "TTAE",
+      PARAM = "Time to First TEAE (Days)"
+    )
+  )
+
+adtte %>% count(PARAMCD, CNSR, EVNTDESC)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`derive_param_tte()` 的第一个参数 `dataset` 传入已有的 ADTTE 时，新参数会**追加**在后面（相当于 SAS 的 `SET adtte_os adtte_ttae;`）。真正的 PFS 写法完全一样，只是 `event_conditions` 里放两个事件源：`list(progression_event, death_event)`（如肿瘤评估 ADRS 中的 `PD` 和 ADSL 中的死亡），函数会自动取最早的事件——不再需要 SAS 里一长串 `IF ... ELSE IF` 比较多个日期的逻辑。肿瘤终点可参考 `admiralonco` 包。
+:::
+
+## Step 3: 计算 AVAL 并合并 ADSL 变量
+
+::: {.sas-r}
+```sas
+data adtte;
+  set adtte_os adtte_ttae;
+  if nmiss(adt, startdt) = 0 then aval = adt - startdt + 1;
+  length avalu $8;
+  avalu = 'DAYS';
+run;
+
+proc sort data=adtte; by studyid usubjid paramcd; run;
+
+data adam.adtte;
+  merge adtte(in=a)
+        adam.adsl(keep=studyid usubjid trt01p trt01a age sex
+                       race saffl);
+  by studyid usubjid;
+  if a;
+run;
+```
+
+```{r}
+adtte <- adtte %>%
+  # AVAL = ADT - STARTDT + 1
+  derive_vars_duration(
+    new_var = AVAL,
+    start_date = STARTDT,
+    end_date = ADT
+  ) %>%
+  mutate(AVALU = "DAYS") %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = exprs(TRT01P, TRT01A, AGE, SEX, RACE, SAFFL),
+    by_vars = exprs(STUDYID, USUBJID)
+  ) %>%
+  arrange(USUBJID, PARAMCD)
+
+adtte %>%
+  select(USUBJID, PARAMCD, TRT01A, STARTDT, ADT,
+         AVAL, CNSR, EVNTDESC, SRCSEQ) %>%
+  head()
+```
+:::
+
+## 检查 CNSR 与快速 KM 估计
+
+::: {.sas-r}
+```sas
+proc freq data=adam.adtte;
+  tables paramcd*cnsr / nocol nopercent;
+run;
+
+proc lifetest data=adam.adtte(where=(paramcd = 'TTAE'))
+              plots=none;
+  time aval * cnsr(1);
+  strata trt01a;
+run;
+```
+
+```{r}
+# 一致性检查：事件必须有 ADT >= STARTDT
+adtte %>%
+  group_by(PARAMCD) %>%
+  summarise(
+    n         = n(),
+    events    = sum(CNSR == 0),
+    censored  = sum(CNSR == 1),
+    bad_dates = sum(ADT < STARTDT, na.rm = TRUE)
+  )
+
+library(survival)
+fit <- survfit(
+  Surv(AVAL, 1 - CNSR) ~ TRT01A,
+  data = filter(adtte, PARAMCD == "TTAE")
+)
+summary(fit)$table[, c("records", "events", "median")]
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+admiral 的 `event_source()` / `censor_source()` 对标 SAS 中定义 OS/PFS 的宏逻辑，代码更清晰可读。注意 ADaM 的 `CNSR = 1` 表示删失，而 R `survival::Surv(time, event)` 的第二个参数是**事件**指示（1 = 事件），所以要写 `1 - CNSR`，等价于 SAS `PROC LIFETEST` 的 `time aval * cnsr(1);`。
+:::
+
+## 练习任务
+
+1. 按上述步骤开发 OS 的 ADTTE，并用 `admiral` 预定义的 `death_event` / `lastalive_censor` 重写，比较结果。
+2. 添加 PFS 参数：定义肿瘤进展或死亡为事件（提示：`admiralonco` 示例数据 `pharmaverseadam::adrs_onco`，或参考 `pharmaverseadam::adtte_onco`）。
+3. 添加 DFS 参数，或「至首次严重 TEAE（`AESER == "Y"`）的时间」。
+4. 检查 `CNSR` 变量的正确性：事件受试者的 `ADT` 是否等于对应源数据的日期？删失受试者是否真的没有事件？

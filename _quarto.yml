@@ -1,0 +1,103 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "**/*.qmd"
+  resources:
+    - "sas-output/**/*.png"
+
+execute:
+  freeze: auto
+  warning: false
+  message: false
+
+knitr:
+  opts_chunk:
+    comment: "#>"
+    R.options:
+      width: 110
+
+website:
+  title: "SAS → R 临床试验实战"
+  description: "SAS2R临床试验实战教程：SAS 与 R (pharmaverse / NEST) 代码并排对比"
+  page-navigation: true
+  search: true
+  reader-mode: true
+  navbar:
+    background: primary
+    left:
+      - href: index.qmd
+        text: 首页
+      - text: 入门 Basics
+        href: getting-started/setup.qmd
+      - text: SDTM
+        href: sdtm/explore.qmd
+      - text: ADaM
+        href: adam/adsl.qmd
+      - text: TLG
+        href: tlg/demographics.qmd
+      - text: QC & 工作流
+        href: workflow/qc.qmd
+    right:
+      - icon: github
+        href: https://github.com/pharmaverse
+        aria-label: pharmaverse GitHub
+  sidebar:
+    style: docked
+    search: true
+    contents:
+      - href: index.qmd
+        text: 首页 Home
+      - section: "入门 Getting Started"
+        contents:
+          - getting-started/setup.qmd
+          - getting-started/data-manipulation.qmd
+          - getting-started/merge-reshape.qmd
+          - getting-started/dates-missing.qmd
+      - section: "SDTM"
+        contents:
+          - sdtm/explore.qmd
+          - sdtm/mapping.qmd
+          - sdtm/xpt.qmd
+      - section: "ADaM"
+        contents:
+          - adam/adsl.qmd
+          - adam/adae.qmd
+          - adam/advs.qmd
+          - adam/adtte.qmd
+          - adam/metadata-export.qmd
+      - section: "TLG"
+        contents:
+          - tlg/demographics.qmd
+          - tlg/ae-tables.qmd
+          - tlg/efficacy-tables.qmd
+          - tlg/figures.qmd
+          - tlg/listings.qmd
+          - tlg/export-chevron.qmd
+      - section: "QC & 工作流"
+        contents:
+          - workflow/qc.qmd
+          - workflow/cheatsheet.qmd
+  page-footer:
+    left: "基于《SAS2R临床试验实战教程》· 使用 Quarto 构建"
+    right: "Powered by [pharmaverse](https://pharmaverse.org) & [NEST](https://github.com/insightsengineering)"
+
+filters:
+  - filters/sas-r.lua
+
+format:
+  html:
+    theme:
+      light: [cosmo, assets/styles.scss]
+    toc: true
+    toc-depth: 3
+    toc-title: 本页目录
+    code-copy: true
+    code-overflow: scroll
+    code-link: false
+    highlight-style: github
+    syntax-definitions:
+      - assets/sas.xml
+    df-print: kable
+    lang: zh

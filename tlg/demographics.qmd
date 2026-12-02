@@ -1,0 +1,320 @@
+---
+title: "rtables 入门 —— R 的 PROC REPORT"
+subtitle: "Day 15 · basic_table / split_cols_by / analyze / build_table · 人口学特征表 Table 14.1.1"
+---
+
+## 学习目标
+
+第三周进入 R Pilot Study 中最核心的部分 —— 用 NEST 系统的 **rtables / tern / rlistings** 产出达到 CSR 级别质量的 TFL。这也是 SAS 程序员最关注的对标领域。
+
+今天理解 rtables 的**分层表格模型**，并用 `tern::analyze_vars()` 做出经典的人口学特征表 Table 14.1.1。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(rtables)
+library(tern)
+
+# 安全性人群；字符变量转 factor，缺失显式化为 "<Missing>"
+adsl <- pharmaverseadam::adsl %>%
+  filter(SAFFL == "Y") %>%
+  df_explicit_na()
+
+adsl %>% count(ARM)
+```
+
+## 15.1 rtables 基本概念
+
+rtables 把“表格长什么样”（**layout 布局**）和“用哪份数据算”（**build_table**）分成两步：
+
+| rtables | SAS PROC REPORT 中的对应概念 |
+|---|---|
+| `basic_table()` | `PROC REPORT` 语句本身（标题、选项） |
+| `split_cols_by("ARM")` | `DEFINE arm / ACROSS` |
+| `split_rows_by("SEX")` | `DEFINE sex / GROUP` |
+| `analyze("AGE", afun = ...)` | `DEFINE age / ANALYSIS MEAN` 或 `COMPUTE` 块 |
+| `build_table(lyt, df)` | `RUN;` —— 真正对数据执行 |
+
+### 最简单的表格
+
+::: {.sas-r}
+```sas
+proc report data=adam.adsl(where=(saffl='Y'))
+            nowd headline;
+  column arm,age;
+  define arm / across 'Treatment';
+  define age / analysis mean 'Mean Age' format=8.2;
+run;
+```
+
+```{r}
+lyt <- basic_table() %>%
+  split_cols_by("ARM") %>%        # 列按 ARM 拆分 (ACROSS)
+  analyze("AGE", afun = mean,     # 分析 AGE 的均值
+          format = "xx.xx")
+
+tbl <- build_table(lyt, adsl)
+tbl
+```
+:::
+
+`analyze()` 的 `afun` 可以是任意函数。返回多个值时用 `in_rows()` 并指定格式，这就相当于 SAS 里 `COMPUTE` 块 + `FORMAT=`：
+
+::: {.sas-r}
+```sas
+proc means data=adam.adsl(where=(saffl='Y')) nway noprint;
+  class arm;
+  var age;
+  output out=stat n=n mean=mean std=sd;
+run;
+
+data stat;
+  set stat;
+  length c_n c_msd $20;
+  c_n   = put(n, 3.);
+  c_msd = put(mean, 5.1) || ' (' || strip(put(sd, 5.2)) || ')';
+run;
+
+proc report data=stat nowd;
+  column arm, (c_n c_msd);
+  define arm   / across;
+  define c_n   / display 'n';
+  define c_msd / display 'Mean (SD)';
+run;
+```
+
+```{r}
+afun_age <- function(x) {
+  in_rows(
+    "n"         = rcell(length(x), format = "xx"),
+    "Mean (SD)" = rcell(c(mean(x), sd(x)),
+                        format = "xx.x (xx.xx)")
+  )
+}
+
+basic_table() %>%
+  split_cols_by("ARM") %>%
+  analyze("AGE", afun = afun_age) %>%
+  build_table(adsl)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+rtables 的 **layout + build_table** 模式比 SAS PROC REPORT 更模块化：layout 只描述结构，不绑定数据。一旦定义好 layout，可以原样应用到 ITT、Safety、亚组等不同数据集 —— 相当于把 PROC REPORT 写成了一个可复用的宏，却不需要任何宏变量。
+:::
+
+## 15.2 人口学特征表 Table 14.1.1
+
+SAS 产出人口学表的“标准套路”是：PROC MEANS 算连续变量 → PROC FREQ 算分类变量 → DATA 步拼接格式化字符串 → 转置 → PROC REPORT 输出。在 R 中，`tern::analyze_vars()` 一个函数就同时处理连续变量与分类变量。
+
+::: {.sas-r}
+```sas
+/*---- 0. 人群与列总数 (Big N) ----*/
+data adsl;
+  set adam.adsl;
+  where saffl = 'Y';
+  output;
+  trt01an = 99; arm = 'Total'; output;   /* 合计列 */
+run;
+
+proc sql noprint;
+  create table bign as
+  select arm, count(distinct usubjid) as bign
+  from adsl group by arm;
+quit;
+
+/*---- 1. 连续变量: AGE ----*/
+proc means data=adsl nway noprint;
+  class arm;
+  var age;
+  output out=age_s n=n mean=mean std=sd
+         median=median min=min max=max;
+run;
+
+data age_c;
+  set age_s;
+  length stat $40 value $30;
+  ord = 1;
+  stat = 'n';         value = put(n, 3.);             sub=1; output;
+  stat = 'Mean (SD)'; value = put(mean, 5.1) || ' ('
+                        || strip(put(sd, 6.2)) || ')'; sub=2; output;
+  stat = 'Median';    value = put(median, 5.1);       sub=3; output;
+  stat = 'Min, Max';  value = put(min, 3.) || ', '
+                        || strip(put(max, 3.));       sub=4; output;
+run;
+
+/*---- 2. 分类变量: SEX / AGEGR1 / RACE ----*/
+%macro freq(var=, ord=);
+  proc freq data=adsl noprint;
+    tables arm*&var / out=f_&var(drop=percent);
+  run;
+  proc sql;
+    create table c_&var as
+    select a.arm, a.&var as stat length=40,
+           put(a.count, 3.) || ' (' ||
+           strip(put(a.count / b.bign * 100, 5.1)) || '%)'
+             as value length=30,
+           &ord as ord
+    from f_&var a left join bign b on a.arm = b.arm;
+  quit;
+%mend freq;
+%freq(var=agegr1, ord=2);
+%freq(var=sex,    ord=3);
+%freq(var=race,   ord=4);
+
+/*---- 3. 拼接 + 转置 ----*/
+data all;
+  set age_c c_agegr1 c_sex c_race;
+run;
+proc sort data=all; by ord sub stat; run;
+proc transpose data=all out=final(drop=_name_);
+  by ord sub stat;
+  id arm;
+  var value;
+run;
+
+/*---- 4. 输出 ----*/
+title1 'Table 14.1.1';
+title2 'Summary of Demographics';
+footnote1 'Source: ADSL';
+proc report data=final nowd headline split='|';
+  column ord stat placebo xanomeline_low_dose
+         xanomeline_high_dose total;
+  define ord  / order noprint;
+  define stat / display ' ';
+  /* ... 每列 DEFINE，列标题里拼接 (N=xx) ... */
+  compute before ord;
+    line ' ';
+  endcomp;
+run;
+```
+
+```{r}
+lyt <- basic_table(
+  title          = "Table 14.1.1",
+  subtitles      = "Summary of Demographics",
+  main_footer    = "Source: ADSL; Safety Population",
+  show_colcounts = TRUE                     # 列标题 (N=xx)
+) %>%
+  split_cols_by("ARM") %>%
+  add_overall_col("Total") %>%              # 合计列
+  # 年龄: 连续变量
+  analyze_vars(
+    "AGE",
+    var_labels = "Age (years)",
+    .stats  = c("n", "mean_sd", "median", "range"),
+    .labels = c(
+      n       = "n",
+      mean_sd = "Mean (SD)",
+      median  = "Median",
+      range   = "Min, Max"
+    ),
+    .formats = c(mean_sd = "xx.x (xx.xx)",
+                 median  = "xx.x",
+                 range   = "xx, xx")
+  ) %>%
+  # 分类变量: 年龄组 / 性别 / 种族
+  analyze_vars(
+    c("AGEGR1", "SEX", "RACE"),
+    var_labels = c("Age Group", "Sex", "Race"),
+    .stats   = "count_fraction",
+    .formats = c(count_fraction = format_count_fraction_fixed_dp)
+  )
+
+tbl_dm <- build_table(lyt, adsl)
+tbl_dm
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- 原教程把 `AGE`、`SEX`、`RACE` 放在同一个 `analyze_vars()` 中并只给 `.stats = c("n", "mean_sd", "count_fraction")`，这本身可以运行（tern 会按变量类型自动选择适用的统计量），但为了得到 CSR 式的排版，推荐把连续变量和分类变量分成两次调用，分别控制统计量、标签和格式。
+- 分类变量在 tern 中应为 **factor**。字符型变量会被自动转换并给出提示；生产代码中推荐先调用 `df_explicit_na()`，它会把字符变量转为 factor，并把 `NA` 显式化为 `"<Missing>"` 水平（类似 SAS 中 `PROC FREQ ... / MISSING`）。
+- 列总数 `(N=xx)` 用 `basic_table(show_colcounts = TRUE)` 控制，合计列用 `add_overall_col()`，二者都不需要 SAS 中那种额外的 `OUTPUT` 复制记录或宏变量拼接列标题。
+- `count_fraction` 的默认格式在百分比为整数时会显示 `221 (87%)`；CSR 通常要求固定 1 位小数，可指定 `.formats = c(count_fraction = format_count_fraction_fixed_dp)`，效果等同 SAS 的 `put(pct, 5.1)`。
+:::
+
+### 修改统计量的格式与标签
+
+`.formats` 使用 rtables 的格式字符串（`list_valid_format_labels()` 可查看全部），作用类似 SAS 的 `PUT(var, 5.1)`：
+
+::: {.sas-r}
+```sas
+data age_c;
+  set age_s;
+  length value $30;
+  /* Mean (SD) 保留 1/2 位小数 */
+  value = put(mean, 5.1) || ' (' || strip(put(sd, 6.2)) || ')';
+  /* 中位数 (Q1 - Q3) */
+  value2 = put(median, 5.1) || ' (' || strip(put(q1, 5.1))
+           || ' - ' || strip(put(q3, 5.1)) || ')';
+run;
+```
+
+```{r}
+basic_table(show_colcounts = TRUE) %>%
+  split_cols_by("ARM") %>%
+  analyze_vars(
+    "AGE",
+    .stats   = c("n", "mean_sd", "median", "quantiles", "range"),
+    .labels  = c(quantiles = "Q1 - Q3"),
+    .formats = c(mean_sd   = "xx.xx (xx.xxx)",
+                 quantiles = "xx.x - xx.x")
+  ) %>%
+  build_table(adsl)
+```
+:::
+
+### 按人群拆分行（split_rows_by）
+
+同一个 layout 再加一层 `split_rows_by()`，即可按性别分层统计年龄 —— 等价于 SAS `PROC MEANS` 的 `CLASS arm sex` 或 PROC REPORT 的 `GROUP`：
+
+::: {.sas-r}
+```sas
+proc means data=adam.adsl(where=(saffl='Y'))
+           n mean std median min max maxdec=1 nway;
+  class sex arm;
+  var age;
+run;
+```
+
+```{r}
+basic_table(show_colcounts = TRUE) %>%
+  split_cols_by("ARM") %>%
+  split_rows_by("SEX", split_fun = drop_split_levels) %>%
+  analyze_vars("AGE", .stats = c("n", "mean_sd", "range")) %>%
+  build_table(adsl)
+```
+:::
+
+### 导出为文本文件
+
+`export_as_txt()` 相当于 `ODS LISTING` / `PROC PRINTTO` 输出 .txt 文件，自动分页。更多导出方式见 [TFL 导出与 chevron](export-chevron.qmd)。
+
+::: {.sas-r}
+```sas
+ods listing file="&outdir./t_dm.txt";
+options ls=133 ps=60 nodate nonumber;
+proc report data=final nowd headline;
+  /* ... */
+run;
+ods listing close;
+```
+
+```{r}
+out_file <- file.path(tempdir(), "t_dm.txt")
+export_as_txt(tbl_dm, file = out_file,
+              page_type = "letter", landscape = TRUE)
+
+cat(head(readLines(out_file), 12), sep = "\n")
+```
+:::
+
+## 练习任务
+
+1. 用 rtables 创建基础人口学表：年龄统计 + 性别 / 种族频率。
+2. 添加标题、脚注、列总计 N（`show_colcounts = TRUE`）以及 Total 列（`add_overall_col()`）。
+3. 修改统计量标签和格式（例如 Mean (SD) 保留 1/2 位小数，增加 Q1 - Q3）。
+4. 将表格导出为文本文件（`export_as_txt()`），检查分页效果。

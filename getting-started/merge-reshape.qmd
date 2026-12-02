@@ -1,0 +1,328 @@
+---
+title: "数据合并与重塑 —— MERGE 和 TRANSPOSE"
+subtitle: "Day 3 · left_join / inner_join / anti_join / pivot_wider / pivot_longer"
+---
+
+## 学习目标
+
+掌握临床数据的横向合并（join）和长宽转换（reshape）：把人口学信息合并到 AE / LB 等域、合并 SUPPQUAL、用 `anti_join()` 做 QC，以及 `PROC TRANSPOSE` 在 R 中的两个方向 —— `pivot_wider()` 和 `pivot_longer()`。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(tidyr)
+library(pharmaversesdtm)
+
+dm     <- pharmaversesdtm::dm
+ae     <- pharmaversesdtm::ae
+vs     <- pharmaversesdtm::vs
+lb     <- pharmaversesdtm::lb
+suppdm <- pharmaversesdtm::suppdm
+adsl   <- pharmaverseadam::adsl
+```
+
+## 数据合并
+
+临床数据中最常见的操作 —— 将人口学信息合并到 AE / LB 等域。
+
+| SAS `MERGE` 写法 | dplyr | 保留哪些行 |
+|---|---|---|
+| `if a;` | `left_join(a, b)` | a 的全部行 |
+| `if a and b;` | `inner_join(a, b)` | 两边都有的行 |
+| `if a or b;`（默认） | `full_join(a, b)` | 两边所有行 |
+| `if a and not b;` | `anti_join(a, b)` | a 有、b 没有 |
+| `if a and b;` 且只保留 a 的列 | `semi_join(a, b)` | a 中能匹配到 b 的行 |
+
+### AE 加入 DM 信息：MERGE vs left_join
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.dm out=dm(keep=usubjid arm age sex);
+  by usubjid;
+run;
+proc sort data=sdtm.ae out=ae;
+  by usubjid;
+run;
+
+data ae_dm;
+  merge ae(in=a) dm(in=b);
+  by usubjid;
+  if a;
+run;
+```
+
+```{r}
+ae_dm <- ae %>%
+  left_join(
+    dm %>% select(USUBJID, ARM, AGE, SEX),
+    by = "USUBJID"
+  )
+
+ae_dm %>%
+  select(USUBJID, AEDECOD, ARM, AGE, SEX) %>%
+  head()
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+R 的 join **不需要先排序**，这在临床编程中节省大量 `PROC SORT` 代码。另外，`select()` 可以在选列的同时改名，例如 `select(dm, USUBJID, TRT01A = ACTARM)`，相当于 SAS 的 `keep=` + `rename=` 数据集选项。
+:::
+
+合并时还可以顺便改名，例如把实际治疗作为 `TRT01A` 带入 AE：
+
+::: {.sas-r}
+```sas
+data ae_trt;
+  merge ae(in=a)
+        dm(keep=usubjid arm actarm
+           rename=(actarm=trt01a));
+  by usubjid;
+  if a;
+run;
+```
+
+```{r}
+ae_trt <- ae %>%
+  left_join(
+    select(dm, USUBJID, ARM, TRT01A = ACTARM),
+    by = "USUBJID"
+  )
+
+ae_trt %>% count(TRT01A)
+```
+:::
+
+### 多键合并：inner_join
+
+LB 与 VS 都是「一个受试者一个访视多条记录」的结构，直接按 `USUBJID + VISITNUM` 合并会产生多对多（many-to-many）的笛卡尔积。正确做法是先把一侧整理成「每个键一行」，例如每个访视的体重：
+
+::: {.sas-r}
+```sas
+data weight;
+  set sdtm.vs(keep=usubjid visitnum vstestcd vsstresn);
+  where vstestcd = 'WEIGHT';
+  rename vsstresn = weight;
+  drop vstestcd;
+run;
+
+proc sort data=weight; by usubjid visitnum; run;
+proc sort data=sdtm.lb out=lb; by usubjid visitnum; run;
+
+data lb_wt;
+  merge lb(in=a) weight(in=b);
+  by usubjid visitnum;
+  if a and b;
+run;
+```
+
+```{r}
+weight <- vs %>%
+  filter(VSTESTCD == "WEIGHT") %>%
+  select(USUBJID, VISITNUM, WEIGHT = VSSTRESN)
+
+lb_wt <- lb %>%
+  inner_join(
+    weight,
+    by = c("USUBJID", "VISITNUM"),
+    relationship = "many-to-one"   # 若右表键不唯一则报错
+  )
+
+lb_wt %>%
+  select(USUBJID, VISITNUM, LBTESTCD, LBSTRESN, WEIGHT) %>%
+  head()
+```
+:::
+
+::: {.callout-note}
+原教程写的是 `lb %>% inner_join(vs, by = c("USUBJID", "VISITNUM"))`。由于 LB 和 VS 在同一访视都有多条记录，这会产生多对多合并，行数爆炸，dplyr 也会给出 *many-to-many relationship* 警告。SAS 的 `MERGE` 在这种情况下同样会给出 *MERGE statement has more than one data set with repeats of BY values* 提示。`relationship = "many-to-one"` 相当于给合并加了一道断言。
+:::
+
+### 合并 SUPPQUAL
+
+SUPPDM 是长表（每个受试者每个 `QNAM` 一行），不能直接与 DM 合并，否则 DM 会被复制成多行。先转置成宽表，再合并：
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.suppdm out=suppdm;
+  by usubjid;
+run;
+
+proc transpose data=suppdm out=suppdm_t(drop=_name_ _label_);
+  by usubjid;
+  id qnam;
+  idlabel qlabel;
+  var qval;
+run;
+
+data dm_supp;
+  merge sdtm.dm(in=a) suppdm_t;
+  by usubjid;
+  if a;
+run;
+```
+
+```{r}
+suppdm_wide <- suppdm %>%
+  select(USUBJID, QNAM, QVAL) %>%
+  pivot_wider(names_from = QNAM, values_from = QVAL)
+
+dm_supp <- dm %>%
+  left_join(suppdm_wide, by = "USUBJID")
+
+dm_supp %>%
+  select(USUBJID, ARM, ITT, SAFETY, EFFICACY, COMPLT24) %>%
+  head()
+```
+:::
+
+::: {.callout-note}
+原教程的 `left_join(suppdm, by = c("USUBJID" = "USUBJID"))` 直接合并长表，会让每个受试者重复 6 行，并产生 `STUDYID.x` / `STUDYID.y` 这样的重名列。在实际项目中，推荐使用现成的 `metatools::combine_supp(dm, suppdm)`，它会同时处理 `IDVAR` / `IDVARVAL`（例如按 `AESEQ` 合并 SUPPAE）和变量标签，见 [SDTM 数据理解与预处理](../sdtm/explore.qmd)。
+:::
+
+### anti_join：找不匹配的记录（QC）
+
+::: {.sas-r}
+```sas
+/* 在 AE 中但不在 DM 中的受试者 */
+proc sort data=sdtm.ae out=ae; by usubjid; run;
+proc sort data=sdtm.dm out=dm(keep=usubjid arm); by usubjid; run;
+
+data orphan_ae  /* 应为 0 条 */
+     no_ae;     /* 无 AE 的受试者 */
+  merge ae(in=a) dm(in=b);
+  by usubjid;
+  if a and not b then output orphan_ae;
+  if b and not a then output no_ae;
+run;
+```
+
+```{r}
+# 在 AE 中但不在 DM 中的受试者 —— 应为 0 行
+orphan_ae <- ae %>% anti_join(dm, by = "USUBJID")
+nrow(orphan_ae)
+
+# 反过来：DM 中没有任何 AE 的受试者
+no_ae <- dm %>% anti_join(ae, by = "USUBJID")
+no_ae %>% count(ARM)
+```
+:::
+
+## 数据重塑
+
+### 长表转宽表：PROC TRANSPOSE vs pivot_wider
+
+把 VS 的各测量项从长表（每行一个测量项）转成宽表（每行一个受试者 + 访视 + 时间点）：
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.vs out=vs;
+  by usubjid visitnum vstptnum;
+  where vstestcd in ('SYSBP' 'DIABP' 'PULSE');
+run;
+
+proc transpose data=vs out=vs_wide(drop=_name_ _label_);
+  by usubjid visitnum vstptnum;
+  id vstestcd;
+  var vsstresn;
+run;
+```
+
+```{r}
+vs_wide <- vs %>%
+  filter(VSTESTCD %in% c("SYSBP", "DIABP", "PULSE")) %>%
+  select(USUBJID, VISITNUM, VSTPTNUM, VSTESTCD, VSSTRESN) %>%
+  pivot_wider(
+    names_from  = VSTESTCD,
+    values_from = VSSTRESN
+  )
+
+head(vs_wide)
+```
+:::
+
+::: {.callout-note}
+原教程只用 `USUBJID + VISITNUM` 作为 BY 变量。CDISC Pilot 的血压和脉搏在同一访视测量了 3 个体位时间点（`VSTPTNUM`），所以键不唯一：SAS `PROC TRANSPOSE` 会报 *ID value occurs twice in the same BY group*，而 `pivot_wider()` 会给出警告并生成 list 列。加上 `VSTPTNUM` 后每个键唯一。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`pivot_wider()` 的参数与 `PROC TRANSPOSE` 一一对应：`names_from` = `ID`，`values_from` = `VAR`，**没有出现在这两个参数中的列** = `BY`（且无需排序）。`names_prefix = "VAL_"` 相当于 `PREFIX=`。
+:::
+
+### 宽表转长表：pivot_longer
+
+宽转长常用于构建 BDS 类 ADaM（每个参数一行）。
+
+::: {.sas-r}
+```sas
+data adsl_long;
+  set adam.adsl(keep=usubjid trt01p trt01a);
+  length trt_type $8 trt_value $40;
+  array trt{*} trt01a trt01p;
+  do i = 1 to dim(trt);
+    trt_type  = vname(trt{i});
+    trt_value = trt{i};
+    output;
+  end;
+  keep usubjid trt_type trt_value;
+run;
+```
+
+```{r}
+adsl_long <- adsl %>%
+  select(USUBJID, TRT01P, TRT01A) %>%
+  pivot_longer(
+    cols      = c(TRT01A, TRT01P),
+    names_to  = "TRT_TYPE",
+    values_to = "TRT_VALUE"
+  )
+
+head(adsl_long)
+```
+:::
+
+实用场景：将多个终点指标合并为一个 `PARAMCD` / `AVAL` 结构：
+
+::: {.sas-r}
+```sas
+data endpoints;
+  input USUBJID $ PFS OS;  /* _NAME_ 保留变量名大小写 */
+  datalines;
+001 120 365
+002  85 200
+;
+run;
+
+proc transpose data=endpoints
+               out=endpoints_long(rename=(col1=aval))
+               name=paramcd;
+  by usubjid;
+  var PFS OS;
+run;
+```
+
+```{r}
+endpoints <- data.frame(
+  USUBJID = c("001", "002"),
+  PFS     = c(120, 85),
+  OS      = c(365, 200)
+)
+
+endpoints_long <- endpoints %>%
+  pivot_longer(
+    cols      = c(PFS, OS),
+    names_to  = "PARAMCD",
+    values_to = "AVAL"
+  )
+
+endpoints_long
+```
+:::
+
+## 练习任务
+
+1. 将 AE 数据集与 DM 的 ARM 信息合并，统计各 ARM 的 AE 发生率（发生过至少一次 AE 的受试者数 / 该组总人数）。
+2. 用 `anti_join()` 做 QC 检查：AE 中是否有不在 DM 中的 `USUBJID`。
+3. 将 VS 数据从长表（每行一个测量项）转为宽表（每行一个访视）。
+4. 将宽表格式的实验室数据转为 BDS 长表格式。

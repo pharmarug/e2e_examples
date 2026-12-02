@@ -1,0 +1,237 @@
+---
+title: "Listings —— rlistings 包"
+subtitle: "Day 19 · as_listing / key_cols / disp_cols / export_as_txt"
+---
+
+## 学习目标
+
+用 rlistings 创建临床试验列表 (Listing)。Listing 是逐条列出受试者记录的输出，SAS 中通常用 `PROC REPORT` 的 `ORDER` / `ID` / `BY` 变量实现“重复值只显示一次”和分页时重复关键列；rlistings 用 `key_cols` 一个参数完成。
+
+| SAS PROC REPORT | rlistings |
+|---|---|
+| `DEFINE var / ORDER`（重复值不显示） | `key_cols = c(...)` |
+| `DEFINE var / ID`（翻页 / 换屏时重复显示） | `key_cols` 在每一页自动重复 |
+| `DEFINE var / DISPLAY` | `disp_cols = c(...)` |
+| `DEFINE var / 'Label'` | `var_labels(df) <- c(...)`（建 listing **之前**设置） |
+| `TITLE` / `FOOTNOTE` | `main_title`、`subtitles`、`main_footer`、`prov_footer` |
+| `ODS RTF` / `PROC PRINTTO` | `export_as_txt()` / `rtables.officer::export_as_docx()` |
+
+```{r}
+#| label: setup
+library(dplyr)
+library(rlistings)
+```
+
+## 19.1 不良事件 Listing
+
+为保持输出简短，只列出**严重 / 致死 / 重度**的 TEAE。
+
+::: {.sas-r}
+```sas
+data l_ae;
+  set adam.adae;
+  where saffl = 'Y' and trtemfl = 'Y'
+        and (aeser = 'Y' or aesdth = 'Y' or asev = 'SEVERE');
+  length c_astdt c_aendt $10;
+  c_astdt = put(astdt, yymmdd10.);
+  c_aendt = put(aendt, yymmdd10.);
+  keep trt01a usubjid aebodsys aedecod asev aeser
+       c_astdt c_aendt aeout arel;
+run;
+
+proc sort data=l_ae;
+  by trt01a usubjid c_astdt aedecod;
+run;
+
+options orientation=landscape nodate nonumber;
+ods rtf file="&outdir./l_ae.rtf" style=journal;
+
+title1 'Listing 16.2.7.1';
+title2 'Listing of Severe, Serious or Fatal TEAEs';
+footnote1 'Source: ADAE';
+footnote2 "Program: l_ae.sas  Run: %sysfunc(today(), yymmdd10.)";
+
+proc report data=l_ae nowd headline headskip split='|' spacing=2;
+  column trt01a usubjid aedecod asev aeser
+         c_astdt c_aendt aeout arel;
+  define trt01a  / order id 'Treatment'      width=20 flow;
+  define usubjid / order id 'Subject ID'     width=12;
+  define aedecod / display  'Preferred Term' width=30 flow;
+  define asev    / display  'Severity';
+  define aeser   / display  'Serious';
+  define c_astdt / display  'Start Date';
+  define c_aendt / display  'End Date';
+  define aeout   / display  'Outcome'        width=20 flow;
+  define arel    / display  'Causality';
+  break after usubjid / skip;
+run;
+
+ods rtf close;
+```
+
+```{r}
+ae_listing_data <- pharmaverseadam::adae %>%
+  filter(
+    SAFFL == "Y", TRTEMFL == "Y",
+    AESER == "Y" | AESDTH == "Y" | ASEV == "SEVERE"
+  ) %>%
+  mutate(
+    ASTDT = format(ASTDT, "%Y-%m-%d"),   # put(astdt, yymmdd10.)
+    AENDT = format(AENDT, "%Y-%m-%d")
+  ) %>%
+  select(TRT01A, USUBJID, AEBODSYS, AEDECOD, ASEV, AESER,
+         ASTDT, AENDT, AEOUT, AREL) %>%
+  arrange(TRT01A, USUBJID, ASTDT, AEDECOD)
+
+# 1) 先设置列标签 (相当于 DEFINE 中的列标题)
+var_labels(ae_listing_data) <- c(
+  TRT01A   = "Treatment",
+  USUBJID  = "Subject ID",
+  AEBODSYS = "System Organ Class",
+  AEDECOD  = "Preferred Term",
+  ASEV     = "Severity",
+  AESER    = "Serious",
+  ASTDT    = "Start Date",
+  AENDT    = "End Date",
+  AEOUT    = "Outcome",
+  AREL     = "Causality"
+)
+
+# 2) 再创建 listing
+lsting <- as_listing(
+  ae_listing_data,
+  key_cols  = c("TRT01A", "USUBJID"),  # 重复值留空 + 每页重复
+  disp_cols = c("AEDECOD", "ASEV", "AESER", "ASTDT",
+                "AENDT", "AEOUT", "AREL"),
+  default_formatting = list(
+    all = fmt_config(na_str = "")       # 缺失日期显示为空
+  ),
+  main_title  = "Listing 16.2.7.1",
+  subtitles   = "Listing of Severe, Serious or Fatal TEAEs",
+  main_footer = "Source: ADAE",
+  prov_footer = "Program: l_ae.R"
+)
+
+# 显式 print(): 以 listing 格式打印 (而非数据框)
+print(head(lsting, 12))
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- **顺序问题**：原教程先调用 `as_listing()`，再对 `ae_listing_data` 设置 `var_labels()`。R 是“值语义”，listing 对象在创建时已经复制了数据，之后修改原数据框的标签不会影响已创建的 listing，列标题仍是变量名。必须**先**设置 `var_labels()`，**再**调用 `as_listing()`（或直接对 listing 对象设置 `var_labels(lsting) <- ...`）。
+- pharmaverseadam 的 ADAE 中，原始字符日期是 `AESTDTC` / `AEENDTC`，分析日期是 `ASTDT` / `AENDT`（Date 型）。这里用 `format()` 转为 `yyyy-mm-dd`，等同 SAS 的 `put(astdt, yymmdd10.)`；缺失值通过 `fmt_config(na_str = "")` 显示为空白，而不是 `NA`。
+- 原教程使用 `AEREL`；ADaM 中的分析变量为 `AREL`。
+- `key_cols` 同时也是默认的排序变量（`sort_cols = key_cols`），所以 `arrange()` 仅用于确定 key 内部的记录顺序。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`key_cols` = PROC REPORT 的 `ORDER` + `ID`：重复值只显示一次，并且在分页（含横向分页）时自动在每一页重复。`AEBODSYS` 虽然留在数据里，但不在 `disp_cols` 中，就不会显示 —— 相当于 `DEFINE aebodsys / NOPRINT`。
+:::
+
+## 19.2 实验室异常 Listing
+
+列出 ALT / AST 超出正常范围上限 (`ANRIND == "HIGH"`) 的结果，按参数、受试者分组：
+
+::: {.sas-r}
+```sas
+data l_lb;
+  set adam.adlb;
+  where saffl = 'Y' and paramcd in ('ALT' 'AST')
+        and anrind = 'HIGH' and missing(dtype);
+  length c_range $20;
+  c_range = catx(' - ', put(anrlo, best.), put(anrhi, best.));
+run;
+
+proc sort data=l_lb;
+  by param trt01a usubjid adt;
+run;
+
+title1 'Listing 16.2.8.1';
+title2 'Listing of Laboratory Values Above ULN';
+proc report data=l_lb nowd headline split='|';
+  by param;                 /* 每个参数单独一组/页 */
+  column trt01a usubjid avisit adt aval c_range anrind;
+  define trt01a  / order id 'Treatment';
+  define usubjid / order id 'Subject ID';
+  define avisit  / display 'Visit';
+  define adt     / display 'Date' format=yymmdd10.;
+  define aval    / display 'Result';
+  define c_range / display 'Normal Range';
+  define anrind  / display 'Flag';
+run;
+```
+
+```{r}
+lb_data <- pharmaverseadam::adlb %>%
+  filter(SAFFL == "Y", PARAMCD %in% c("ALT", "AST"),
+         ANRIND == "HIGH", is.na(DTYPE)) %>%
+  mutate(
+    ADT    = format(ADT, "%Y-%m-%d"),
+    RANGE  = paste(ANRLO, "-", ANRHI)
+  ) %>%
+  select(PARAM, TRT01A, USUBJID, AVISIT, ADT, AVAL, RANGE, ANRIND)
+
+var_labels(lb_data) <- c(
+  PARAM = "Parameter", TRT01A = "Treatment",
+  USUBJID = "Subject ID", AVISIT = "Visit", ADT = "Date",
+  AVAL = "Result", RANGE = "Normal Range", ANRIND = "Flag"
+)
+
+l_lb <- as_listing(
+  lb_data,
+  key_cols  = c("PARAM", "TRT01A", "USUBJID"),
+  disp_cols = c("AVISIT", "ADT", "AVAL", "RANGE", "ANRIND"),
+  main_title = "Listing 16.2.8.1",
+  subtitles  = "Listing of Laboratory Values Above ULN",
+  main_footer = "Source: ADLB"
+)
+
+print(head(l_lb, 10))
+```
+:::
+
+## 19.3 导出 Listing
+
+`export_as_txt()` 按纸张大小与字体自动分页，`key_cols` 在每页重复（类似 SAS 的 `ODS LISTING` + `OPTIONS LS= PS=`）。这里写入 `tempdir()`，实际项目中通常是 `output/listings/`。
+
+::: {.sas-r}
+```sas
+options ls=160 ps=50 orientation=landscape;
+proc printto print="&outdir./l_ae.txt" new; run;
+
+proc report data=l_ae nowd headline;
+  /* ... 同上 ... */
+run;
+
+proc printto; run;
+```
+
+```{r}
+out_file <- file.path(tempdir(), "l_ae.txt")
+
+export_as_txt(
+  lsting,
+  file = out_file,
+  page_type = "letter",
+  landscape = TRUE,
+  font_size = 8
+)
+
+txt <- readLines(out_file)
+# 标题在每页重复出现 -> 用它来数页数
+c(lines = length(txt),
+  pages = sum(grepl("^Listing 16.2.7.1", txt)))
+```
+:::
+
+42 条记录在 letter 横向、8 号字下 1 页即可放下；把 `font_size` 调大或改为纵向 (`landscape = FALSE`) 可以观察自动分页。也可以用 `paginate_listing()` 得到页面列表；需要 Word 输出时用 `rtables.officer::export_as_docx()`，见 [TFL 导出与 chevron](export-chevron.qmd)。
+
+## 练习任务
+
+1. 创建 AE Listing，按受试者和 SOC 排序（把 `AEBODSYS` 加入 `key_cols`）。
+2. 创建实验室异常 Listing，显示超出正常范围的结果（`ANRIND %in% c("LOW", "HIGH")`）。
+3. 创建受试者处置 Listing（`adsl` 中的 `EOSSTT`、`EOSDT`、`DTHDT`、`DTHCAUS`）。
+4. 导出 Listing 为 TXT 文件，检查分页效果（尝试修改 `font_size`、`landscape`）。

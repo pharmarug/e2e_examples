@@ -1,0 +1,224 @@
+--[[
+sas-r.lua — turn a `::: {.sas-r}` div into a SAS / R comparison tabset.
+
+Usage in a .qmd file:
+
+  ::: {.sas-r}
+  ```sas
+  data adsl; set dm; run;
+  ```
+
+  ```{r}
+  adsl <- dm
+  ```
+  :::
+
+Everything before the first R block (a knitr `.cell` div or a ```r code
+block) is treated as the SAS side; everything from there on is the R side
+(code + any rendered output).
+
+Output: a panel-tabset with three tabs that stay in sync across the page
+(group = "sas-r"):
+  * 并排对比 / Side by side — SAS code | R code in two columns,
+                               R output full width underneath
+  * SAS                     — SAS code only
+  * R                       — R code + output
+
+Optional attributes on the div:
+  sas-title / r-title   override the column captions
+
+SAS output: if sas-run/run_oda.py has produced
+  sas-output/<page>/<key>.{json,lst,log,png}   (key = sha1(SAS code)[1:10])
+it is shown in the SAS tab and next to the R output in the side-by-side tab.
+Output is looked up by the hash of the SAS code, so editing the code hides
+stale output until the block is re-run.
+--]]
+
+local function has_class(el, cls)
+  return el.classes and el.classes:includes(cls)
+end
+
+-- is this block the start of the R side?
+local function is_r_block(b)
+  if b.t == "Div" and has_class(b, "cell") then return true end
+  if b.t == "CodeBlock" and (has_class(b, "r") or has_class(b, "R")) then
+    return true
+  end
+  return false
+end
+
+local function clone_all(blocks)
+  local out = pandoc.List()
+  for _, b in ipairs(blocks) do out:insert(b:clone()) end
+  return out
+end
+
+-- split R blocks into code-only and output-only lists (for side-by-side)
+local function split_r(blocks)
+  local code, output = pandoc.List(), pandoc.List()
+  for _, b in ipairs(blocks) do
+    if b.t == "Div" and has_class(b, "cell") then
+      local c, o = pandoc.List(), pandoc.List()
+      for _, child in ipairs(b.content) do
+        if child.t == "CodeBlock" then
+          c:insert(child:clone())
+        else
+          o:insert(child:clone())
+        end
+      end
+      if #c > 0 then
+        local cd = b:clone(); cd.content = c; code:insert(cd)
+      end
+      if #o > 0 then
+        local od = b:clone(); od.content = o; output:insert(od)
+      end
+    elseif b.t == "CodeBlock" then
+      code:insert(b:clone())
+    else
+      output:insert(b:clone())
+    end
+  end
+  return code, output
+end
+
+local function caption(text, cls)
+  return pandoc.Div(
+    { pandoc.Plain({ pandoc.Strong({ pandoc.Str(text) }) }) },
+    pandoc.Attr("", { "sas-r-caption", cls })
+  )
+end
+
+-- ------------------------------------------------------------------ SAS output
+local function read_file(path)
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local s = f:read("a"); f:close(); return s
+end
+
+local function json_decode(s)
+  if pandoc.json then return pandoc.json.decode(s, false) end
+  return quarto.json.decode(s)
+end
+
+-- page path relative to the project, without extension, e.g. "adam/adsl"
+local page_rel, page_depth
+local function page_info()
+  if page_rel then return page_rel, page_depth end
+  local input = quarto.doc.input_file:gsub("\\", "/")
+  local proj = (quarto.project.directory or ""):gsub("\\", "/")
+  local rel = input
+  if proj ~= "" and input:sub(1, #proj) == proj then rel = input:sub(#proj + 2) end
+  page_rel = rel:gsub("%.qmd$", "")
+  local _, slashes = page_rel:gsub("/", "")
+  page_depth = slashes
+  return page_rel, page_depth
+end
+
+local function sas_output(sas_blocks)
+  local code
+  for _, b in ipairs(sas_blocks) do
+    if b.t == "CodeBlock" and has_class(b, "sas") then code = b.text; break end
+  end
+  if not code then return nil end
+  local key = pandoc.utils.sha1(code):sub(1, 10)
+  local page, depth = page_info()
+  local dir = (quarto.project.directory or ".") .. "/sas-output/" .. page .. "/"
+  local meta_s = read_file(dir .. key .. ".json")
+  if not meta_s then return nil end
+  local meta = json_decode(meta_s)
+
+  local out = pandoc.List()
+  if meta.status == "error" then
+    local items = pandoc.List()
+    for _, e in ipairs(meta.errors or {}) do items:insert({ pandoc.Plain({ pandoc.Code(e) }) }) end
+    out:insert(pandoc.Div({
+      pandoc.Para({ pandoc.Strong({ pandoc.Str("SAS 运行出错") }) }),
+      pandoc.BulletList(items) }, pandoc.Attr("", { "sas-run-error" })))
+  end
+  local lst = read_file(dir .. key .. ".lst")
+  if lst and meta.autoprint and meta.autoprint ~= pandoc.json.null then
+    out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str("代码本身无打印输出，以下自动显示 "),
+      pandoc.Code(tostring(meta.autoprint)), pandoc.Str(" 的前 6 行（类似 R 的 head()）") }) },
+      pandoc.Attr("", { "sas-run-meta", "sas-autoprint" })))
+  end
+  if lst then
+    out:insert(pandoc.CodeBlock(lst:gsub("\n+$", ""), pandoc.Attr("", { "sas-lst" })))
+  end
+  local up = string.rep("../", depth)
+  for _, img in ipairs(meta.images or {}) do
+    out:insert(pandoc.Para({ pandoc.Image({}, up .. "sas-output/" .. page .. "/" .. img,
+      "", pandoc.Attr("", { "sas-img" })) }))
+  end
+  if #out == 0 then
+    out:insert(pandoc.Para({ pandoc.Emph({ pandoc.Str("（无 listing 输出，见 log）") }) }))
+  end
+  local log = read_file(dir .. key .. ".log")
+  if log then
+    out:insert(pandoc.RawBlock("html", '<details class="sas-log"><summary>SAS log'
+      .. (meta.status == "warning" and " ⚠ 含 WARNING" or "") .. "</summary>"))
+    out:insert(pandoc.CodeBlock(log:gsub("\n+$", ""), pandoc.Attr("", { "sas-log-text" })))
+    out:insert(pandoc.RawBlock("html", "</details>"))
+  end
+  out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str(
+    "SAS " .. (meta.sas_version or "") .. " · SAS OnDemand for Academics · "
+    .. (meta.run_at or ""):sub(1, 10)) }) }, pandoc.Attr("", { "sas-run-meta" })))
+  return out
+end
+
+function Div(el)
+  if not has_class(el, "sas-r") then return nil end
+
+  local sas, r = pandoc.List(), pandoc.List()
+  local in_r = false
+  for _, b in ipairs(el.content) do
+    if not in_r and is_r_block(b) then in_r = true end
+    if in_r then r:insert(b) else sas:insert(b) end
+  end
+
+  local sas_title = el.attributes["sas-title"] or "SAS"
+  local r_title   = el.attributes["r-title"] or "R (pharmaverse / NEST)"
+
+  local r_code, r_out = split_r(r)
+
+  -- side-by-side tab
+  local col_sas = pandoc.Div(
+    pandoc.List({ caption(sas_title, "sas-cap") }) .. clone_all(sas),
+    pandoc.Attr("", { "column", "sas-col" }, { width = "50%" }))
+  local col_r = pandoc.Div(
+    pandoc.List({ caption(r_title, "r-cap") }) .. r_code,
+    pandoc.Attr("", { "column", "r-col" }, { width = "50%" }))
+  local side = pandoc.List({
+    pandoc.Div({ col_sas, col_r }, pandoc.Attr("", { "columns", "sas-r-columns" }))
+  })
+  local sas_out = sas_output(sas)
+  if sas_out then
+    local o_sas = pandoc.Div(
+      pandoc.List({ caption("SAS 运行结果 / Output", "sas-out-cap") }) .. clone_all(sas_out),
+      pandoc.Attr("", { "column", "sas-col" }, { width = "50%" }))
+    local o_r = pandoc.Div(
+      pandoc.List({ caption("R 运行结果 / Output", "out-cap") }) .. r_out,
+      pandoc.Attr("", { "column", "r-col" }, { width = "50%" }))
+    side:insert(pandoc.Div({ o_sas, o_r },
+      pandoc.Attr("", { "columns", "sas-r-columns", "sas-r-output" })))
+  elseif #r_out > 0 then
+    side:insert(pandoc.Div(
+      pandoc.List({ caption("R 运行结果 / Output", "out-cap") }) .. r_out,
+      pandoc.Attr("", { "sas-r-output" })))
+  end
+
+  local sas_tab = clone_all(sas)
+  if sas_out then sas_tab:extend(sas_out) end
+
+  local tabs = {
+    quarto.Tab({ title = "并排对比 Side by side", content = side }),
+    quarto.Tab({ title = "SAS", content = sas_tab }),
+    quarto.Tab({ title = "R", content = r }),
+  }
+
+  return quarto.Tabset({
+    level = 3,
+    tabs = tabs,
+    attr = pandoc.Attr(el.identifier, { "panel-tabset", "sas-r-tabset" },
+      { group = "sas-r" }),
+  })
+end

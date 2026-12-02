@@ -1,0 +1,11 @@
+data adsl_long;
+  set adam.adsl(keep=usubjid trt01p trt01a);
+  length trt_type $8 trt_value $40;
+  array trt{*} trt01a trt01p;
+  do i = 1 to dim(trt);
+    trt_type  = vname(trt{i});
+    trt_value = trt{i};
+    output;
+  end;
+  keep usubjid trt_type trt_value;
+run;

@@ -1,0 +1,541 @@
+---
+title: "用 admiral 开发 ADSL"
+subtitle: "Day 9 · admiral 核心概念 —— 受试者水平分析数据集"
+---
+
+## 学习目标
+
+理解 admiral 的设计思想，从 SDTM（DM、DS、EX、AE、LB）一步步开发一个完整的 ADSL 数据集。
+
+admiral 是 pharmaverse 中最核心的包，由 Roche 和 GSK 发起，专门用于 ADaM 数据集开发。它的核心理念是提供**可组合的函数（building blocks）**，而不是黑盒式的一键生成，这让 SAS 程序员可以完全掌控推导逻辑：每个 `derive_*()` 函数只做一件事，相当于 SAS 中一段 DATA 步或一个小宏。
+
+下面每一步都给出 **SAS**（DATA 步 / PROC SQL）与 **R**（admiral + dplyr）的等价代码。
+
+```{r}
+#| label: setup
+library(admiral)
+library(dplyr)
+library(lubridate)
+library(stringr)
+library(pharmaversesdtm)
+
+# ── Step 1: 加载 SDTM 源数据 ──
+dm <- convert_blanks_to_na(pharmaversesdtm::dm)
+ds <- convert_blanks_to_na(pharmaversesdtm::ds)
+ex <- convert_blanks_to_na(pharmaversesdtm::ex)
+ae <- convert_blanks_to_na(pharmaversesdtm::ae)
+lb <- convert_blanks_to_na(pharmaversesdtm::lb)
+```
+
+::: {.callout-tip}
+## SAS 程序员提示
+`haven::read_sas()` 读入的 SAS 字符缺失值是空字符串 `""`，而 admiral 的函数都按 R 的 `NA` 来判断缺失。所以拿到 SDTM 后第一件事就是 `convert_blanks_to_na()`，相当于把 SAS 的 `' '` 统一成「真正的缺失」。
+:::
+
+## Step 2: 从 DM 开始，创建 ADSL 骨架
+
+::: {.sas-r}
+```sas
+libname sdtm "/project/data/sdtm" access=readonly;
+
+data adsl_base;
+  set sdtm.dm(keep=studyid usubjid subjid siteid arm armcd
+                   actarm actarmcd age ageu sex race ethnic
+                   country dthfl dthdtc rfstdtc rfendtc);
+  where not missing(arm) and arm ne 'Screen Failure';
+run;
+
+proc sql noprint;
+  select count(*) into :n_adsl trimmed from adsl_base;
+quit;
+%put NOTE: ADSL subjects = &n_adsl;
+```
+
+```{r}
+adsl <- dm %>%
+  # 选择 ADSL 需要的 DM 变量（KEEP=）
+  select(
+    STUDYID, USUBJID, SUBJID, SITEID, ARM, ARMCD,
+    ACTARM, ACTARMCD, AGE, AGEU, SEX, RACE, ETHNIC,
+    COUNTRY, DTHFL, DTHDTC, RFSTDTC, RFENDTC
+  ) %>%
+  # 过滤掉 Screen Failure（WHERE）
+  filter(!is.na(ARM), ARM != "Screen Failure")
+
+nrow(adsl)
+```
+:::
+
+## Step 3: 治疗变量 TRT01P / TRT01A / TRT01PN / TRT01AN
+
+计划治疗取自 `ARM`，**实际治疗应取自 `ACTARM`**（原教程简化为 `TRT01A = ARM`）。数值版本用 `case_when()` 对应 SAS 的 `IF-THEN-ELSE` 或 `SELECT-WHEN`。
+
+::: {.sas-r}
+```sas
+proc format;
+  invalue trtn
+    'Placebo'              = 0
+    'Xanomeline Low Dose'  = 54
+    'Xanomeline High Dose' = 81
+    other                  = .;
+run;
+
+data adsl_trt;
+  set adsl_base;
+  length trt01p trt01a $40;
+  trt01p  = arm;
+  trt01a  = actarm;
+  trt01pn = input(trt01p, trtn.);
+  trt01an = input(trt01a, trtn.);
+run;
+```
+
+```{r}
+trt_n <- function(x) {
+  case_when(
+    x == "Placebo"              ~ 0,
+    x == "Xanomeline Low Dose"  ~ 54,
+    x == "Xanomeline High Dose" ~ 81,
+    TRUE                        ~ NA_real_
+  )
+}
+
+adsl <- adsl %>%
+  mutate(
+    TRT01P  = ARM,              # Planned Treatment
+    TRT01A  = ACTARM,           # Actual Treatment
+    TRT01PN = trt_n(TRT01P),
+    TRT01AN = trt_n(TRT01A)
+  )
+
+adsl %>% count(TRT01PN, TRT01P, TRT01AN, TRT01A)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+把重复的 `case_when()` 写成一个小函数（如 `trt_n()`），作用与 SAS 的 `PROC FORMAT` + `INPUT()` 一样：一处定义，多处复用。
+:::
+
+## Step 4: 治疗起止日期 TRTSDT / TRTEDT 和 TRTDURD
+
+原教程用 `RFSTDTC` / `RFENDTC` 直接转换治疗日期。但 ADaM 规范中 `TRTSDT` / `TRTEDT` 应来自**暴露数据 EX**：首次有效给药（`EXDOSE > 0`，或安慰剂 `EXDOSE = 0`）的开始日期，和最后一次给药的结束日期。admiral 的 ADSL 模板（`admiral::use_ad_template("adsl")`）正是这样做的。
+
+### 4.1 把 EX 的 --DTC 转成日期时间
+
+::: {.sas-r}
+```sas
+data ex_ext;
+  set sdtm.ex;
+  /* 只保留有效剂量：活性药 >0 或 安慰剂 0 */
+  where exdose > 0 or
+        (exdose = 0 and index(upcase(extrt), 'PLACEBO') > 0);
+  /* ISO 8601 -> 数值日期（不插补日期） */
+  if length(exstdtc) >= 10 then
+    exstdt = input(substr(exstdtc, 1, 10), yymmdd10.);
+  if length(exendtc) >= 10 then
+    exendt = input(substr(exendtc, 1, 10), yymmdd10.);
+  format exstdt exendt date9.;
+run;
+```
+
+```{r}
+ex_ext <- ex %>%
+  derive_vars_dtm(
+    dtc = EXSTDTC,
+    new_vars_prefix = "EXST"            # -> EXSTDTM, EXSTTMF
+  ) %>%
+  derive_vars_dtm(
+    dtc = EXENDTC,
+    new_vars_prefix = "EXEN",           # -> EXENDTM, EXENTMF
+    time_imputation = "last"
+  )
+
+ex_ext %>%
+  select(USUBJID, EXTRT, EXDOSE, EXSTDTC, EXSTDTM, EXSTTMF) %>%
+  head(3)
+```
+:::
+
+### 4.2 合并首/末次给药日期，计算治疗持续天数
+
+`derive_vars_merged()` 带 `order` + `mode = "first"/"last"` 时，相当于 SAS 里「先 `PROC SORT`，再取 `FIRST.USUBJID` / `LAST.USUBJID`，最后 `MERGE` 回主数据集」三步合一。
+
+::: {.sas-r}
+```sas
+proc sql;
+  create table trtdt as
+  select usubjid,
+         min(exstdt) as trtsdt format=date9.
+                     label='Date of First Exposure to Treatment',
+         max(exendt) as trtedt format=date9.
+                     label='Date of Last Exposure to Treatment'
+  from ex_ext
+  group by usubjid;
+quit;
+
+proc sort data=adsl_trt; by usubjid; run;
+
+data adsl_dt;
+  merge adsl_trt(in=a) trtdt;
+  by usubjid;
+  if a;
+  if nmiss(trtsdt, trtedt) = 0 then trtdurd = trtedt - trtsdt + 1;
+run;
+```
+
+```{r}
+dose_ok <- expr(
+  EXDOSE > 0 | (EXDOSE == 0 & str_detect(EXTRT, "PLACEBO"))
+)
+
+adsl <- adsl %>%
+  # 首次给药日期时间 -> TRTSDTM
+  derive_vars_merged(
+    dataset_add = ex_ext,
+    filter_add = !!dose_ok & !is.na(EXSTDTM),
+    new_vars = exprs(TRTSDTM = EXSTDTM, TRTSTMF = EXSTTMF),
+    order = exprs(EXSTDTM, EXSEQ),
+    mode = "first",
+    by_vars = exprs(STUDYID, USUBJID)
+  ) %>%
+  # 末次给药日期时间 -> TRTEDTM
+  derive_vars_merged(
+    dataset_add = ex_ext,
+    filter_add = !!dose_ok & !is.na(EXENDTM),
+    new_vars = exprs(TRTEDTM = EXENDTM, TRTETMF = EXENTMF),
+    order = exprs(EXENDTM, EXSEQ),
+    mode = "last",
+    by_vars = exprs(STUDYID, USUBJID)
+  ) %>%
+  # 日期时间 -> 日期：TRTSDT, TRTEDT
+  derive_vars_dtm_to_dt(source_vars = exprs(TRTSDTM, TRTEDTM)) %>%
+  # TRTDURD = TRTEDT - TRTSDT + 1
+  derive_var_trtdurd()
+
+adsl %>% select(USUBJID, TRT01A, TRTSDT, TRTEDT, TRTDURD) %>% head()
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程 `derive_vars_dt(new_vars_prefix = "TRTS", dtc = RFSTDTC)` 可以运行，但 `RFSTDTC` 是「受试者参考开始日期」，不一定等于首次给药日期（例如随机后未给药的受试者）。这里改为按 admiral 官方 ADSL 模板从 EX 推导。另外 `derive_var_trtdurd()` 需要 `TRTSDT` / `TRTEDT` 都存在才会计算。
+:::
+
+## Step 5: 人口学分组变量 AGEGR1 / AGEGR1N / RACEN
+
+::: {.sas-r}
+```sas
+data adsl_demo;
+  set adsl_dt;
+  length agegr1 $5;
+  if      . < age < 65 then do; agegr1 = '<65';  agegr1n = 1; end;
+  else if age >= 65    then do; agegr1 = '>=65'; agegr1n = 2; end;
+
+  select (race);
+    when ('WHITE')                            racen = 1;
+    when ('BLACK OR AFRICAN AMERICAN')        racen = 2;
+    when ('AMERICAN INDIAN OR ALASKA NATIVE') racen = 3;
+    when ('ASIAN')                            racen = 4;
+    otherwise                                 racen = 99;
+  end;
+run;
+```
+
+```{r}
+adsl <- adsl %>%
+  mutate(
+    AGEGR1 = case_when(
+      AGE < 65  ~ "<65",
+      AGE >= 65 ~ ">=65",
+      TRUE      ~ NA_character_
+    ),
+    AGEGR1N = case_when(
+      AGEGR1 == "<65"  ~ 1,
+      AGEGR1 == ">=65" ~ 2
+    ),
+    RACEN = case_when(
+      RACE == "WHITE"                            ~ 1,
+      RACE == "BLACK OR AFRICAN AMERICAN"        ~ 2,
+      RACE == "AMERICAN INDIAN OR ALASKA NATIVE" ~ 3,
+      RACE == "ASIAN"                            ~ 4,
+      TRUE                                       ~ 99
+    )
+  )
+
+adsl %>% count(AGEGR1N, AGEGR1)
+adsl %>% count(RACEN, RACE)
+```
+:::
+
+## Step 6: 分析人群标志 ITTFL / SAFFL
+
+原教程写的是 `ITTFL = if_else(!is.na(ARM), "Y", "N")`、`SAFFL = if_else(!is.na(TRTSDT), "Y", "N")`。更贴近实际 SAP 的写法是：
+
+- **ITTFL**：DS 中存在随机化记录（`DSDECOD == "RANDOMIZED"`）；
+- **SAFFL**：EX 中至少有一次有效给药。
+
+admiral 的 `derive_var_merged_exist_flag()` 专门做「某个数据集里是否存在满足条件的记录」这件事，对应 SAS 中的 `MERGE ... IN=` 标志。
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.ds(where=(dsdecod='RANDOMIZED'))
+          out=rand(keep=usubjid) nodupkey;
+  by usubjid;
+run;
+
+proc sort data=ex_ext(keep=usubjid) out=dosed nodupkey;
+  by usubjid;
+run;
+
+data adsl_pop;
+  merge adsl_demo(in=a) rand(in=r) dosed(in=d);
+  by usubjid;
+  if a;
+  length ittfl saffl $1;
+  ittfl = ifc(r, 'Y', 'N');
+  saffl = ifc(d, 'Y', 'N');
+run;
+```
+
+```{r}
+adsl <- adsl %>%
+  derive_var_merged_exist_flag(
+    dataset_add = ds,
+    by_vars = exprs(STUDYID, USUBJID),
+    new_var = ITTFL,
+    condition = DSDECOD == "RANDOMIZED",
+    false_value = "N",
+    missing_value = "N"
+  ) %>%
+  derive_var_merged_exist_flag(
+    dataset_add = ex,
+    by_vars = exprs(STUDYID, USUBJID),
+    new_var = SAFFL,
+    condition = !!dose_ok,
+    false_value = "N",
+    missing_value = "N"
+  )
+
+adsl %>% count(TRT01A, ITTFL, SAFFL)
+```
+:::
+
+## Step 7: 死亡日期 DTHDT 与最后已知存活日期 LSTALVDT
+
+### 7.1 DTHDT（部分日期插补到月/年的第一天）
+
+::: {.sas-r}
+```sas
+data adsl_dth;
+  set adsl_pop;
+  length _dtc $10 dthdtf $1;
+  _dtc = dthdtc;
+  if length(_dtc) = 7 then do; _dtc = cats(_dtc, '-01'); dthdtf = 'D'; end;
+  else if length(_dtc) = 4 then do;
+    _dtc = cats(_dtc, '-01-01'); dthdtf = 'M';
+  end;
+  if not missing(dthdtc) then dthdt = input(_dtc, yymmdd10.);
+  format dthdt date9.;
+  drop _dtc;
+run;
+```
+
+```{r}
+adsl <- adsl %>%
+  derive_vars_dt(
+    new_vars_prefix = "DTH",           # -> DTHDT, DTHDTF
+    dtc = DTHDTC,
+    highest_imputation = "M",
+    date_imputation = "first"
+  )
+
+adsl %>%
+  filter(DTHFL == "Y") %>%
+  select(USUBJID, DTHFL, DTHDTC, DTHDT, TRTSDT)
+```
+:::
+
+### 7.2 LSTALVDT：多个来源中最晚的日期
+
+LSTALVDT 取 AE 开始/结束日期、LB 采样日期、末次给药日期中**最晚**的一个。admiral 1.x 中原教程使用的 `derive_var_extreme_dt()` + `dt_source()` 已被弃用（deprecated），现在统一使用 `derive_vars_extreme_event()` + `event()`。
+
+在 SAS 里，典型做法是把所有候选日期 `SET` 成一个长表，再 `PROC SQL ... max()` 或 `PROC SORT` + `LAST.`。
+
+::: {.sas-r}
+```sas
+%macro dtc2dt(dtc);  /* 部分日期插补到第一天 */
+  input(case length(&dtc)
+          when 4 then cats(&dtc, '-01-01')
+          when 7 then cats(&dtc, '-01')
+          else substr(&dtc, 1, 10) end, yymmdd10.)
+%mend dtc2dt;
+
+proc sql;
+  create table alive as
+    select usubjid, %dtc2dt(aestdtc) as adt from sdtm.ae
+      where not missing(aestdtc)
+    union all
+    select usubjid, %dtc2dt(aeendtc) from sdtm.ae
+      where not missing(aeendtc)
+    union all
+    select usubjid, %dtc2dt(lbdtc) from sdtm.lb
+      where not missing(lbdtc)
+    union all
+    select usubjid, trtedt from adsl_dth
+      where not missing(trtedt);
+
+  create table adsl as
+    select a.*, b.lstalvdt format=date9.
+    from adsl_dth as a left join
+         (select usubjid, max(adt) as lstalvdt
+          from alive group by usubjid) as b
+    on a.usubjid = b.usubjid;
+quit;
+```
+
+```{r}
+adsl <- adsl %>%
+  derive_vars_extreme_event(
+    by_vars = exprs(STUDYID, USUBJID),
+    events = list(
+      event(
+        dataset_name = "ae",
+        order = exprs(AESTDTC, AESEQ),
+        condition = !is.na(AESTDTC),
+        set_values_to = exprs(
+          LSTALVDT = convert_dtc_to_dt(
+            AESTDTC, highest_imputation = "M"
+          ),
+          seq = AESEQ
+        )
+      ),
+      event(
+        dataset_name = "ae",
+        order = exprs(AEENDTC, AESEQ),
+        condition = !is.na(AEENDTC),
+        set_values_to = exprs(
+          LSTALVDT = convert_dtc_to_dt(
+            AEENDTC, highest_imputation = "M"
+          ),
+          seq = AESEQ
+        )
+      ),
+      event(
+        dataset_name = "lb",
+        order = exprs(LBDTC, LBSEQ),
+        condition = !is.na(LBDTC),
+        set_values_to = exprs(
+          LSTALVDT = convert_dtc_to_dt(
+            LBDTC, highest_imputation = "M"
+          ),
+          seq = LBSEQ
+        )
+      ),
+      event(
+        dataset_name = "adsl",
+        condition = !is.na(TRTEDT),
+        set_values_to = exprs(LSTALVDT = TRTEDT, seq = NA_integer_)
+      )
+    ),
+    source_datasets = list(ae = ae, lb = lb, adsl = adsl),
+    tmp_event_nr_var = event_nr,
+    order = exprs(LSTALVDT, seq, event_nr),
+    mode = "last",
+    new_vars = exprs(LSTALVDT)
+  )
+
+adsl %>% select(USUBJID, TRTEDT, DTHDT, LSTALVDT) %>% head()
+```
+:::
+
+::: {.callout-note}
+## 原教程代码的 API 更新
+原教程的写法
+
+```r
+derive_var_extreme_dt(new_var = LSTALVDT, ..., source = list(dt_source(...)))
+```
+
+在 admiral 1.5 中已被移除/弃用。新 API 的对应关系是：`dt_source()` → `event()`（日期放在 `set_values_to` 里），`source = list(...)` → `events = list(...)`，并且要显式给出 `order` 和 `mode = "last"`。注意 `source_datasets` 里引用的 `adsl` 是**本步之前**的 adsl 对象，所以这一步要单独写，不能和前面的管道串在一起。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+admiral 的 `derive_var*()` / `derive_vars*()` 函数族就像 SAS 的 ADaM 宏，但每一步都透明可控：参数就是宏参数，`filter_add` 就是 `WHERE=`，`order` + `mode` 就是 `PROC SORT` + `FIRST./LAST.`，而且不用担心宏变量作用域和中间数据集的命名冲突。
+:::
+
+## Step 8: 整理变量并与 pharmaverseadam::adsl 比对
+
+最后保留 ADSL 变量（实际项目中应按规格书用 metatools / xportr 排序和加标签，见 [元数据驱动与 XPT 导出](metadata-export.qmd)），然后与 `pharmaverseadam::adsl`（由 admiral 模板生成的参考 ADSL）做比对，相当于 SAS 中的 `PROC COMPARE`。
+
+```{r}
+adsl <- adsl %>%
+  select(
+    STUDYID, USUBJID, SUBJID, SITEID, COUNTRY,
+    AGE, AGEU, AGEGR1, AGEGR1N, SEX, RACE, RACEN, ETHNIC,
+    ARM, ARMCD, ACTARM, ACTARMCD,
+    TRT01P, TRT01PN, TRT01A, TRT01AN,
+    TRTSDTM, TRTSDT, TRTEDTM, TRTEDT, TRTDURD,
+    ITTFL, SAFFL, DTHFL, DTHDTC, DTHDT, LSTALVDT
+  )
+
+dim(adsl)
+```
+
+::: {.sas-r}
+```sas
+proc sort data=adam_ref.adsl(where=(arm ne 'Screen Failure'))
+          out=ref_adsl;
+  by usubjid;
+run;
+
+proc compare base=ref_adsl compare=adsl
+             listall criterion=0;
+  id usubjid;
+  var trtsdt trtedt trtdurd saffl dthdt lstalvdt;
+run;
+```
+
+```{r}
+ref <- pharmaverseadam::adsl %>%
+  filter(ARM != "Screen Failure")
+
+# 记录数
+c(ours = nrow(adsl), reference = nrow(ref))
+
+# 逐变量比较：不一致的受试者数
+cmp_vars <- c("TRTSDT", "TRTEDT", "TRTDURD", "SAFFL",
+              "DTHDT", "LSTALVDT")
+
+cmp <- inner_join(
+  select(adsl, USUBJID, all_of(cmp_vars)),
+  select(ref,  USUBJID, all_of(cmp_vars)),
+  by = "USUBJID", suffix = c("", ".ref")
+)
+
+sapply(cmp_vars, function(v) {
+  sum(!(cmp[[v]] == cmp[[paste0(v, ".ref")]] |
+        (is.na(cmp[[v]]) & is.na(cmp[[paste0(v, ".ref")]]))),
+      na.rm = TRUE)
+})
+```
+:::
+
+```{r}
+# 人群标志分布
+adsl %>% count(ITTFL, SAFFL)
+ref %>% count(SAFFL)
+```
+
+::: {.callout-note}
+`pharmaverseadam::adsl` 保留了全部 306 名受试者（包括 52 名 Screen Failure，其 `SAFFL = "N"`），本页按教程排除了筛选失败者，所以比对前先对参考数据做同样的过滤。参考 ADSL 中没有 `ITTFL`、`TRT01PN` 等变量，只能比较双方都有的变量。实际 QC 中可以用 `diffdf::diffdf(base, compare, keys = "USUBJID")` 得到完整的差异报告（见 [QC 与双人编程](../workflow/qc.qmd)）。
+:::
+
+## 练习任务
+
+1. 按上述步骤完整开发 ADSL，运行每一步并检查中间结果（`count()`、`head()`）。
+2. 添加更多推导变量：从 VS 取基线身高、体重（`HEIGHTBL`、`WEIGHTBL`），计算 `BMIBL` 并分类（`BMIBLGR1`）。
+3. 添加处置变量 `EOSDT` / `EOSSTT`（提示：`derive_vars_merged()` + `filter_add = DSCAT == "DISPOSITION EVENT"`）。
+4. 导出 ADSL 为 XPT 文件（见 [元数据驱动与 XPT 导出](metadata-export.qmd)）。
+5. 与 `pharmaverseadam::adsl` 做比对，解释出现差异的原因。

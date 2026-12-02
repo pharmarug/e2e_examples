@@ -1,0 +1,404 @@
+---
+title: "ggplot2 临床图表 —— KM 曲线与 Forest Plot"
+subtitle: "Day 18 · tern::g_km / g_forest · 瀑布图 · 蜘蛛图 · 箱线图"
+---
+
+## 学习目标
+
+创建 CSR 级别的临床统计图表：Kaplan-Meier 生存曲线、亚组分析 Forest Plot，以及肿瘤试验常用的瀑布图、蜘蛛图和实验室指标箱线图。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(ggplot2)
+library(survival)
+library(rtables)
+library(tern)
+```
+
+::: {.callout-note}
+## 关于示例数据
+`pharmaverseadam::adtte_onco` 基于 CDISC Pilot（阿尔茨海默病试验），OS 仅有 3 例死亡，画出来的 KM 曲线几乎是一条水平线。为了让图形有意义，KM 曲线和 Forest Plot 使用 tern 自带的合成 ADTTE 数据 `tern_ex_adtte`（结构与 CDISC ADTTE 相同：`AVAL`、`CNSR`、`PARAMCD`、`ARM`…）；肿瘤缩小图使用 `pharmaverseadam::adtr_onco`，箱线图使用 `pharmaverseadam::adlb`。
+:::
+
+```{r}
+#| label: data
+adtte_os <- tern::tern_ex_adtte %>%
+  filter(PARAMCD == "OS") %>%
+  mutate(is_event = CNSR == 0) %>%      # 事件 = CNSR 为 0
+  df_explicit_na()
+
+adtte_os %>% count(ARM, is_event)
+```
+
+## 18.1 Kaplan-Meier 生存曲线
+
+### survival::survfit —— PROC LIFETEST 的 R 版
+
+::: {.sas-r}
+```sas
+proc lifetest data=adtte_os method=km;
+  time aval * cnsr(1);
+  strata arm;
+run;
+```
+
+```{r}
+fit <- survfit(Surv(AVAL, is_event) ~ ARM, data = adtte_os)
+fit                       # 各组 n / events / median / 95% CI
+
+survdiff(Surv(AVAL, is_event) ~ ARM, data = adtte_os)  # Log-rank
+```
+:::
+
+### tern::g_km —— CSR 级 KM 图
+
+`g_km()` 一次画出 KM 曲线、删失标记、风险集表 (Patients at Risk)、中位生存时间注释和 Cox HR 注释，相当于 SAS 的 `PLOTS=SURVIVAL(ATRISK ...)` 加上一个自定义的 SGPLOT 模板。
+
+::: {.sas-r}
+```sas
+ods graphics on / width=9in height=6in;
+ods rtf file="&outdir./f_km_os.rtf";
+
+title1 'Figure 14.2.1';
+title2 'Kaplan-Meier Plot of Overall Survival';
+proc lifetest data=adtte_os method=km
+     plots=survival(atrisk=0 to 4000 by 1000 test);
+  time aval * cnsr(1);
+  strata arm / test=logrank;
+run;
+
+/* 更精细的控制: 输出绘图数据再用 SGPLOT */
+ods output Survivalplot = km_plot;
+proc lifetest data=adtte_os plots=survival(atrisk
+              =0 to 4000 by 1000);
+  time aval * cnsr(1);
+  strata arm;
+run;
+
+proc sgplot data=km_plot;
+  step x=time y=survival / group=stratum name='s';
+  scatter x=time y=censored / group=stratum
+          markerattrs=(symbol=plus);
+  xaxistable atrisk / x=tatrisk class=stratum
+          colorgroup=stratum location=outside;
+  xaxis label='Time (Days)' values=(0 to 4000 by 1000);
+  yaxis label='Overall Survival Probability'
+        values=(0 to 1 by 0.25);
+  keylegend 's' / location=inside position=topright;
+run;
+
+ods rtf close;
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6.5
+km_plot <- g_km(
+  df = adtte_os,
+  variables = list(
+    tte      = "AVAL",
+    is_event = "is_event",
+    arm      = "ARM"
+  ),
+  xticks   = 1000,                     # 刻度间隔
+  max_time = 4000,                     # x 轴上限
+  xlab   = "Time (Days)",
+  ylab   = "Overall Survival Probability",
+  title  = "Figure 14.2.1 Kaplan-Meier Plot of Overall Survival",
+  annot_at_risk  = TRUE,               # 风险集表
+  annot_surv_med = TRUE,               # 中位数表
+  annot_coxph    = TRUE,               # HR + log-rank p
+  ref_group_coxph = "B: Placebo",
+  control_annot_coxph = control_coxph_annot(x = 0.58, y = 0.64),
+  font_size = 9
+)
+km_plot
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+原教程把 `survfit()` 对象传给 `g_km(fit, ...)`。在 tern 0.9.x 中 `g_km()` 的签名是 `g_km(df, variables, ...)`：直接接收**分析数据集**和变量映射 `list(tte =, is_event =, arm =)`，内部自行拟合 KM。此外：
+
+- `is_event` 必须是逻辑型变量（`CNSR == 0`），而不是原教程 `Surv(AVAL, 1 - CNSR)` 中的数值表达式；
+- `xticks` 可以是刻度向量，也可以是单个数字（刻度间隔）；
+- Log-rank / HR 注释通过 `annot_coxph = TRUE` 打开，参考组用 `ref_group_coxph` 指定；
+- 新版 `g_km()` 直接返回 ggplot 对象（旧版的 `draw`、`newpage`、`gp`、`vp` 参数已弃用），可以直接 `ggsave()`。
+:::
+
+### survminer::ggsurvplot（可选）
+
+survminer 也可以画带风险集表的 KM 图，参数更“傻瓜式”：
+
+```{r}
+#| fig-width: 9
+#| fig-height: 7
+library(survminer)
+
+ggsurvplot(
+  fit,
+  data           = adtte_os,
+  risk.table     = TRUE,              # 风险集表
+  risk.table.col = "strata",
+  pval           = TRUE,              # Log-rank p 值
+  conf.int       = TRUE,              # 置信区间
+  palette        = c("#0B5094", "#E31A1C", "#4DAF4A"),
+  ggtheme        = theme_minimal(),
+  title          = "Figure 14.2.1 Kaplan-Meier Plot of Overall Survival",
+  xlab           = "Time (Days)",
+  ylab           = "Survival Probability",
+  legend.title   = "Treatment",
+  legend.labs    = levels(adtte_os$ARM),
+  break.x.by     = 1000
+)
+```
+
+## 18.2 Forest Plot 亚组分析图
+
+tern 的 Forest Plot 分三步：`extract_survival_subgroups()` 计算各亚组的中位数和 HR → `tabulate_survival_subgroups()` 生成 rtables 表 → `g_forest()` 把表格变成森林图。SAS 中通常需要一个自定义宏：对每个亚组循环跑 `PROC PHREG`，`ODS OUTPUT` 收集 HR，再用 SGPLOT 的 `HIGHLOW` + `SCATTER` + `YAXISTABLE` 拼图。
+
+::: {.sas-r}
+```sas
+%macro sub_hr(var=);
+  proc sort data=adtte_os; by &var; run;
+  ods output HazardRatios = hr_&var;
+  proc phreg data=adtte_os;
+    by &var;
+    class arm(ref='B: Placebo') / param=ref;
+    model aval * cnsr(1) = arm / ties=efron rl;
+    hazardratio arm / diff=ref;
+  run;
+  data hr_&var;
+    length subgrp $40 level $20;
+    set hr_&var;
+    subgrp = "&var";
+    level  = vvalue(&var);
+  run;
+%mend sub_hr;
+%sub_hr(var=sex);
+%sub_hr(var=bmrkr2);
+%sub_hr(var=strata1);
+
+data forest;
+  set hr_all hr_sex hr_bmrkr2 hr_strata1;
+  ord + 1;
+run;
+
+proc sgplot data=forest noautolegend;
+  highlow y=ord low=waldlower high=waldupper;
+  scatter y=ord x=hazardratio
+          / markerattrs=(symbol=squarefilled);
+  refline 1 / axis=x;
+  yaxistable subgrp level / position=left;
+  yaxistable hazardratio waldlower waldupper
+          / position=right;
+  xaxis type=log logbase=10 label='Hazard Ratio';
+  yaxis reverse display=none;
+run;
+```
+
+```{r}
+#| fig-width: 12
+#| fig-height: 5
+# 两组比较: Drug X vs Placebo (第一个水平 = 参考组)
+adtte_f <- adtte_os %>%
+  filter(ARM %in% c("B: Placebo", "A: Drug X")) %>%
+  mutate(ARM = droplevels(relevel(ARM, ref = "B: Placebo")))
+
+df_sub <- extract_survival_subgroups(
+  variables = list(
+    tte       = "AVAL",
+    is_event  = "is_event",
+    arm       = "ARM",
+    subgroups = c("SEX", "BMRKR2", "STRATA1")
+  ),
+  data = adtte_f
+)
+
+tbl_sub <- basic_table() %>%
+  tabulate_survival_subgroups(
+    df   = df_sub,
+    vars = c("n_tot_events", "n_events", "median", "hr", "ci"),
+    time_unit = "Days"
+  )
+tbl_sub
+
+g_forest(tbl_sub, font_size = 10)
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+原教程把 `extract_survival_subgroups()` 写在了 layout 管道里（`basic_table() %>% split_cols_by() %>% extract_survival_subgroups(...)`），这无法运行。正确的顺序是：
+
+1. `extract_survival_subgroups(variables, data)` 是**普通函数**，返回各亚组统计量的数据框列表；
+2. `basic_table() %>% tabulate_survival_subgroups(df = ...)` 生成表格（不需要 `split_cols_by()`，组别来自 `arm` 变量，且 `arm` 必须恰好两个水平，第一个水平为参考组）；
+3. `g_forest(tbl)` 画图。`time_unit` 必须是字符串（`tern_ex_adtte$AVALU` 是 factor，直接传入会报错）。
+:::
+
+## 18.3 其他常用临床图表
+
+### 瀑布图 (Waterfall Plot)：最佳肿瘤缩小百分比
+
+`pharmaverseadam::adtr_onco` 中 `PARAMCD == "SDIAM"` 为靶病灶直径总和，`PCHG` 为相对基线变化百分比。每个受试者取基线后最小的 `PCHG`（最佳缩小），按 RECIST 阈值 −30% / +20% 画参考线。
+
+::: {.sas-r}
+```sas
+proc sql;
+  create table best as
+  select usubjid, arm, min(pchg) as best_pchg
+  from adam.adtr
+  where paramcd = 'SDIAM' and avisitn > 0
+        and not missing(pchg)
+  group by usubjid, arm
+  order by best_pchg desc;
+quit;
+
+data best;
+  set best;
+  ord = _n_;
+run;
+
+proc sgplot data=best;
+  vbarparm category=ord response=best_pchg / group=arm;
+  refline -30 20 / axis=y lineattrs=(pattern=dash color=red);
+  xaxis display=(novalues noticks) label='Subject';
+  yaxis label='Best % Change from Baseline';
+run;
+```
+
+```{r}
+#| fig-width: 7
+#| fig-height: 4
+adtr <- pharmaverseadam::adtr_onco %>%
+  filter(PARAMCD == "SDIAM")
+
+best <- adtr %>%
+  filter(AVISITN > 0, !is.na(PCHG)) %>%
+  group_by(USUBJID, ARM) %>%
+  summarise(BEST_PCHG = min(PCHG), .groups = "drop")
+
+ggplot(best, aes(x = reorder(USUBJID, -BEST_PCHG),
+                 y = BEST_PCHG, fill = ARM)) +
+  geom_col() +
+  geom_hline(yintercept = c(-30, 20),
+             linetype = "dashed", color = "red") +
+  labs(
+    title = "Best Percentage Change from Baseline in Target Lesions",
+    x = "Subject", y = "Best % Change from Baseline", fill = NULL
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_blank(), legend.position = "bottom")
+```
+:::
+
+tern 也提供了 `g_waterfall(height, id, col_var)` 的快捷函数。
+
+### 蜘蛛图 (Spider Plot)：肿瘤大小随时间变化
+
+::: {.sas-r}
+```sas
+proc sort data=adam.adtr out=spider;
+  where paramcd = 'SDIAM';
+  by usubjid avisitn;
+run;
+
+proc sgplot data=spider;
+  series x=avisitn y=pchg / group=usubjid
+         grouplc=arm groupmc=arm markers
+         lineattrs=(pattern=solid);
+  refline -30 20 / axis=y lineattrs=(pattern=dash);
+  xaxis label='Visit' values=(0 to 4 by 1);
+  yaxis label='Change from Baseline (%)';
+run;
+```
+
+```{r}
+#| fig-width: 7
+#| fig-height: 4
+adtr %>%
+  mutate(AVISIT = reorder(AVISIT, AVISITN)) %>%   # 访视按 AVISITN 排序
+  ggplot(aes(x = AVISIT, y = PCHG, group = USUBJID, color = ARM)) +
+  geom_line(alpha = 0.7) +
+  geom_point(size = 1.5) +
+  geom_hline(yintercept = c(-30, 20), linetype = "dashed") +
+  labs(title = "Spider Plot of Tumor Size Change Over Time",
+       y = "Change from Baseline (%)", x = "Visit", color = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+:::
+
+泳道图 (Swimmer Plot) 可使用 `tern::g_swimlane()` 或用 `geom_segment()` 自定义。
+
+### 箱线图：实验室指标按访视和治疗组
+
+::: {.sas-r}
+```sas
+proc sgplot data=adam.adlb;
+  where saffl = 'Y' and paramcd = 'ALT' and missing(dtype)
+        and avisit in ('Baseline' 'Week 2' 'Week 4' 'Week 8'
+                       'Week 12' 'Week 24');
+  vbox aval / category=avisit group=trt01a
+              groupdisplay=cluster;
+  xaxis label='Visit' discreteorder=data;
+  yaxis label='ALT (U/L)';
+run;
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 4
+vis <- c("Baseline", "Week 2", "Week 4", "Week 8",
+         "Week 12", "Week 24")
+
+alt <- pharmaverseadam::adlb %>%
+  filter(SAFFL == "Y", PARAMCD == "ALT", is.na(DTYPE),
+         AVISIT %in% vis) %>%
+  mutate(AVISIT = factor(AVISIT, levels = vis))
+
+p_box <- ggplot(alt, aes(x = AVISIT, y = AVAL, fill = TRT01A)) +
+  geom_boxplot(outlier.size = 0.8) +
+  labs(title = "Alanine Aminotransferase by Visit",
+       x = "Visit", y = "ALT (U/L)", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+p_box
+```
+:::
+
+### 保存高分辨率图片
+
+::: {.sas-r}
+```sas
+ods listing gpath="&outdir." image_dpi=300;
+ods graphics on / reset imagename='f_km_os'
+                  imagefmt=png width=10in height=7in;
+/* ... PROC LIFETEST / SGPLOT ... */
+ods graphics off;
+```
+
+```{r}
+out_dir <- tempdir()
+ggsave(file.path(out_dir, "f_km_os.png"), plot = km_plot,
+       width = 10, height = 7, dpi = 300)
+ggsave(file.path(out_dir, "f_alt_box.pdf"), plot = p_box,
+       width = 10, height = 5)
+file.exists(file.path(out_dir, c("f_km_os.png", "f_alt_box.pdf")))
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+ggplot2 的“图层”思想 (`+ geom_*()`) 与 SGPLOT 中多条绘图语句叠加（`STEP` + `SCATTER` + `REFLINE`）几乎一一对应；`aes(color = ARM)` 就是 `GROUP=arm`，`facet_wrap()` 就是 `PROC SGPANEL`。
+:::
+
+## 练习任务
+
+1. 绘制 KM 生存曲线：含风险集表、p 值、置信区间（试试 `g_km(..., ci_ribbon = TRUE)`）。
+2. 绘制 Forest Plot 展示亚组分析结果（换成 `SEX`、`RACE`、`REGION1` 等亚组）。
+3. 绘制实验室指标的箱线图，按 VISIT 和 ARM 分组（换成 `AST`、`BILI`）。
+4. 将图表保存为高分辨率 PNG / PDF（`ggsave()`）。

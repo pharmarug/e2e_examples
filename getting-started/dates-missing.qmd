@@ -1,0 +1,367 @@
+---
+title: "日期处理与缺失值 —— 临床编程两大难点"
+subtitle: "Day 4 · ISO 8601 日期、部分日期填补、NA、LOCF / BOCF"
+---
+
+## 学习目标
+
+掌握 ISO 8601 日期处理、部分日期填补（imputation）和缺失值处理。SDTM 使用 ISO 8601 **字符型**日期（`--DTC`），ADaM 需要转为**数值型**日期（`--DT` / `--DTM`）—— 这一步在 SAS 和 R 中的思路完全一致，只是工具不同。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(admiral)
+library(pharmaversesdtm)
+
+dm <- pharmaversesdtm::dm
+ae <- pharmaversesdtm::ae
+ex <- pharmaversesdtm::ex
+lb <- pharmaversesdtm::lb
+```
+
+## 日期处理（对标 SAS 日期函数）
+
+| SAS | R (lubridate / base) | 说明 |
+|---|---|---|
+| `input(x, yymmdd10.)` | `ymd(x)` / `as.Date(x)` | ISO 字符串 → 日期 |
+| `input(x, e8601dt.)` | `ymd_hms(x)` / `ymd_hm(x)` | ISO 字符串 → 日期时间 |
+| `put(dt, date9.)` | `format(dt, "%d%b%Y")` | 日期 → 显示字符串 |
+| `dt2 - dt1 + 1` | `as.numeric(dt2 - dt1) + 1` | 天数差 |
+| `intck('month', d1, d2)` | `interval(d1, d2) %/% months(1)` | 间隔月数 |
+| `intnx('month', d, 0, 'e')` | `ceiling_date(d, "month") - 1` | 月末 |
+| `year(d)` / `month(d)` / `day(d)` | `year(d)` / `month(d)` / `day(d)` | 提取成分 |
+
+::: {.sas-r}
+```sas
+data dm2;
+  set sdtm.dm;
+  if length(rfstdtc) >= 10 then
+    rfstdt = input(substr(rfstdtc, 1, 10), yymmdd10.);
+  if length(rfendtc) >= 10 then
+    rfendt = input(substr(rfendtc, 1, 10), yymmdd10.);
+  if nmiss(rfstdt, rfendt) = 0 then
+    trtdurd = rfendt - rfstdt + 1;
+  format rfstdt rfendt date9.;
+run;
+```
+
+```{r}
+dm2 <- dm %>%
+  mutate(
+    RFSTDT  = ymd(RFSTDTC),              # ISO 8601 -> Date
+    RFENDT  = ymd(RFENDTC),
+    TRTDURD = as.numeric(RFENDT - RFSTDT) + 1
+  )
+
+dm2 %>%
+  select(USUBJID, RFSTDTC, RFSTDT, RFENDT, TRTDURD) %>%
+  head()
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+R 的 `Date` 类型内部也是「距某天的天数」（R 以 1970-01-01 为 0，SAS 以 1960-01-01 为 0），所以两个日期相减直接得到天数。区别是 R 的日期**自带格式**，打印时总显示为 `YYYY-MM-DD`，不需要 `FORMAT` 语句；要显示 `DATE9.` 风格用 `format(RFSTDT, "%d%b%Y")`。筛败受试者的 `RFSTDTC` 为空，`ymd()` 得到 `NA`，`TRTDURD` 也就自动是 `NA`，与 SAS 缺失值传播一致。
+:::
+
+## 部分日期填补（Imputation）
+
+临床数据中常见不完整日期：`"2024-03"`、`"2024"`。CDISC Pilot 的 AE 中就有这样的开始日期：
+
+```{r}
+ae %>%
+  filter(nchar(AESTDTC) < 10) %>%
+  distinct(AESTDTC) %>%
+  head()
+```
+
+通用规则：**开始日期**缺失部分用最早值填补（月初 / 年初），**结束日期**缺失部分用最晚值填补（月末 / 年末）。SAS 中通常写成公司内部的 `%impute_date` 宏，其核心逻辑如下；admiral 用 `convert_dtc_to_dt()` 一行完成：
+
+::: {.sas-r}
+```sas
+data ae_dates;
+  set sdtm.ae;
+  length _st _en $10;
+  /* 开始日期：缺日补 01，缺月补 01-01 */
+  select (length(aestdtc));
+    when (10) _st = aestdtc;
+    when (7)  _st = cats(aestdtc, '-01');
+    when (4)  _st = cats(aestdtc, '-01-01');
+    otherwise _st = '';
+  end;
+  aestdt = input(_st, ?? yymmdd10.);
+
+  /* 结束日期：缺日补月末，缺月补 12-31 */
+  select (length(aeendtc));
+    when (10) aeendt = input(aeendtc, yymmdd10.);
+    when (7)  aeendt = intnx('month',
+                input(cats(aeendtc,'-01'), yymmdd10.), 0, 'e');
+    when (4)  aeendt = mdy(12, 31, input(aeendtc, 4.));
+    otherwise aeendt = .;
+  end;
+  format aestdt aeendt date9.;
+  drop _st _en;
+run;
+```
+
+```{r}
+ae_dates <- ae %>%
+  mutate(
+    AESTDT = convert_dtc_to_dt(
+      AESTDTC,
+      highest_imputation = "M",  # 最高可填补到「月」
+      date_imputation    = "first"  # 开始日期：月初 / 年初
+    ),
+    AEENDT = convert_dtc_to_dt(
+      AEENDTC,
+      highest_imputation = "M",
+      date_imputation    = "last"   # 结束日期：月末 / 年末
+    )
+  )
+
+ae_dates %>%
+  filter(nchar(AESTDTC) < 10) %>%
+  distinct(AESTDTC, AESTDT, AEENDTC, AEENDT) %>%
+  head()
+```
+:::
+
+`highest_imputation` 控制「最多允许填补到哪一级」：`"n"` 不填补（默认）、`"D"` 只补日、`"M"` 可补月和日、`"Y"` 连年也可以补（需同时给出 `min_dates` / `max_dates`）。
+
+实际 ADaM 开发中更常用 `derive_vars_dt()`，它在填补的同时生成填补标志 `--DTF`（CDISC 要求），省去 SAS 中手写标志变量的步骤：
+
+::: {.sas-r}
+```sas
+data adae;
+  set ae_dates;
+  length astdtf $1;
+  astdt = aestdt;
+  if      length(aestdtc) = 7 then astdtf = 'D';
+  else if length(aestdtc) = 4 then astdtf = 'M';
+  format astdt date9.;
+run;
+```
+
+```{r}
+adae <- ae %>%
+  derive_vars_dt(
+    new_vars_prefix    = "AST",
+    dtc                = AESTDTC,
+    highest_imputation = "M",
+    date_imputation    = "first"
+  )
+
+adae %>%
+  filter(!is.na(ASTDTF)) %>%
+  distinct(AESTDTC, ASTDT, ASTDTF) %>%
+  head()
+```
+:::
+
+### 日期时间填补
+
+给药时间等需要日期**时间**。CDISC Pilot 的 `EXSTDTC` 只有日期部分，`convert_dtc_to_dtm()` 会把缺失的时间补成 `00:00:00`：
+
+::: {.sas-r}
+```sas
+data ex_dtm;
+  set sdtm.ex;
+  length _dtc $19;
+  /* 只有日期时补 T00:00:00；有 HH:MM 时补 :00 */
+  if length(exstdtc) = 10 then _dtc = cats(exstdtc, 'T00:00:00');
+  else if length(exstdtc) = 16 then _dtc = cats(exstdtc, ':00');
+  else _dtc = exstdtc;
+  exstdtm = input(_dtc, ?? e8601dt19.);
+  format exstdtm e8601dt19.;
+  drop _dtc;
+run;
+```
+
+```{r}
+ex_dtm <- ex %>%
+  mutate(
+    EXSTDTM = convert_dtc_to_dtm(
+      EXSTDTC,
+      highest_imputation = "h",     # 时、分、秒都可以填补
+      date_imputation    = "first",
+      time_imputation    = "first"  # 时间用 00:00:00
+    )
+  )
+
+ex_dtm %>% select(USUBJID, EXSTDTC, EXSTDTM) %>% head(3)
+```
+:::
+
+用一个小向量可以更清楚地看到不同填补规则的效果：
+
+```{r}
+dtc <- c("2024-03-15T08:30", "2024-03-15", "2024-03", "2024")
+tibble(
+  DTC      = dtc,
+  DT_first = convert_dtc_to_dt(dtc, highest_imputation = "M",
+                               date_imputation = "first"),
+  DT_last  = convert_dtc_to_dt(dtc, highest_imputation = "M",
+                               date_imputation = "last"),
+  DTM      = convert_dtc_to_dtm(dtc, highest_imputation = "M",
+                                date_imputation = "first",
+                                time_imputation = "first")
+)
+```
+
+::: {.callout-tip}
+## SAS 程序员提示
+admiral 的日期填补函数是对 SAS 宏 `%impute_date` 的完美替代，且参数更清晰。`date_imputation` 除了 `"first"` / `"mid"` / `"last"`，还可以给出固定值如 `"06-15"`；`min_dates` / `max_dates` 可以保证填补后的日期不早于首次给药日、不晚于数据截止日。
+:::
+
+## 缺失值处理
+
+| SAS | R |
+|---|---|
+| 数值缺失 `.`，字符缺失 `' '` | 统一为 `NA`（字符型也可以是 `""`，需要区分） |
+| `missing(x)` / `x = .` | `is.na(x)` |
+| `nmiss(of x1-x3)` | `sum(is.na(c(x1, x2, x3)))` |
+| `PROC MEANS ... NMISS` | `summarise(across(..., ~ sum(is.na(.x))))` |
+| 计算时自动忽略缺失（`mean()` 函数） | 默认结果为 `NA`，需写 `na.rm = TRUE` |
+
+::: {.sas-r}
+```sas
+proc means data=sdtm.lb n nmiss;
+  var lbstresn;
+run;
+
+data lb_nomiss;
+  set sdtm.lb;
+  where not missing(lbstresn);
+run;
+```
+
+```{r}
+sum(is.na(lb$LBSTRESN))                 # 缺失计数
+
+lb_nomiss <- lb %>% filter(!is.na(LBSTRESN))  # 删除缺失行
+nrow(lb_nomiss)
+
+mean(lb$LBSTRESN)                       # 有 NA 时结果为 NA
+mean(lb$LBSTRESN, na.rm = TRUE)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 中数值缺失值比任何数都小，`if x < 0` 会把缺失值也选进来；R 中 `NA < 0` 的结果是 `NA`，`filter()` 会**丢弃**结果为 `NA` 的行。两者行为正好相反，从 SAS 迁移逻辑时要特别注意。
+:::
+
+按访视计算缺失率，可以快速识别数据质量问题：
+
+::: {.sas-r}
+```sas
+proc sql;
+  create table miss_rate as
+  select visitnum, visit,
+         count(*)                      as n,
+         sum(missing(lbstresn))        as n_miss,
+         calculated n_miss / calculated n
+           as pct_miss format=percent8.1
+  from sdtm.lb
+  group by visitnum, visit
+  order by visitnum;
+quit;
+```
+
+```{r}
+lb %>%
+  group_by(VISITNUM, VISIT) %>%
+  summarise(
+    N        = n(),
+    N_MISS   = sum(is.na(LBSTRESN)),
+    PCT_MISS = round(100 * N_MISS / N, 1),
+    .groups  = "drop"
+  ) %>%
+  arrange(desc(PCT_MISS)) %>%
+  head()
+```
+:::
+
+### LOCF（Last Observation Carried Forward）
+
+SAS 中用 `RETAIN` 保存上一个非缺失值；R 中 `tidyr::fill()` 一步完成：
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.lb out=lb;
+  by usubjid lbtestcd visitnum;
+run;
+
+data lb_locf;
+  set lb;
+  by usubjid lbtestcd;
+  retain _last;
+  if first.lbtestcd then _last = .;
+  if not missing(lbstresn) then _last = lbstresn;
+  else lbstresn = _last;            /* LOCF */
+  drop _last;
+run;
+```
+
+```{r}
+lb_locf <- lb %>%
+  arrange(USUBJID, LBTESTCD, VISITNUM) %>%
+  group_by(USUBJID, LBTESTCD) %>%
+  fill(LBSTRESN, .direction = "down") %>%   # LOCF
+  ungroup()
+
+# 填补前后的缺失数
+c(before = sum(is.na(lb$LBSTRESN)),
+  after  = sum(is.na(lb_locf$LBSTRESN)))
+```
+:::
+
+### BOCF（Baseline Observation Carried Forward）
+
+::: {.sas-r}
+```sas
+data base;
+  set sdtm.lb(keep=usubjid lbtestcd lbstresn lbblfl);
+  where lbblfl = 'Y';
+  rename lbstresn = base;
+  drop lbblfl;
+run;
+
+proc sort data=base nodupkey; by usubjid lbtestcd; run;
+proc sort data=sdtm.lb out=lb; by usubjid lbtestcd; run;
+
+data lb_bocf;
+  merge lb(in=a) base;
+  by usubjid lbtestcd;
+  if a;
+  if missing(lbstresn) then lbstresn = base;   /* BOCF */
+run;
+```
+
+```{r}
+lb_bocf <- lb %>%
+  group_by(USUBJID, LBTESTCD) %>%
+  mutate(
+    BASE     = first(LBSTRESN[which(LBBLFL == "Y")]),
+    LBSTRESN = if_else(is.na(LBSTRESN), BASE, LBSTRESN)
+  ) %>%
+  ungroup()
+
+lb_bocf %>%
+  select(USUBJID, LBTESTCD, VISITNUM, LBBLFL, BASE, LBSTRESN) %>%
+  head()
+```
+:::
+
+::: {.callout-note}
+原教程写的是 `BASE = LBSTRESN[LBBLFL == "Y"]`。SDTM 中非基线记录的 `LBBLFL` 是 `NA`，`LBBLFL == "Y"` 会产生 `NA` 下标，而且当某组没有（或有多条）基线记录时，返回值长度与组的行数不符，`mutate()` 会直接报错。用 `which()` 去掉 `NA`，再用 `first()` 保证每组只取一个值（无基线时为 `NA`）。在 ADaM 中，基线通常用 `admiral::derive_var_base()` 推导，见 ADaM 章节。
+:::
+
+## 练习任务
+
+1. 将 DM 中的 `RFSTDTC` / `RFENDTC` 转为 R 日期，计算治疗持续天数。
+2. 处理 AE 中的不完整日期，用 admiral 的 `convert_dtc_to_dt()` 填补。
+3. 对 LB 数据做 LOCF 和 BOCF 缺失值填补。
+4. 计算各 `VISITNUM` 的缺失率，识别数据质量问题。

@@ -1,0 +1,658 @@
+---
+title: "QC 验证与工作流整合"
+subtitle: "Day 22–28 · 双人编程 QC · testthat · 日志 · Quarto 报告 · targets · 性能 · Git · SAS 与 R 共存"
+---
+
+## 学习目标
+
+第四周把前面学到的技能串成一个**可验证、可追溯、可自动化**的临床编程工作流：
+
+| Day | 主题 | SAS 中的对应做法 |
+|---|---|---|
+| 22 | 双人编程 QC、单元测试、日志、会话信息 | `PROC COMPARE`、`%put ERROR:` 断言、`.log` 审阅、`PROC SETINIT` |
+| 23 | R Markdown / Quarto 临床报告 | `ODS RTF` + `%include` 拼报告 |
+| 24 | targets 自动化流水线 | `run_all.sas` + 手工维护运行顺序 |
+| 26 | 性能优化 | `PROC SQL` / 索引 / `SASFILE` / `MP CONNECT` |
+| 27 | Git 版本控制 | 文件夹 + 日期后缀 / SVN |
+| 28 | SAS 与 R 共存策略 | — |
+
+```{r}
+#| label: setup
+library(dplyr)
+adsl <- pharmaverseadam::adsl
+```
+
+## Day 22 · QC 与验证 —— 双人编程的 R 版
+
+临床编程的核心要求是**双人独立编程 + 比对验证**：Production 程序员和 QC 程序员各自从 SDTM 推导同一个数据集 / 表格，再逐变量逐记录比对。R 中的 QC 工作流与 SAS 完全一样，只是工具不同。
+
+### 1. 数据集比对：PROC COMPARE vs diffdf
+
+`diffdf` 是 pharmaverse 推荐的 `PROC COMPARE` 替代品（本环境未安装，以下代码不执行）：
+
+::: {.sas-r}
+```sas
+proc sort data=prod.adsl out=base; by usubjid; run;
+proc sort data=qc.adsl   out=comp; by usubjid; run;
+
+proc compare base=base compare=comp
+             listall criterion=1e-10 method=absolute
+             out=diff outnoequal outbase outcomp outdif;
+  id usubjid;
+run;
+
+/* 自动判定: &sysinfo = 0 表示完全一致 */
+%put NOTE: PROC COMPARE SYSINFO = &sysinfo;
+```
+
+```{r}
+#| eval: false
+library(diffdf)
+
+result <- diffdf(
+  base    = production_adsl,   # 正式版
+  compare = qc_adsl,           # QC 版
+  keys    = "USUBJID",         # 主键 = PROC COMPARE 的 ID
+  tolerance = 1e-10            # 数值容差 = CRITERION=
+)
+print(result)                  # 新增/删除行、列, 类型/标签差异, 值差异
+diffdf_has_issues(result)      # TRUE/FALSE, 类似 &sysinfo
+
+# 保存比对报告
+diffdf(production_adsl, qc_adsl, keys = "USUBJID",
+       file = "validation/compare_adsl.txt")
+```
+:::
+
+没有 diffdf 时，也可以用 dplyr + base R 完成同样的比对。下面模拟一个 QC 程序员独立推导的 ADSL（故意在 `AGEGR1` 的边界上写错，`>=` 写成了 `>`），然后与 Production 版比对：
+
+::: {.sas-r}
+```sas
+/* QC 程序员独立推导 */
+data qc_adsl;
+  set prod.adsl(keep=usubjid age sex trt01a);
+  length agegr1 $5;
+  if age > 65 then agegr1 = '>64';      /* bug: 应为 >= 65 */
+  else if not missing(age) then agegr1 = '18-64';
+run;
+
+proc compare base=prod.adsl(keep=usubjid age sex trt01a agegr1)
+             compare=qc_adsl listequalvar out=diff outnoequal;
+  id usubjid;
+run;
+
+proc print data=diff; run;
+```
+
+```{r}
+prod_adsl <- adsl %>% select(USUBJID, AGE, SEX, TRT01A, AGEGR1)
+
+qc_adsl <- adsl %>%
+  select(USUBJID, AGE, SEX, TRT01A) %>%
+  mutate(AGEGR1 = case_when(
+    AGE > 65     ~ ">64",                # bug: 应为 >= 65
+    !is.na(AGE)  ~ "18-64"
+  ))
+
+# (1) 结构: 变量名、类型
+all.equal(names(prod_adsl), names(qc_adsl))
+
+# (2) 主键: 双方都有的受试者
+anti_join(prod_adsl, qc_adsl, by = "USUBJID") %>% nrow()
+
+# (3) 逐值比较 (类似 PROC COMPARE 的 OUTNOEQUAL)
+diffs <- prod_adsl %>%
+  inner_join(qc_adsl, by = "USUBJID",
+             suffix = c(".base", ".comp")) %>%
+  filter(AGEGR1.base != AGEGR1.comp)
+
+nrow(diffs)
+diffs %>%
+  select(USUBJID, AGE = AGE.base, AGEGR1.base, AGEGR1.comp) %>%
+  head()
+```
+:::
+
+`waldo::compare()`（testthat 的依赖，通常已安装）可以给出更易读的差异报告；`all.equal()` 则适合在 QC 脚本中做“完全一致 / 不一致”的判断：
+
+```{r}
+isTRUE(all.equal(prod_adsl, qc_adsl))          # FALSE -> 需要排查
+
+waldo::compare(
+  prod_adsl$AGEGR1, qc_adsl$AGEGR1,
+  x_arg = "prod", y_arg = "qc",
+  ignore_attr = TRUE,        # 不比较 label 属性
+  max_diffs = 3
+)
+```
+
+### 2. 单元测试：自动化验证
+
+SAS 程序员通常在程序末尾写一些 `%put ERROR:` 断言或 `PROC SQL` 检查；R 中用 **testthat** 把这些检查写成可重复运行的测试：
+
+::: {.sas-r}
+```sas
+%macro assert(cond=, msg=);
+  %if not (&cond) %then %put ERROR: [ASSERT] &msg;
+  %else %put NOTE: [ASSERT] passed: &msg;
+%mend assert;
+
+proc sql noprint;
+  select count(*)            into :nsaf  trimmed
+    from adam.adsl where saffl = 'Y';
+  select count(*)            into :nmiss trimmed
+    from adam.adsl where saffl = 'Y' and missing(trt01a);
+  select count(*)            into :nbad  trimmed
+    from adam.adsl where . < trtedt < trtsdt;
+  select count(distinct usubjid) - count(*) into :ndup trimmed
+    from adam.adsl;
+quit;
+
+%assert(cond=%eval(&nsaf = 254),  msg=Safety population = 254);
+%assert(cond=%eval(&nmiss = 0),   msg=No missing TRT01A in SAF);
+%assert(cond=%eval(&nbad = 0),    msg=TRTSDT <= TRTEDT);
+%assert(cond=%eval(&ndup = 0),    msg=USUBJID is unique);
+```
+
+```{r}
+#| message: true
+library(testthat)
+
+saf <- adsl %>% filter(SAFFL == "Y")
+
+test_that("Safety population has 254 subjects", {
+  expect_equal(nrow(saf), 254)
+})
+
+test_that("No missing TRT01A in safety population", {
+  expect_false(anyNA(saf$TRT01A))
+})
+
+test_that("TRTSDT <= TRTEDT for all subjects", {
+  valid <- adsl %>% filter(!is.na(TRTSDT), !is.na(TRTEDT))
+  expect_true(all(valid$TRTSDT <= valid$TRTEDT))
+})
+
+test_that("USUBJID is unique and ARM counts match", {
+  expect_equal(anyDuplicated(adsl$USUBJID), 0)
+  arm_n <- adsl %>% count(ARM)
+  expect_equal(arm_n$n[arm_n$ARM == "Placebo"], 86)
+  expect_setequal(
+    unique(saf$TRT01A),
+    c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose")
+  )
+})
+```
+:::
+
+测试失败时 `test_that()` 会报错并指出期望值与实际值，相当于 SAS LOG 中的 `ERROR:`：
+
+```{r}
+#| error: true
+test_that("QC AGEGR1 matches production", {
+  # as.character() 去掉 label 属性, 只比较取值
+  expect_equal(as.character(qc_adsl$AGEGR1),
+               as.character(prod_adsl$AGEGR1))
+})
+```
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- 原教程检查 `ITTFL`，但 pharmaverseadam 的 ADSL 没有 `ITTFL`；这里改用 `SAFFL`。
+- 原教程 `expect_equal(nrow(adsl), 254)` 会失败：pharmaverseadam 的 ADSL 含 52 例筛选失败者，共 306 行；254 是**安全性人群**的人数。
+- 生产项目中，测试应放在 `tests/testthat/test-adsl.R` 中，用 `testthat::test_dir("tests/testthat")` 批量运行并输出报告（类似 SAS 的批量 LOG 检查）。
+:::
+
+### 3. 日志记录
+
+::: {.sas-r}
+```sas
+proc printto log="&root./logs/adsl.log" new; run;
+
+%put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL;
+proc sql noprint;
+  select count(*) into :ndm trimmed from sdtm.dm;
+quit;
+%put NOTE: Input: DM(&ndm obs);
+/* ... */
+%put NOTE: ADSL created: &nadsl subjects;
+
+proc printto; run;
+```
+
+```{r}
+library(logger)
+log_appender(appender_stdout)   # 网页中显示; 生产中可用 appender_file()
+
+dm <- pharmaversesdtm::dm
+log_info("Starting ADSL development")
+log_info("Input: DM({nrow(dm)} obs)")
+log_info("ADSL created: {nrow(adsl)} subjects")
+log_info("Safety: {sum(adsl$SAFFL == 'Y')}")
+if (any(is.na(adsl$TRTSDT))) {
+  log_warn("{sum(is.na(adsl$TRTSDT))} subjects without TRTSDT")
+}
+```
+:::
+
+pharmaverse 还提供了专门的 **logrx** 包（`logrx::axecute("adsl.R")`），可以像 SAS 批处理一样运行脚本并生成包含代码、错误、警告、使用的函数与包版本的完整日志文件。
+
+### 4. 会话信息（可追溯性）
+
+::: {.sas-r}
+```sas
+/* 在 LOG 中记录环境信息 */
+%put NOTE: SAS &sysvlong on &sysscpl, user &sysuserid;
+%put NOTE: Run at &sysdate9 &systime;
+proc setinit; run;
+proc options option=(fmtsearch sasautos); run;
+```
+
+```{r}
+si_file <- file.path(tempdir(), "session_info_adsl.txt")
+writeLines(capture.output(sessionInfo()), si_file)
+
+# 关键包版本 (写入 QC 记录)
+pkgs <- c("admiral", "rtables", "tern", "rlistings", "chevron")
+data.frame(
+  package = pkgs,
+  version = vapply(pkgs, function(p)
+    as.character(packageVersion(p)), character(1))
+)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+在 R 项目中用 **renv**（`renv::init()` / `renv::snapshot()`）把所有包的版本锁定在 `renv.lock` 文件中，相当于把 SAS 的版本 + 宏库版本一起“冻结”。复核时 `renv::restore()` 即可重建完全相同的环境。
+:::
+
+## Day 23 · R Markdown / Quarto 临床报告
+
+用 R Markdown 或 Quarto 生成可重复的分析报告：代码、表格和图形写在同一个文件中，一键渲染为 Word / HTML / PDF。本网站本身就是用 Quarto 构建的。
+
+SAS 中通常用 ODS 把多个程序的输出拼接成一份报告：
+
+```sas
+/* SAS: ODS 拼接报告 */
+ods rtf file="&outdir./clinical_report.rtf"
+        style=company_style startpage=never;
+ods proclabel '14.1 Demographics';
+title1 'Study ABC123 - Statistical Analysis Report';
+%include "&pgmdir./t_dm.sas";
+
+ods startpage=now;
+ods proclabel '14.2 KM Plot';
+%include "&pgmdir./f_km_os.sas";
+ods rtf close;
+```
+
+R 中则是一个 Quarto 文档 `clinical_report.qmd`（R Markdown 的 `.Rmd` 写法几乎相同，只是 YAML 中 `format: docx` 写作 `output: word_document`）：
+
+````markdown
+---
+title: "Study ABC123 - Statistical Analysis Report"
+author: "Biostatistics Department"
+date: today
+format:
+  docx:
+    reference-doc: template.docx   # 公司 Word 模板
+    toc: true
+    toc-depth: 3
+params:
+  pop: "SAFFL"                     # 参数化: 切换分析人群
+---
+
+```{{r}}
+#| label: setup
+#| include: false
+library(rtables); library(tern); library(ggplot2); library(dplyr)
+adsl <- haven::read_xpt("data/adam/adsl.xpt") %>%
+  filter(.data[[params$pop]] == "Y")
+```
+
+## 14.1 Demographics
+
+```{{r}}
+#| label: t-dm
+#| echo: false
+basic_table(show_colcounts = TRUE) %>%
+  split_cols_by("ARM") %>%
+  analyze_vars(c("AGE", "SEX", "RACE")) %>%
+  build_table(adsl)
+```
+
+## 14.2 KM Plot
+
+```{{r}}
+#| label: f-km
+#| echo: false
+#| fig-width: 10
+#| fig-height: 7
+# KM 曲线代码 (见 TLG 图表页)
+```
+````
+
+渲染命令：`quarto render clinical_report.qmd -P pop:ITTFL`（参数化报告，切换分析人群）；R Markdown 中对应 `rmarkdown::render("clinical_report.Rmd", params = list(pop = "ITTFL"))` 或在 RStudio 中点击 **Knit**。在 Word 输出中，rtables 表格可先用 `rtables.officer::tt_to_flextable()` 转换为 flextable 以获得原生 Word 表格。
+
+## Day 24 · targets —— 自动化工作流管理
+
+targets 是 R 的工作流管理工具，类似 Make / Airflow：自动追踪依赖关系，只重跑变化了的部分。本环境未安装 targets，以下代码不执行。
+
+::: {.sas-r}
+```sas
+/* run_all.sas: 依赖关系只能靠人工维护顺序,
+   改了 DM 后通常整个批次全部重跑 */
+%include "&pgm./adam/adsl.sas";
+%include "&pgm./adam/adae.sas";   /* 依赖 adsl */
+%include "&pgm./adam/advs.sas";   /* 依赖 adsl */
+%include "&pgm./tlf/t_dm.sas";
+%include "&pgm./tlf/t_ae.sas";
+%include "&pgm./tlf/f_km.sas";
+```
+
+```{r}
+#| eval: false
+# _targets.R (项目根目录)
+library(targets)
+tar_source("R/")          # create_adsl() 等函数定义在 R/ 下
+
+tar_option_set(packages = c("admiral", "dplyr", "haven",
+                            "rtables", "tern", "xportr"))
+
+list(
+  # 读取 SDTM (format = "file" 时文件变化会触发重跑)
+  tar_target(dm_file, "data/sdtm/dm.xpt", format = "file"),
+  tar_target(sdtm_dm, read_xpt(dm_file)),
+  tar_target(sdtm_ae, read_xpt("data/sdtm/ae.xpt")),
+  tar_target(sdtm_vs, read_xpt("data/sdtm/vs.xpt")),
+
+  # ADaM (自动追踪依赖)
+  tar_target(adsl, create_adsl(sdtm_dm)),
+  tar_target(adae, create_adae(sdtm_ae, adsl)),  # 依赖 adsl
+  tar_target(advs, create_advs(sdtm_vs, adsl)),  # 依赖 adsl
+
+  # TFL (依赖 ADaM)
+  tar_target(t_dm, create_table_dm(adsl)),
+  tar_target(t_ae, create_table_ae(adae, adsl)),
+
+  # 导出
+  tar_target(xpt_adsl, export_xpt(adsl, "data/adam/adsl.xpt"),
+             format = "file")
+)
+
+# 运行:
+# tar_make()          # 执行整个流水线
+# tar_visnetwork()    # 可视化依赖关系图
+# tar_outdated()      # 哪些步骤需要重跑
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+targets 自动检测哪些步骤的输入（数据、代码、参数）变了，只重跑受影响的下游部分 —— 比 SAS 的 `%include` 批处理高效得多，也避免了“忘了重跑某个程序”的问题。
+:::
+
+## Day 26 · 性能优化与大数据处理
+
+### data.table 处理大数据
+
+::: {.sas-r}
+```sas
+/* SAS: 先建索引, 再 WHERE + CLASS 汇总 */
+proc datasets lib=adam nolist;
+  modify adlb;
+  index create paramcd;
+quit;
+
+proc means data=adam.adlb nway noprint;
+  where paramcd = 'ALT' and ablfl = 'Y';
+  class trt01a;
+  var aval;
+  output out=alt_bl mean=mean;
+run;
+```
+
+```{r}
+library(data.table)
+adlb <- pharmaverseadam::adlb
+
+dt_lb <- as.data.table(adlb)
+dt_lb[PARAMCD == "ALT" & ABLFL == "Y",
+      .(N = .N, MEAN = mean(AVAL, na.rm = TRUE)),
+      by = TRT01A]                         # 极速分组计算
+
+# 与 dplyr 比较耗时 (adlb 约 8.4 万行)
+nrow(adlb)
+system.time(for (i in 1:20) dt_lb[, .(m = mean(AVAL, na.rm = TRUE)),
+                                   by = .(PARAMCD, AVISIT, TRT01A)])
+system.time(for (i in 1:20) adlb %>%
+              group_by(PARAMCD, AVISIT, TRT01A) %>%
+              summarise(m = mean(AVAL, na.rm = TRUE),
+                        .groups = "drop"))
+```
+:::
+
+### 其他技巧
+
+::: {.sas-r}
+```sas
+/* 读取大 CSV */
+proc import datafile="large.csv" out=big dbms=csv replace;
+  guessingrows=max;
+run;
+
+/* 释放内存 */
+proc datasets lib=work kill nolist; quit;
+
+/* 并行: MP CONNECT / SAS Grid */
+signon task1 sascmd="!sascmd";
+rsubmit task1 wait=no;
+  /* ... */
+endrsubmit;
+
+/* 计时 */
+options fullstimer;
+```
+
+```{r}
+#| eval: false
+# 1. fread 读取大 CSV, 比 read.csv 快 5-10 倍
+big_data <- data.table::fread("large_clinical_data.csv")
+
+# 2. 内存管理
+lobstr::obj_size(adsl)   # 对象大小 (原教程的 pryr 已不再维护)
+rm(temp_data); gc()      # 删除对象 + 垃圾回收
+
+# 3. 并行: future + furrr
+library(future); library(furrr)
+plan(multisession, workers = 4)
+results <- future_map(c("SYSBP", "DIABP", "PULSE"), ~ {
+  advs %>% filter(PARAMCD == .x) %>% run_analysis()
+})
+
+# 4. 计时
+system.time(source("programs/adam/adae.R"))
+```
+:::
+
+::: {.callout-note}
+原教程使用的 `pryr::object_size()` 已被 `lobstr::obj_size()` 取代；本环境未安装 furrr，且示例依赖项目文件，所以这一段不执行。对于常见的临床数据规模（几万到几十万行），dplyr 已经足够快；只有在百万行以上的数据（如 ADLB、可穿戴设备数据）上，data.table / dtplyr / arrow 才有明显优势。
+:::
+
+## Day 27 · Git 版本控制 —— 临床编程协作
+
+RStudio / Positron / VS Code 都内置 Git 支持。Git 提供了完整的修改历史（谁、什么时间、改了什么），满足 GxP 对**审计追踪**的要求。
+
+传统 SAS 项目的“版本控制”往往是这样的：
+
+```sas
+/* 传统 SAS 项目的“版本控制” */
+/* /project/study01/programs/adsl_v1.sas          */
+/* /project/study01/programs/adsl_v2_20240315.sas */
+/* /project/study01/programs/adsl_final_FINAL.sas */
+/* 程序头部的 Modification History 注释块:        */
+/*  Date        Author   Description              */
+/*  2024-03-15  ZS       Add TRTEDT imputation    */
+```
+
+用 Git 管理后：
+
+```bash
+# 初始化
+git init
+git remote add origin https://github.com/<org>/study01.git
+
+# .gitignore (重要: 数据不入库)
+cat > .gitignore <<'EOF'
+data/raw/          # 原始数据不入库 (保密)
+data/sdtm/*.xpt    # 大 XPT 文件不入库
+data/adam/*.xpt
+.Rhistory
+.RData
+*.html
+renv/library/      # 本地包库不入库
+EOF
+
+# 分支策略
+#   main          正式发布版 (锁定的产出)
+#   develop       开发分支
+#   feature/adsl  ADSL 开发分支
+#   qc/adsl       QC 验证分支
+git switch -c feature/adsl develop
+git add programs/adam/adsl.R
+git commit -m "ADSL: add TRTEDT imputation"
+git push -u origin feature/adsl
+# -> 在 GitHub/GitLab 上创建 Pull Request -> Code Review
+#    -> 合并到 develop -> 数据库锁定时合并到 main 并打 tag
+git tag -a v1.0-dbl -m "Database lock"
+```
+
+协作流程：
+
+1. 从 `develop` 创建 feature 分支；
+2. 开发并提交（commit message 写清修改原因，代替程序头部的修改记录）；
+3. 创建 Pull Request；
+4. Code Review（可以把 QC 程序员设为 reviewer）；
+5. 合并到 `develop`；
+6. 数据库锁定时合并到 `main` 并打 tag。
+
+## Day 28 · SAS 与 R 共存策略
+
+现实中的 R Pilot Study 通常是 **SAS + R 混合**。
+
+### 策略 1：R 读取 SAS 产出的数据
+
+::: {.sas-r}
+```sas
+libname adam "/project/study01/data/adam";
+
+/* 导出 v5 传输文件供 R / FDA 使用 */
+libname xptout xport "/project/study01/data/adam/adsl.xpt";
+proc copy in=adam out=xptout memtype=data;
+  select adsl;
+run;
+```
+
+```{r}
+library(haven)
+# 演示: 先写出一个 XPT, 再读回 (实际中读 SAS 产出的文件)
+xpt_file <- file.path(tempdir(), "adsl.xpt")
+write_xpt(adsl %>% select(USUBJID, AGE, SEX, TRT01A, SAFFL),
+          xpt_file, version = 5, name = "ADSL")
+
+adsl_sas <- read_xpt(xpt_file)        # 读 XPT
+# adsl_sas <- read_sas("path/to/adsl.sas7bdat")  # 直接读 SAS 数据集
+str(adsl_sas[1:3, ])
+```
+:::
+
+### 策略 2：R 产出与 SAS 产出交叉验证
+
+SAS 做 Production、R 做 QC（或反过来），比对的是**最终数据集**或**表格中的数字**：
+
+::: {.sas-r}
+```sas
+/* R 产出的 XPT 读回 SAS, 再 PROC COMPARE */
+libname r_out xport "/project/study01/r_output/adsl.xpt";
+proc compare base=adam.adsl compare=r_out.adsl
+             criterion=1e-8 listall;
+  id usubjid;
+run;
+```
+
+```{r}
+#| eval: false
+library(diffdf)
+sas_adsl <- read_xpt("sas_output/adsl.xpt")
+r_adsl   <- read_xpt("r_output/adsl.xpt")
+diffdf(sas_adsl, r_adsl, keys = "USUBJID")
+```
+:::
+
+比对表格时，可以把 rtables 对象转为数据框（`as_result_df(tbl)`）再与 SAS 的 `ODS OUTPUT` 数据集比对数字，而不是比对排版。
+
+::: {.callout-warning}
+## SAS 与 R 数值差异的常见来源
+- **四舍五入**：SAS `ROUND()` 是“四舍五入”，R 的 `round()` 是 IEC 60559 “四舍六入五成双”（`round(0.5) == 0`、`round(2.5) == 2`）。需要与 SAS 一致时用 `janitor::round_half_up()` 或自定义函数，rtables 格式也有 `round_type = "sas"` 选项。
+- **分位数**：SAS `PROC UNIVARIATE` 默认 `PCTLDEF=5`，R `quantile()` 默认 `type = 7`；对标 SAS 需用 `type = 2`（tern 的统计量已按 SAS 定义计算中位数与四分位数）。
+- **生存分析**：KM 置信区间的变换方法（SAS 默认 `CONFTYPE=LOGLOG`，`survfit()` 默认 `log`）、Cox 模型的 ties 方法（SAS 默认 `BRESLOW`，R 默认 `efron`）。
+- **缺失值排序**：SAS 中缺失值小于任何数值，R 中 `NA` 排在最后。
+:::
+
+### 策略 3：渐进式迁移
+
+| 阶段 | SDTM | ADaM | TFL | 说明 |
+|---|---|---|---|---|
+| Phase 1 | SAS | SAS | **R** | 用 R 做 TFL 或 TFL 的 QC，风险最低 |
+| Phase 2 | SAS | **R** | **R** | admiral 推导 ADaM，SAS 双编程验证 |
+| Phase 3 | **R** | **R** | **R** | 全 R 流程（sdtm.oak / admiral / NEST） |
+
+### R 提交 FDA 的现状
+
+R Consortium **R Submissions Working Group** 的试点进展：
+
+- **Pilot 1**（2021 年 11 月）：首次成功向 FDA 提交以 R 生成的 TLF 分析包（基于 CDISC Pilot 数据）；
+- **Pilot 2**（2023 年 3 月起）：成功提交 Shiny 应用 + ADaM + TFL，FDA 审评人员可在本地运行应用；
+- **Pilot 3**：使用 R（admiral 等）生成 ADaM 数据集并提交，多组织协作完成；
+- **Pilot 4**：探索 WebAssembly（webR / Shinylive）与容器技术，让审评方无需安装 R 即可运行提交的应用。
+
+FDA 已明确声明不要求使用特定的统计软件，R 可以用于监管提交（需要对所用软件做好验证与文档记录）。这意味着 R 在临床试验中的应用已经从试点走向生产，你现在学习的技能正是行业未来的方向。
+
+各主题的 SAS ↔ R 对照汇总见 [核心速查表](cheatsheet.qmd)。
+
+## 练习任务
+
+**Day 22 · QC**
+
+1. 用 diffdf（或本页的 dplyr 比对方法）比对两版 ADSL，解读差异报告。
+2. 为 ADSL 编写至少 10 个 testthat 单元测试。
+3. 为 ADaM 开发流程编写 QC 检查清单。
+4. 记录完整的会话信息：包、版本、时间戳。
+
+**Day 23 · 报告**
+
+5. 创建一个包含 3 张表 + 1 张图的 R Markdown / Quarto 临床报告。
+6. 尝试输出为 Word 格式，使用公司模板（`reference-doc`）。
+7. 添加参数化报告功能，切换不同分析人群。
+
+**Day 24 · targets**
+
+8. 为你的项目设置 targets 工作流，用 `tar_visnetwork()` 查看依赖关系图。
+9. 修改一个 SDTM 数据，观察 targets 如何只重跑下游步骤。
+
+**Day 26 · 性能**
+
+10. 比较 dplyr 和 data.table 处理 10 万+ 行数据的速度。
+11. 为 ADaM 开发脚本添加耗时日志；尝试并行化多参数的 TFL 产出。
+
+**Day 27 · Git**
+
+12. 为你的项目初始化 Git 仓库，编写 `.gitignore` 排除数据和临时文件。
+13. 练习基本 Git 操作：add、commit、branch、merge。
+
+**Day 28 · 共存**
+
+14. 用 `haven::read_xpt()` 读入一个 SAS 产出的数据集，与 R 推导的版本做交叉验证。
+15. 为你的团队制定一份 SAS → R 的分阶段迁移路线图。

@@ -1,0 +1,267 @@
+---
+title: "SDTM 数据理解与预处理"
+subtitle: "Day 8 · 加载 SDTM 域、数据质量检查、合并 SUPPQUAL"
+---
+
+## 学习目标
+
+在 R 中系统化处理 SDTM 数据，为 ADaM 推导做准备：一次加载多个 SDTM 域，做 USUBJID 唯一性、缺失、编码一致性和跨域一致性检查，并把 SUPPQUAL 补充变量合并回主域。
+
+## 加载完整的 SDTM 域
+
+SAS 中只要 `LIBNAME sdtm` 指向目录就能访问所有域；R 中需要逐个读入数据框。用列表（`list`）把多个域放在一起，就能像遍历 `DICTIONARY.TABLES` 一样批量处理。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(tidyr)
+library(pharmaversesdtm)
+
+dm     <- pharmaversesdtm::dm      # Demographics
+ae     <- pharmaversesdtm::ae      # Adverse Events
+ex     <- pharmaversesdtm::ex      # Exposure
+lb     <- pharmaversesdtm::lb      # Lab Results
+vs     <- pharmaversesdtm::vs      # Vital Signs
+ds     <- pharmaversesdtm::ds      # Disposition
+mh     <- pharmaversesdtm::mh      # Medical History
+cm     <- pharmaversesdtm::cm      # Concomitant Medications
+suppae <- pharmaversesdtm::suppae  # Supplemental AE
+suppdm <- pharmaversesdtm::suppdm  # Supplemental DM
+
+sdtm <- list(dm = dm, ae = ae, ex = ex, lb = lb, vs = vs,
+             ds = ds, mh = mh, cm = cm)
+```
+
+::: {.callout-note}
+原教程还加载了 `data("qs")`。当前版本的 `pharmaversesdtm` 中没有 CDISC Pilot 的 QS 域（只有其他示例研究的 `qs_metabolic`、`qs_ophtha`），所以这里不加载。另外，包内数据集可以直接用 `pharmaversesdtm::dm` 访问，不必再调用 `data()`。
+:::
+
+### 各域行数与变量数
+
+::: {.sas-r}
+```sas
+proc sql;
+  select memname, nobs, nvar
+  from dictionary.tables
+  where libname = 'SDTM'
+    and memname in ('DM' 'AE' 'EX' 'LB' 'VS' 'DS' 'MH' 'CM')
+  order by memname;
+quit;
+```
+
+```{r}
+tibble(
+  domain = toupper(names(sdtm)),
+  nobs   = sapply(sdtm, nrow),
+  nvar   = sapply(sdtm, ncol),
+  nsubj  = sapply(sdtm, function(d) n_distinct(d$USUBJID))
+)
+```
+:::
+
+## SDTM 数据质量检查
+
+### 1. USUBJID 唯一性
+
+DM 应当一个受试者一行。
+
+::: {.sas-r}
+```sas
+proc sql;
+  create table dup_dm as
+  select usubjid, count(*) as n
+  from sdtm.dm
+  group by usubjid
+  having count(*) > 1;
+quit;
+/* 或者：proc sort nodupkey dupout=dup_dm; by usubjid; */
+```
+
+```{r}
+dm %>%
+  count(USUBJID) %>%
+  filter(n > 1)          # 应为 0 行
+```
+:::
+
+同样的思路可以检查任意域的自然键，例如 AE 的 `USUBJID + AESEQ`：
+
+```{r}
+ae %>% count(USUBJID, AESEQ) %>% filter(n > 1) %>% nrow()
+```
+
+### 2. 变量完整性（缺失计数）
+
+::: {.sas-r}
+```sas
+proc format;
+  value $miss ' ' = 'Missing' other = 'Present';
+  value  nmiss  . = 'Missing' other = 'Present';
+run;
+
+proc freq data=sdtm.dm;
+  tables _all_ / missing nocum;
+  format _character_ $miss. _numeric_ nmiss.;
+run;
+```
+
+```{r}
+dm %>%
+  summarise(across(everything(), ~ sum(is.na(.x) | .x %in% ""))) %>%
+  pivot_longer(
+    everything(),
+    names_to  = "var",
+    values_to = "n_miss"
+  ) %>%
+  filter(n_miss > 0) %>%
+  arrange(desc(n_miss))
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 的字符缺失值就是空格；R 中字符缺失可能是 `NA`，也可能是空字符串 `""`。`pharmaversesdtm` 的数据用 `NA`，而 `haven::read_xpt()` 读入的 SAS 数据集中字符缺失是 `""`。因此检查时写成 `is.na(x) | x %in% ""` 最稳妥；ADaM 开发前也常用 `admiral::convert_blanks_to_na()` 统一处理。
+:::
+
+### 3. 编码一致性
+
+::: {.sas-r}
+```sas
+proc freq data=sdtm.dm;
+  tables armcd*arm / list missing nocum nopercent;
+run;
+
+proc freq data=sdtm.ae;
+  tables aeser / missing nocum;
+run;
+```
+
+```{r}
+dm %>% count(ARMCD, ARM)   # ARMCD 与 ARM 是否一一对应
+ae %>% count(AESER)        # 严重性标志只能是 Y / N
+```
+:::
+
+## 跨域 USUBJID 一致性
+
+所有域的受试者都必须出现在 DM 中。SAS 通常写一个宏循环各域；R 中对 `sdtm` 列表用 `sapply()` 循环即可：
+
+::: {.sas-r}
+```sas
+%macro chk_subj(dom);
+  proc sql;
+    create table orphan_&dom as
+    select distinct usubjid
+    from sdtm.&dom
+    where usubjid not in (select usubjid from sdtm.dm);
+  quit;
+  %put NOTE: &dom: &sqlobs subject(s) not in DM;
+%mend chk_subj;
+
+%chk_subj(ae) %chk_subj(ex) %chk_subj(lb)
+%chk_subj(vs) %chk_subj(ds) %chk_subj(mh) %chk_subj(cm)
+```
+
+```{r}
+n_orphan <- sapply(sdtm[-1], function(d) {
+  d %>%
+    distinct(USUBJID) %>%
+    anti_join(dm, by = "USUBJID") %>%
+    nrow()
+})
+n_orphan        # 全部应为 0
+```
+:::
+
+反过来，也可以看哪些已随机的受试者没有暴露记录（可能是数据缺失，也可能是随机后未给药；CDISC Pilot 数据中结果为 0 行）：
+
+```{r}
+dm %>%
+  filter(ARMCD != "Scrnfail") %>%
+  anti_join(ex, by = "USUBJID") %>%
+  select(USUBJID, ARM, RFXSTDTC)
+```
+
+## 合并 SUPPQUAL 域
+
+SUPPQUAL 是「长表」：每个补充变量一行（`QNAM` / `QVAL`），并通过 `IDVAR` / `IDVARVAL` 指向父域记录。`IDVAR` 为空时按受试者合并（如 SUPPDM），`IDVAR = "AESEQ"` 时按 AE 记录合并（如 SUPPAE）。
+
+```{r}
+suppae %>% count(RDOMAIN, IDVAR, QNAM, QLABEL)
+```
+
+pharmaverse 中推荐用 `metatools::combine_supp()`：自动转置、按 `IDVAR` 匹配、并把 `QLABEL` 设为变量标签。
+
+::: {.sas-r}
+```sas
+/* SUPPDM：按受试者合并 */
+proc sort data=sdtm.suppdm out=suppdm; by usubjid; run;
+proc transpose data=suppdm out=suppdm_t(drop=_name_ _label_);
+  by usubjid;
+  id qnam;
+  idlabel qlabel;
+  var qval;
+run;
+
+data dm_full;
+  merge sdtm.dm(in=a) suppdm_t;
+  by usubjid;
+  if a;
+run;
+```
+
+```{r}
+dm_full <- metatools::combine_supp(dm, suppdm)
+
+dm_full %>%
+  select(USUBJID, ARM, ITT, SAFETY, EFFICACY, COMPLT24) %>%
+  head()
+```
+:::
+
+::: {.sas-r}
+```sas
+/* SUPPAE：IDVAR = AESEQ，按记录合并 */
+data suppae;
+  set sdtm.suppae;
+  aeseq = input(idvarval, best.);
+run;
+proc sort data=suppae; by usubjid aeseq; run;
+proc transpose data=suppae out=suppae_t(drop=_name_ _label_);
+  by usubjid aeseq;
+  id qnam;
+  idlabel qlabel;
+  var qval;
+run;
+
+proc sort data=sdtm.ae out=ae; by usubjid aeseq; run;
+data ae_full;
+  merge ae(in=a) suppae_t;
+  by usubjid aeseq;
+  if a;
+run;
+```
+
+```{r}
+ae_full <- metatools::combine_supp(ae, suppae)
+
+ae_full %>% count(AETRTEM)
+attr(ae_full$AETRTEM, "label")   # QLABEL 成为变量标签
+```
+:::
+
+::: {.callout-note}
+原教程使用 `admiral::derive_vars_suppqual(suppdm)`。该函数在 admiral 早期版本中已被弃用并移除，**admiral 1.5 中不存在**，调用会报错 *could not find function*。pharmaverse 现在的标准做法是 `metatools::combine_supp(dataset, supp)`。如果不想引入 metatools，也可以手写 `pivot_wider()` + `left_join()`，见 [数据合并与重塑](../getting-started/merge-reshape.qmd#合并-suppqual)。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 转置 SUPPAE 时要先把字符型的 `IDVARVAL` 转成数值才能和 `AESEQ` 合并；`combine_supp()` 内部完成了这一步类型转换，并且在 SUPP 中出现父域不存在的记录时会报错提示，相当于自带了一道 QC。
+:::
+
+## 练习任务
+
+1. 加载所有 SDTM 域数据集，检查各域的行数和变量数。
+2. 做数据质量检查：USUBJID 唯一性、关键变量完整性。
+3. 检查各域间的 USUBJID 一致性：是否所有 AE 受试者都在 DM 中？
+4. 用 `metatools::combine_supp()` 把 SUPPAE 合并到 AE，统计治疗期间出现的不良事件（`AETRTEM = "Y"`）各有多少条。

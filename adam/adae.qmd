@@ -1,0 +1,410 @@
+---
+title: "开发 ADAE —— 不良事件分析数据集"
+subtitle: "Day 10 · OCCDS 类 ADaM：日期插补、TRTEMFL、最差事件标志"
+---
+
+## 学习目标
+
+用 admiral 开发 ADAE，掌握 OCCDS（Occurrence Data Structure）类 ADaM 的推导模式：合并 ADSL 变量、日期插补、治疗期间出现的不良事件（TEAE）标志、相对天数、最严重事件标志。
+
+本页以 `pharmaverseadam::adsl` 作为已完成的 ADSL 输入，因此可以独立运行（不依赖 [ADSL 页](adsl.qmd) 的结果）。
+
+```{r}
+#| label: setup
+library(admiral)
+library(dplyr)
+library(pharmaversesdtm)
+
+ae   <- convert_blanks_to_na(pharmaversesdtm::ae)
+adsl <- pharmaverseadam::adsl        # 已完成的 ADSL
+```
+
+## Step 1: 从 ADSL 获取治疗和人群信息
+
+`derive_vars_merged()` 等价于 SAS 中「两边 `PROC SORT` + `MERGE ... BY` + `IF a`」的左连接。只合并推导需要的变量，最后再合并其余 ADSL 变量（admiral 模板的做法），能让中间数据集保持精简。
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm.ae out=ae; by studyid usubjid; run;
+proc sort data=adam.adsl(keep=studyid usubjid trtsdt trtedt
+                              dthdt eosdt trt01p trt01a saffl
+                              age sex race)
+          out=adsl_vars;
+  by studyid usubjid;
+run;
+
+data adae1;
+  merge ae(in=a) adsl_vars;
+  by studyid usubjid;
+  if a;
+run;
+```
+
+```{r}
+adsl_vars <- exprs(TRTSDT, TRTEDT, DTHDT, EOSDT,
+                   TRT01P, TRT01A, SAFFL, AGE, SEX, RACE)
+
+adae <- ae %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = adsl_vars,
+    by_vars = exprs(STUDYID, USUBJID)
+  )
+
+adae %>% select(USUBJID, AEDECOD, AESTDTC, TRTSDT, TRT01A) %>% head(3)
+```
+:::
+
+## Step 2: AE 起止日期（含部分日期插补）与持续时间
+
+- **ASTDT**：部分日期插补到「最早」（`date_imputation = "first"`），但不早于首次给药日期 `TRTSDT`（`min_dates`）——这是常见的 SAP 规则，可避免把治疗中开始的 AE 错误地插补到治疗前。
+- **AENDT**：插补到「最晚」（`date_imputation = "last"`），且不晚于死亡日期 / 研究结束日期（`max_dates`）。
+- `highest_imputation = "M"`：最多插补到月（只缺日 或 缺日和月都插补；缺年则不插补）。
+- `*DTF` 变量记录插补级别（`D` = 插补了日，`M` = 插补了月）。
+
+::: {.sas-r}
+```sas
+data adae2;
+  set adae1;
+  length astdtf aendtf $1;
+
+  /* ---- ASTDT: 插补到最早，但不早于 TRTSDT ---- */
+  if length(aestdtc) >= 10 then
+    astdt = input(substr(aestdtc, 1, 10), yymmdd10.);
+  else if length(aestdtc) = 7 then do;
+    astdt  = input(cats(aestdtc, '-01'), yymmdd10.);
+    astdtf = 'D';
+    /* 与首次给药同年同月：取 TRTSDT */
+    if put(trtsdt, yymmd7.) = aestdtc then astdt = trtsdt;
+  end;
+  else if length(aestdtc) = 4 then do;
+    astdt  = input(cats(aestdtc, '-01-01'), yymmdd10.);
+    astdtf = 'M';
+    if year(trtsdt) = input(aestdtc, 4.) then
+      astdt = max(astdt, trtsdt);
+  end;
+
+  /* ---- AENDT: 插补到最晚，但不晚于 DTHDT / EOSDT ---- */
+  if length(aeendtc) >= 10 then
+    aendt = input(substr(aeendtc, 1, 10), yymmdd10.);
+  else if length(aeendtc) = 7 then do;
+    aendt  = intnx('month',
+                   input(cats(aeendtc, '-01'), yymmdd10.), 0, 'e');
+    aendtf = 'D';
+  end;
+  else if length(aeendtc) = 4 then do;
+    aendt  = mdy(12, 31, input(aeendtc, 4.));
+    aendtf = 'M';
+  end;
+  if not missing(aendt) and aendtf ne ' ' then
+    aendt = min(aendt, dthdt, eosdt);
+
+  /* ---- 持续时间（天）---- */
+  if nmiss(astdt, aendt) = 0 then do;
+    adurn = aendt - astdt + 1;
+    aduru = 'DAYS';
+  end;
+  format astdt aendt date9.;
+run;
+```
+
+```{r}
+adae <- adae %>%
+  # AE 开始日期 -> ASTDT, ASTDTF
+  derive_vars_dt(
+    new_vars_prefix = "AST",
+    dtc = AESTDTC,
+    highest_imputation = "M",
+    date_imputation = "first",
+    min_dates = exprs(TRTSDT)
+  ) %>%
+  # AE 结束日期 -> AENDT, AENDTF
+  derive_vars_dt(
+    new_vars_prefix = "AEN",
+    dtc = AEENDTC,
+    highest_imputation = "M",
+    date_imputation = "last",
+    max_dates = exprs(DTHDT, EOSDT)
+  ) %>%
+  # AE 持续天数 -> ADURN, ADURU
+  derive_vars_duration(
+    new_var = ADURN,
+    new_var_unit = ADURU,
+    start_date = ASTDT,
+    end_date = AENDT
+  )
+
+adae %>%
+  filter(!is.na(ASTDTF) | !is.na(AENDTF)) %>%
+  select(USUBJID, AESTDTC, ASTDT, ASTDTF,
+         AEENDTC, AENDT, AENDTF, ADURN) %>%
+  head()
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程使用 `new_vars_prefix = "AEST"` / `"AEEN"`，生成的是 `AESTDT` / `AEENDT`。ADaM IG 中 ADAE 的标准变量名是 **ASTDT / AENDT**（前缀 `"AST"` / `"AEN"`），这里按标准命名，并加上了 admiral ADAE 模板中的 `min_dates` / `max_dates` 插补边界。
+:::
+
+## Step 3: 相对研究日 ASTDY / AENDY
+
+`derive_vars_dy()` 按 CDISC 规则计算相对天数：参考日当天为第 1 天，**没有第 0 天**。
+
+::: {.sas-r}
+```sas
+data adae3;
+  set adae2;
+  if nmiss(astdt, trtsdt) = 0 then
+    astdy = astdt - trtsdt + (astdt >= trtsdt);
+  if nmiss(aendt, trtsdt) = 0 then
+    aendy = aendt - trtsdt + (aendt >= trtsdt);
+run;
+```
+
+```{r}
+adae <- adae %>%
+  derive_vars_dy(
+    reference_date = TRTSDT,
+    source_vars = exprs(ASTDT, AENDT)   # -> ASTDY, AENDY
+  )
+
+adae %>% select(USUBJID, TRTSDT, ASTDT, ASTDY, AENDT, AENDY) %>% head()
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 中常写 `astdy = astdt - trtsdt + (astdt >= trtsdt);` 来跳过第 0 天。admiral 的 `derive_vars_dy()` 内置了这条规则，且会根据 `source_vars` 中的变量名自动生成 `--DY` 名称（`ASTDT` → `ASTDY`）。
+:::
+
+## Step 4: 治疗期间出现的不良事件 TRTEMFL
+
+原教程用 `mutate()` + `case_when()` 手写 TRTEMFL。这完全可行，下面先在 SAS 和 R 中写出同样的逻辑：AE 开始日期在首次给药当天或之后，且不晚于末次给药后 30 天。
+
+::: {.sas-r}
+```sas
+data adae4;
+  set adae3;
+  length trtemfl $1;
+  if not missing(astdt) and not missing(trtsdt) and
+     trtsdt <= astdt <= trtedt + 30 then trtemfl = 'Y';
+run;
+```
+
+```{r}
+adae_manual <- adae %>%
+  mutate(
+    TRTEMFL = case_when(
+      ASTDT >= TRTSDT & ASTDT <= TRTEDT + 30 ~ "Y",
+      TRUE ~ NA_character_
+    )
+  )
+
+adae_manual %>% count(TRTEMFL)
+```
+:::
+
+admiral 提供了专门的 `derive_var_trtemfl()`，除上述规则外还处理了边界情况：AE 开始日期缺失但结束日期在治疗开始之后的记录也视为 TEAE（保守处理）；还可以通过 `initial_intensity` / `intensity` 处理「治疗前开始、治疗后加重」的事件。**推荐在项目中使用这个函数**，规则统一、便于 QC。
+
+::: {.sas-r}
+```sas
+data adae4;
+  set adae3;
+  length trtemfl $1;
+  if not missing(trtsdt) then do;
+    /* 开始日期缺失：结束日期缺失或在治疗开始后 -> TEAE */
+    if missing(astdt) and (missing(aendt) or aendt >= trtsdt)
+      then trtemfl = 'Y';
+    else if trtsdt <= astdt <= trtedt + 30
+      then trtemfl = 'Y';
+  end;
+run;
+```
+
+```{r}
+adae <- adae %>%
+  derive_var_trtemfl(
+    new_var = TRTEMFL,
+    start_date = ASTDT,
+    end_date = AENDT,
+    trt_start_date = TRTSDT,
+    trt_end_date = TRTEDT,
+    end_window = 30
+  )
+
+adae %>% count(TRTEMFL)
+```
+:::
+
+::: {.callout-note}
+`derive_var_trtemfl()` 默认使用日期时间变量（`ASTDTM`、`AENDTM`、`TRTSDTM`），本页只推导了日期变量，所以显式传入 `start_date = ASTDT` 等参数。`trt_end_date` 默认为 `NULL`（即不限制治疗结束窗口），要实现「末次给药后 30 天」必须同时给出 `trt_end_date` 和 `end_window`。
+:::
+
+## Step 5: 严重程度数值 ASEV / ASEVN
+
+::: {.sas-r}
+```sas
+data adae5;
+  set adae4;
+  length asev $8;
+  asev = aesev;
+  select (aesev);
+    when ('MILD')     asevn = 1;
+    when ('MODERATE') asevn = 2;
+    when ('SEVERE')   asevn = 3;
+    otherwise         asevn = .;
+  end;
+run;
+```
+
+```{r}
+adae <- adae %>%
+  mutate(
+    ASEV  = AESEV,
+    ASEVN = case_when(
+      ASEV == "MILD"     ~ 1,
+      ASEV == "MODERATE" ~ 2,
+      ASEV == "SEVERE"   ~ 3
+    )
+  )
+
+adae %>% count(ASEVN, ASEV)
+```
+:::
+
+::: {.callout-note}
+原教程还推导了 CTCAE 毒性分级 `ATOXGRN = f(AETOXGR)`。CDISC pilot 研究（pharmaversesdtm 的 AE 数据）**没有收集 `AETOXGR`**，在这份数据上运行会报错，所以这里省略；肿瘤项目中的写法与 `ASEVN` 完全相同（`ATOXGRN = as.numeric(AETOXGR)`）。
+:::
+
+## Step 6: 最严重事件标志 AOCCIFL / AOCCPIFL
+
+ADaM OCCDS 的 occurrence 标志用于计数「每个受试者只算一次」的汇总表：
+
+- **AOCCIFL**：每个受试者 **最严重** 的 TEAE 中 **最早** 的一条；
+- **AOCCPIFL**：每个受试者在每个 PT（`AEBODSYS` + `AEDECOD`）内最严重的第一条。
+
+`restrict_derivation()` 只在满足 `filter` 的记录上执行推导（其余记录标志为 `NA`），相当于 SAS 中先 `WHERE` 子集推导，再合并回全集。`derive_var_extreme_flag()` 对应 `PROC SORT` + `FIRST.` 标志。
+
+::: {.sas-r}
+```sas
+/* 每个受试者：严重程度降序，开始日期升序，取 FIRST. */
+proc sort data=adae5(where=(trtemfl='Y')) out=te;
+  by usubjid descending asevn astdt aeseq;
+run;
+
+data aocc(keep=usubjid aeseq aoccifl);
+  set te;
+  by usubjid descending asevn astdt aeseq;
+  if first.usubjid then do;
+    aoccifl = 'Y';
+    output;
+  end;
+run;
+
+/* 每个受试者 x SOC x PT */
+proc sort data=te;
+  by usubjid aebodsys aedecod descending asevn astdt aeseq;
+run;
+
+data aoccp(keep=usubjid aeseq aoccpifl);
+  set te;
+  by usubjid aebodsys aedecod descending asevn astdt aeseq;
+  if first.aedecod then do;
+    aoccpifl = 'Y';
+    output;
+  end;
+run;
+
+proc sql;
+  create table adae as
+  select a.*, b.aoccifl, c.aoccpifl
+  from adae5 a
+       left join aocc  b on a.usubjid = b.usubjid
+                        and a.aeseq = b.aeseq
+       left join aoccp c on a.usubjid = c.usubjid
+                        and a.aeseq = c.aeseq
+  order by usubjid, aeseq;
+quit;
+```
+
+```{r}
+adae <- adae %>%
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      by_vars = exprs(USUBJID),
+      order = exprs(desc(ASEVN), ASTDT, AESEQ),
+      new_var = AOCCIFL,
+      mode = "first"
+    ),
+    filter = TRTEMFL == "Y"
+  ) %>%
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      by_vars = exprs(USUBJID, AEBODSYS, AEDECOD),
+      order = exprs(desc(ASEVN), ASTDT, AESEQ),
+      new_var = AOCCPIFL,
+      mode = "first"
+    ),
+    filter = TRTEMFL == "Y"
+  )
+
+adae %>%
+  filter(USUBJID == "01-701-1015") %>%
+  select(USUBJID, AEDECOD, ASTDT, ASEV, TRTEMFL,
+         AOCCIFL, AOCCPIFL)
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程使用 `order = exprs(AESEVN, AESTDT)` + `mode = "last"`：在严重程度相同的情况下会选中**最晚**发生的一条，而 ADaM 的 AOCC 标志通常要求「最严重中最早的一条」。改为 `order = exprs(desc(ASEVN), ASTDT, AESEQ)` + `mode = "first"`，并加入 `AESEQ` 保证排序唯一（否则 admiral 会提示重复记录）。另外原教程按 `USUBJID, AEBODSYS, AEDECOD` 分组却命名为 `AOCCIFL`，按 ADaM 惯例该分组应为 `AOCCPIFL`。
+:::
+
+## Step 7: 合并其余 ADSL 变量
+
+::: {.sas-r}
+```sas
+proc sort data=adam.adsl(drop=trtsdt trtedt dthdt eosdt trt01p
+                              trt01a saffl age sex race)
+          out=adsl_rest;
+  by studyid usubjid;
+run;
+
+data adam.adae;
+  merge adae(in=a) adsl_rest;
+  by studyid usubjid;
+  if a;
+run;
+```
+
+```{r}
+adae <- adae %>%
+  derive_vars_merged(
+    dataset_add = select(adsl, !!!negate_vars(adsl_vars)),
+    by_vars = exprs(STUDYID, USUBJID)
+  )
+
+dim(adae)
+
+# TEAE 发生例数（受试者数），按实际治疗分组
+adae %>%
+  filter(SAFFL == "Y", AOCCIFL == "Y") %>%
+  count(TRT01A, ASEV) %>%
+  tidyr::pivot_wider(names_from = ASEV, values_from = n)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`select(adsl, !!!negate_vars(adsl_vars))` 就是 SAS 的 `DROP=` 数据集选项：去掉已经合并过的变量，避免出现 `TRTSDT.x` / `TRTSDT.y` 这样的重名列（SAS 中则是后面的数据集静默覆盖前面的值）。
+:::
+
+## 练习任务
+
+1. 按步骤完整开发 ADAE 数据集，与 `pharmaverseadam::adae` 比较 `TRTEMFL`、`ASTDT`、`AOCCIFL` 的一致性。
+2. 添加 CQ / SMQ 标志变量的推导（提示：`derive_vars_query()`，或用 `case_when()` 按 `AEDECOD` 列表手工定义 `CQ01NAM`）。
+3. 用 ADAE 统计各 SOC 的 TEAE 发生率（按 `TRT01A` 分组，分母为 ADSL 中 `SAFFL == "Y"` 的人数）。
+4. 推导相对于首次给药的天数 `ASTDY` / `AENDY`，并检查是否存在第 0 天。

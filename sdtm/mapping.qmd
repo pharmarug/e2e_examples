@@ -1,0 +1,375 @@
+---
+title: "SDTM 映射 —— 从原始 CRF 数据到 SDTM 域"
+subtitle: "Day 13 · DATA 步 vs dplyr，sdtm.oak 入门"
+---
+
+## 学习目标
+
+了解在 R 中从原始（raw / CRF）数据创建 SDTM 域：先用 dplyr 手写映射，理解每个 SDTM 变量的来源；再认识 pharmaverse 中专门用于 SDTM 映射的 **sdtm.oak** 包。
+
+| 流程 | SAS | R |
+|---|---|---|
+| 传统方式 | CRF 原始数据 → DATA 步 / SAS 宏映射 → SDTM 域 | CRF 原始数据 → dplyr → SDTM 域 |
+| 标准化方式 | 公司 SDTM 映射宏库 | **sdtm.oak** 映射算法函数 + dplyr |
+
+```{r}
+#| label: setup
+library(dplyr)
+library(lubridate)
+```
+
+## 示例：将原始 DM 数据映射为 SDTM DM 域
+
+### 模拟原始 CRF 数据
+
+::: {.sas-r}
+```sas
+data raw_dm;
+  infile datalines dlm='|' dsd;
+  length subject_id $7 site $3 birth_date $10 sex_code $1
+         consent_dt rand_dt first_dose_dt $10 trt_arm $10;
+  input subject_id site birth_date sex_code race_code
+        consent_dt rand_dt first_dose_dt trt_arm;
+  datalines;
+001-001|001|1960-05-15|F|1|2024-01-15|2024-01-22|2024-01-23|Drug A
+001-002|001|1975-08-20|M|2|2024-01-20|2024-01-28|2024-01-28|Placebo
+002-001|002|1968-11-03|F|1|2024-02-01|2024-02-08|2024-02-09|Drug A
+;
+run;
+```
+
+```{r}
+raw_dm <- data.frame(
+  subject_id    = c("001-001", "001-002", "002-001"),
+  site          = c("001", "001", "002"),
+  birth_date    = c("1960-05-15", "1975-08-20", "1968-11-03"),
+  sex_code      = c("F", "M", "F"),
+  race_code     = c(1, 2, 1),         # 1 = White, 2 = Black
+  consent_dt    = c("2024-01-15", "2024-01-20", "2024-02-01"),
+  rand_dt       = c("2024-01-22", "2024-01-28", "2024-02-08"),
+  first_dose_dt = c("2024-01-23", "2024-01-28", "2024-02-09"),
+  trt_arm       = c("Drug A", "Placebo", "Drug A")
+)
+raw_dm
+```
+:::
+
+### SDTM DM 域映射
+
+::: {.sas-r}
+```sas
+data sdtm_dm;
+  retain studyid domain usubjid subjid siteid brthdtc age
+         ageu sex race arm armcd rficdtc rfstdtc rfxstdtc
+         dmdtc dmdy;
+  length studyid $8 domain $2 usubjid $20 subjid $7 siteid $3
+         brthdtc rficdtc rfstdtc rfxstdtc dmdtc $10
+         ageu $5 sex $1 race $40 arm $40 armcd $8;
+  set raw_dm;
+
+  studyid = 'STUDY001';
+  domain  = 'DM';
+  usubjid = catx('-', studyid, subject_id);
+  subjid  = subject_id;
+  siteid  = site;
+  brthdtc = birth_date;
+
+  /* 知情同意日的周岁年龄（可重复） */
+  _brth = input(birth_date, yymmdd10.);
+  _icdt = input(consent_dt, yymmdd10.);
+  age   = intck('year', _brth, _icdt, 'c');
+  ageu  = 'YEARS';
+
+  sex = sex_code;
+  select (race_code);
+    when (1) race = 'WHITE';
+    when (2) race = 'BLACK OR AFRICAN AMERICAN';
+    otherwise race = '';
+  end;
+
+  arm = trt_arm;
+  select (trt_arm);
+    when ('Drug A')  armcd = 'DRUGA';
+    when ('Placebo') armcd = 'PLACEBO';
+    otherwise armcd = '';
+  end;
+
+  rficdtc  = consent_dt;
+  rfstdtc  = rand_dt;
+  rfxstdtc = first_dose_dt;
+  dmdtc    = consent_dt;
+
+  /* 研究日：没有第 0 天 */
+  _dmdt = _icdt;
+  _rfst = input(rfstdtc, yymmdd10.);
+  if _dmdt >= _rfst then dmdy = _dmdt - _rfst + 1;
+  else dmdy = _dmdt - _rfst;
+
+  keep studyid--dmdy;
+run;
+```
+
+```{r}
+sdtm_dm <- raw_dm %>%
+  mutate(
+    STUDYID = "STUDY001",
+    DOMAIN  = "DM",
+    USUBJID = paste(STUDYID, subject_id, sep = "-"),
+    SUBJID  = subject_id,
+    SITEID  = site,
+    BRTHDTC = birth_date,
+    # 知情同意日的周岁年龄（可重复）
+    AGE = floor(time_length(
+      interval(ymd(birth_date), ymd(consent_dt)), "years"
+    )),
+    AGEU = "YEARS",
+    SEX  = sex_code,
+    RACE = case_when(
+      race_code == 1 ~ "WHITE",
+      race_code == 2 ~ "BLACK OR AFRICAN AMERICAN"
+    ),
+    ARM   = trt_arm,
+    ARMCD = case_when(
+      trt_arm == "Drug A"  ~ "DRUGA",
+      trt_arm == "Placebo" ~ "PLACEBO"
+    ),
+    RFICDTC  = consent_dt,
+    RFSTDTC  = rand_dt,
+    RFXSTDTC = first_dose_dt,
+    DMDTC    = consent_dt,
+    # 研究日：没有第 0 天
+    DMDY = {
+      d <- as.numeric(ymd(DMDTC) - ymd(RFSTDTC))
+      if_else(d >= 0, d + 1, d)
+    }
+  ) %>%
+  select(STUDYID, DOMAIN, USUBJID, SUBJID, SITEID, BRTHDTC,
+         AGE, AGEU, SEX, RACE, ARM, ARMCD,
+         RFICDTC, RFSTDTC, RFXSTDTC, DMDTC, DMDY)
+
+sdtm_dm
+```
+:::
+
+::: {.callout-note}
+与原教程代码相比，这里做了三处修正：
+
+1. **AGE**：原教程用 `Sys.Date()` 计算年龄，结果随运行日期变化，同一程序今天和明年跑出的 SDTM 不一样，无法通过 QC 和审计。这里改为知情同意日（`RFICDTC`）时的周岁年龄；也有申办方使用 `RFSTDTC`，以 SAP / 映射规格为准。`time_length(interval(...), "years")` 按日历计算，与 SAS `INTCK('YEAR', ..., 'C')` 的「已满周岁」结果一致，避免了 `/ 365.25` 带来的边界误差。
+2. **RFXSTDTC** 是首次给药日期（通常来自 EX 域），不应等于随机日期，这里加入了 `first_dose_dt`。
+3. **DMDY**：SDTM 研究日没有第 0 天。原教程 `DMDTC - RFSTDTC + 1` 对于参考日之前的日期（如知情同意日早于随机日）会少算 1 天，应为 `DMDTC - RFSTDTC`。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 的 `RETAIN` + `KEEP` 用于控制变量顺序；R 中 `select()` 同时完成「保留」和「排序」两件事。变量长度和标签在 R 中不需要在映射时声明，可以在最后导出 XPT 时由 `xportr` 根据规格统一设置，见 [SAS 数据集与 XPT](xpt.qmd)。
+:::
+
+## 示例：AE 域映射
+
+原始 AE 数据中，日期通常是 CRF 上的 `DD/MM/YYYY` 格式，未知的日填写 `UN`；严重程度是数字编码。映射时需要转成 ISO 8601、应用受控术语（CT），并生成 `AESEQ` 和研究日 `AESTDY`。
+
+::: {.sas-r}
+```sas
+data raw_ae;
+  infile datalines dlm='|' dsd;
+  length subject_id $7 ae_term $40 ae_start $10 ser $1;
+  input subject_id ae_term ae_start sev_code ser;
+  datalines;
+001-001|Headache|25/01/2024|1|N
+001-001|Nausea|UN/02/2024|2|N
+002-001|Rash|10/02/2024|3|Y
+;
+run;
+```
+
+```{r}
+raw_ae <- data.frame(
+  subject_id = c("001-001", "001-001", "002-001"),
+  ae_term    = c("Headache", "Nausea", "Rash"),
+  ae_start   = c("25/01/2024", "UN/02/2024", "10/02/2024"),
+  sev_code   = c(1, 2, 3),        # 1 = 轻度, 2 = 中度, 3 = 重度
+  ser        = c("N", "N", "Y")
+)
+```
+:::
+
+::: {.sas-r}
+```sas
+proc sort data=sdtm_dm(keep=usubjid rfstdtc) out=dm_ref;
+  by usubjid;
+run;
+
+data ae1;
+  length studyid $8 domain $2 usubjid $20 aeterm $200
+         aestdtc $10 aesev $8 aeser $1;
+  set raw_ae;
+  studyid = 'STUDY001';
+  domain  = 'AE';
+  usubjid = catx('-', studyid, subject_id);
+  aeterm  = strip(ae_term);
+
+  /* DD/MM/YYYY -> ISO 8601，未知日截断为 YYYY-MM */
+  _dd = scan(ae_start, 1, '/');
+  _mm = scan(ae_start, 2, '/');
+  _yy = scan(ae_start, 3, '/');
+  if upcase(_dd) = 'UN' then aestdtc = catx('-', _yy, _mm);
+  else aestdtc = catx('-', _yy, _mm, _dd);
+
+  select (sev_code);
+    when (1) aesev = 'MILD';
+    when (2) aesev = 'MODERATE';
+    when (3) aesev = 'SEVERE';
+    otherwise;
+  end;
+  aeser = ser;
+run;
+
+proc sort data=ae1; by usubjid aestdtc aeterm; run;
+
+data sdtm_ae;
+  merge ae1(in=a) dm_ref;
+  by usubjid;
+  if a;
+  if first.usubjid then aeseq = 0;
+  aeseq + 1;
+  /* 只有完整日期才计算研究日 */
+  if length(aestdtc) = 10 then do;
+    _d = input(aestdtc, yymmdd10.) - input(rfstdtc, yymmdd10.);
+    aestdy = ifn(_d >= 0, _d + 1, _d);
+  end;
+  keep studyid domain usubjid aeseq aeterm aesev aeser
+       aestdtc aestdy;
+run;
+```
+
+```{r}
+sdtm_ae <- raw_ae %>%
+  mutate(
+    STUDYID = "STUDY001",
+    DOMAIN  = "AE",
+    USUBJID = paste(STUDYID, subject_id, sep = "-"),
+    AETERM  = trimws(ae_term),
+    # DD/MM/YYYY -> ISO 8601，未知日截断为 YYYY-MM
+    dd = substr(ae_start, 1, 2),
+    mm = substr(ae_start, 4, 5),
+    yy = substr(ae_start, 7, 10),
+    AESTDTC = if_else(toupper(dd) == "UN",
+                      paste(yy, mm, sep = "-"),
+                      paste(yy, mm, dd, sep = "-")),
+    AESEV = case_when(
+      sev_code == 1 ~ "MILD",
+      sev_code == 2 ~ "MODERATE",
+      sev_code == 3 ~ "SEVERE"
+    ),
+    AESER = ser
+  ) %>%
+  left_join(select(sdtm_dm, USUBJID, RFSTDTC),
+            by = "USUBJID") %>%
+  arrange(USUBJID, AESTDTC, AETERM) %>%
+  group_by(USUBJID) %>%
+  mutate(AESEQ = row_number()) %>%
+  ungroup() %>%
+  mutate(
+    # 只有完整日期才计算研究日（YYYY-MM 解析为 NA）
+    tmp_d = as.numeric(
+      as.Date(AESTDTC, format = "%Y-%m-%d") - ymd(RFSTDTC)
+    ),
+    AESTDY = if_else(tmp_d >= 0, tmp_d + 1, tmp_d)
+  ) %>%
+  select(STUDYID, DOMAIN, USUBJID, AESEQ, AETERM, AESEV,
+         AESER, AESTDTC, AESTDY)
+
+sdtm_ae
+```
+:::
+
+::: {.callout-note}
+真实项目中 `AEDECOD`、`AEBODSYS` 等来自 MedDRA 编码，由编码团队提供后合并进来，不在映射程序中推导。
+:::
+
+## sdtm.oak 入门
+
+[sdtm.oak](https://pharmaverse.github.io/sdtm.oak/) 是 pharmaverse 中用于 SDTM 映射的包（由 Roche、Pfizer 等共同开发）。它的核心理念是：几乎所有 SDTM 变量都可以用少数几种**映射算法**来描述，例如：
+
+| 算法函数 | 含义 | SAS 中的典型写法 |
+|---|---|---|
+| `assign_no_ct()` | 原样复制原始变量（无受控术语） | `aeterm = ae_term;` |
+| `assign_ct()` | 复制并按受控术语（CT）转码 | `PUT(sev_code, sevfmt.)` / `SELECT` |
+| `hardcode_no_ct()` | 赋固定值 | `aeser = 'N';` |
+| `hardcode_ct()` | 赋固定值并校验 CT | 同上 + CT 检查 |
+| `assign_datetime()` | 原始日期 → ISO 8601 `--DTC` | 自写日期转换宏 |
+| `derive_seq()` | 生成 `--SEQ` | `first.` + 计数器 |
+| `derive_study_day()` | 生成 `--DY` | 研究日公式 |
+
+这些函数通过 `oak_id_vars()`（`oak_id`、`raw_source`、`patient_number`）把每条 SDTM 记录与原始记录对应起来，便于溯源；映射规格（mapping spec）中的每一行就对应一次函数调用。
+
+本站环境**没有安装 sdtm.oak**，下面的代码仅展示其典型 API 风格（`eval: false`），参数以 sdtm.oak 官方文档为准：
+
+```{r}
+#| eval: false
+library(sdtm.oak)
+
+# 1. 给原始数据加上溯源 ID 变量
+raw_ae <- generate_oak_id_vars(
+  raw_dat = raw_ae,
+  pat_var = "subject_id",
+  raw_src = "raw_ae"
+)
+
+# 2. 读取研究受控术语（CT）规格
+study_ct <- read_ct_spec("metadata/sdtm_ct.csv")
+
+# 3. 按映射规格逐个变量映射
+ae <-
+  assign_no_ct(
+    raw_dat = raw_ae,
+    raw_var = "ae_term",
+    tgt_var = "AETERM",
+    id_vars = oak_id_vars()
+  ) %>%
+  assign_ct(
+    raw_dat = raw_ae,
+    raw_var = "sev_code",
+    tgt_var = "AESEV",
+    ct_spec = study_ct,
+    ct_clst = "C66769",            # Severity / Intensity Scale
+    id_vars = oak_id_vars()
+  ) %>%
+  assign_datetime(
+    raw_dat = raw_ae,
+    raw_var = "ae_start",
+    tgt_var = "AESTDTC",
+    raw_fmt = "d/m/y",
+    raw_unk = c("UN", "UNK"),     # 未知日期成分
+    id_vars = oak_id_vars()
+  ) %>%
+  # 4. 固定值和标识变量仍用 dplyr
+  dplyr::mutate(
+    STUDYID = "STUDY001",
+    DOMAIN  = "AE",
+    USUBJID = paste(STUDYID, patient_number, sep = "-")
+  ) %>%
+  # 5. 序号与研究日
+  derive_seq(
+    tgt_var  = "AESEQ",
+    rec_vars = c("USUBJID", "AESTDTC", "AETERM")
+  ) %>%
+  derive_study_day(
+    sdtm_in       = .,
+    dm_domain     = sdtm_dm,
+    tgdt          = "AESTDTC",
+    refdt         = "RFSTDTC",
+    study_day_var = "AESTDY"
+  )
+```
+
+::: {.callout-tip}
+## SAS 程序员提示
+sdtm.oak 相当于把公司内部的「SDTM 映射宏库」标准化、开源化：一个算法函数 ≈ 一个通用映射宏。它目前仍在快速开发中，但核心理念已稳定。即使暂时不用 sdtm.oak，用 dplyr 手写映射（如上文）也完全可以产出合规的 SDTM 数据集。
+:::
+
+## 练习任务
+
+1. 编写一个简单的 AE 域 SDTM 映射程序（参照上文，再加入 `AEENDTC` 和 `AEOUT`）。
+2. 编写一个 VS 域的 SDTM 映射程序，处理多行重复测量（同一访视多个时间点，生成 `VSTPT` / `VSTPTNUM` 和 `VSSEQ`）。
+3. 用 `xportr` 导出映射后的 SDTM 域为 XPT 文件（见 [SAS 数据集与 XPT](xpt.qmd)）。

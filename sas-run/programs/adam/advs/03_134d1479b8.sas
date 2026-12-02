@@ -1,0 +1,12 @@
+data advs3;
+  set advs2;
+  length avisit $20;
+  if visit = 'BASELINE' then do;
+    avisit  = 'Baseline';
+    avisitn = 0;
+  end;
+  else if prxmatch('/^WEEK \d+$/', strip(visit)) then do;
+    avisitn = input(scan(visit, 2, ' '), best.);
+    avisit  = cats('Week ', avisitn);
+  end;
+run;

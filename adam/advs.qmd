@@ -1,0 +1,355 @@
+---
+title: "开发 ADVS / ADLB —— BDS 类 ADaM 数据集"
+subtitle: "Day 11 · PARAMCD、AVAL、基线、CHG/PCHG、分析访视"
+---
+
+## 学习目标
+
+掌握 BDS（Basic Data Structure）类 ADaM 的开发模式：一行 = 一个受试者 × 一个参数 × 一个分析时间点。以生命体征 ADVS 为例，核心变量是 `PARAMCD` / `PARAM` / `AVAL` / `ADT` / `AVISIT` / `ABLFL` / `BASE` / `CHG` / `PCHG`。
+
+本页以 `pharmaverseadam::adsl` 作为 ADSL 输入，可独立运行。
+
+```{r}
+#| label: setup
+library(admiral)
+library(dplyr)
+library(stringr)
+library(pharmaversesdtm)
+
+vs   <- convert_blanks_to_na(pharmaversesdtm::vs)
+adsl <- pharmaverseadam::adsl
+```
+
+## Step 1: 加入 ADSL 信息 + 设置 PARAMCD / PARAM / AVAL
+
+`PARAMCD` / `PARAM` / `PARAMN` 通常来自规格书的参数表。这里建一个小的查找表，用 `derive_vars_merged_lookup()` 合并——它和 `derive_vars_merged()` 一样做左连接，但会额外列出在查找表中**没有匹配到**的 `VSTESTCD`，相当于 SAS 中 `MERGE` 后检查 `if a and not b` 并 `PUT` 到日志。
+
+::: {.sas-r}
+```sas
+data param_lookup;
+  length vstestcd paramcd $8 param $40;
+  infile datalines dlm='|';
+  input vstestcd $ paramcd $ param $ paramn;
+datalines;
+SYSBP|SYSBP|Systolic Blood Pressure (mmHg)|1
+DIABP|DIABP|Diastolic Blood Pressure (mmHg)|2
+PULSE|PULSE|Pulse Rate (beats/min)|3
+WEIGHT|WEIGHT|Weight (kg)|4
+HEIGHT|HEIGHT|Height (cm)|5
+TEMP|TEMP|Temperature (C)|6
+;
+run;
+
+proc sql;
+  create table advs1 as
+  select v.*, s.trtsdt, s.trtedt, s.trt01p, s.trt01a,
+         p.paramcd, p.param, p.paramn,
+         v.vsstresn as aval,
+         v.vstpt    as atpt length=40,
+         v.vstptnum as atptn
+  from sdtm.vs as v
+       left join adam.adsl as s
+         on v.studyid = s.studyid and v.usubjid = s.usubjid
+       left join param_lookup as p
+         on v.vstestcd = p.vstestcd
+  order by usubjid, paramn, vsdtc;
+quit;
+```
+
+```{r}
+param_lookup <- tribble(
+  ~VSTESTCD, ~PARAMCD, ~PARAM,                            ~PARAMN,
+  "SYSBP",   "SYSBP",  "Systolic Blood Pressure (mmHg)",  1,
+  "DIABP",   "DIABP",  "Diastolic Blood Pressure (mmHg)", 2,
+  "PULSE",   "PULSE",  "Pulse Rate (beats/min)",          3,
+  "WEIGHT",  "WEIGHT", "Weight (kg)",                     4,
+  "HEIGHT",  "HEIGHT", "Height (cm)",                     5,
+  "TEMP",    "TEMP",   "Temperature (C)",                 6
+)
+
+advs <- vs %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = exprs(TRTSDT, TRTEDT, TRT01P, TRT01A),
+    by_vars = exprs(STUDYID, USUBJID)
+  ) %>%
+  derive_vars_merged_lookup(
+    dataset_add = param_lookup,
+    new_vars = exprs(PARAMCD, PARAM, PARAMN),
+    by_vars = exprs(VSTESTCD)
+  ) %>%
+  mutate(
+    AVAL  = VSSTRESN,     # 分析值
+    ATPT  = VSTPT,        # 分析时间点
+    ATPTN = VSTPTNUM
+  )
+
+advs %>% count(PARAMN, PARAMCD, PARAM)
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程直接 `PARAM = VSTEST`，并用 `AVALC = VSSTRESC`、`AVALU = VSSTRESU`。ADaM 要求 `PARAM` 唯一描述一个分析参数（通常包含单位），且 `PARAMCD` 与 `PARAM` 一一对应。由于部分记录的结果缺失（`VSSTRESU` 也为缺失），用 `paste0(VSTEST, " (", VSSTRESU, ")")` 会得到 `"... (NA)"` 这样的第二个 PARAM，所以改为查找表。`AVALC` 对数值型参数没有额外信息，按 admiral 模板不映射。
+:::
+
+## Step 2: 分析日期 ADT / ADY
+
+::: {.sas-r}
+```sas
+data advs2;
+  set advs1;
+  if length(vsdtc) >= 10 then
+    adt = input(substr(vsdtc, 1, 10), yymmdd10.);
+  if nmiss(adt, trtsdt) = 0 then
+    ady = adt - trtsdt + (adt >= trtsdt);
+  format adt date9.;
+run;
+```
+
+```{r}
+advs <- advs %>%
+  derive_vars_dt(new_vars_prefix = "A", dtc = VSDTC) %>%      # ADT
+  derive_vars_dy(reference_date = TRTSDT,
+                 source_vars = exprs(ADT))                    # ADY
+
+advs %>% select(USUBJID, VISIT, VSDTC, ADT, TRTSDT, ADY) %>% head(3)
+```
+:::
+
+## Step 3: 分析访视 AVISIT / AVISITN
+
+CDISC pilot 数据中的计划访视是 `SCREENING 1/2`、`BASELINE`、`WEEK 2` … `WEEK 26`，另有非计划访视（`UNSCHEDULED 3.1`、`AMBUL ECG ...`、`RETRIEVAL`）。分析访视只保留 Baseline 和 Week xx，其余置为缺失。
+
+::: {.sas-r}
+```sas
+data advs3;
+  set advs2;
+  length avisit $20;
+  if visit = 'BASELINE' then do;
+    avisit  = 'Baseline';
+    avisitn = 0;
+  end;
+  else if prxmatch('/^WEEK \d+$/', strip(visit)) then do;
+    avisitn = input(scan(visit, 2, ' '), best.);
+    avisit  = cats('Week ', avisitn);
+  end;
+run;
+```
+
+```{r}
+advs <- advs %>%
+  mutate(
+    AVISIT = case_when(
+      VISIT == "BASELINE"            ~ "Baseline",
+      str_detect(VISIT, "^WEEK \\d+$") ~ str_to_title(VISIT),
+      TRUE                           ~ NA_character_
+    ),
+    AVISITN = case_when(
+      AVISIT == "Baseline"           ~ 0,
+      !is.na(AVISIT)                 ~ as.numeric(str_extract(VISIT, "\\d+"))
+    )
+  )
+
+advs %>% count(VISITNUM, VISIT, AVISITN, AVISIT) %>% head(8)
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程按 `VISITNUM == 3 ~ "Week 2"`、`VISITNUM == 5 ~ "Week 4"` 等硬编码映射，与 pharmaversesdtm 实际的访视编号不符（这份数据里 `VISITNUM = 3` 是 `BASELINE`，`4` 才是 `WEEK 2`），并且 `TRUE ~ paste("Visit", VISITNUM)` 会把筛选期和非计划访视也当作分析访视。这里改为根据 `VISIT` 文本推导。
+:::
+
+## Step 4: 基线标志 ABLFL 与基线值 BASE（关键步骤）
+
+基线定义：每个受试者、每个参数、每个时间点（`ATPTN`，血压和脉搏在每次访视测量卧位 5 分钟 / 站立 1 分钟 / 站立 3 分钟三次）中，**首次给药日或之前最后一个非缺失值**。
+
+在 SAS 里，这通常分三步：子集排序 → `LAST.` 取基线记录 → 合并回全集并 `RETAIN` 出 BASE。
+
+::: {.sas-r}
+```sas
+/* 1) 治疗前非缺失记录，排序后取 LAST. 作为基线 */
+proc sort data=advs3(where=(not missing(aval) and
+                            . < adt <= trtsdt))
+          out=pre;
+  by usubjid paramcd atptn adt visitnum vsseq;
+run;
+
+data bl(keep=usubjid paramcd atptn vsseq ablfl base);
+  set pre;
+  by usubjid paramcd atptn adt visitnum vsseq;
+  length ablfl $1;
+  if last.atptn then do;
+    ablfl = 'Y';
+    base  = aval;
+    output;
+  end;
+run;
+
+/* 2) ABLFL 合并回基线记录本身 */
+proc sort data=advs3; by usubjid paramcd atptn vsseq; run;
+
+data advs4;
+  merge advs3(in=a) bl(keep=usubjid paramcd atptn vsseq ablfl);
+  by usubjid paramcd atptn vsseq;
+  if a;
+run;
+
+/* 3) BASE 合并到该参数/时间点的所有记录 */
+proc sort data=advs4; by usubjid paramcd atptn; run;
+
+data advs4;
+  merge advs4(in=a) bl(keep=usubjid paramcd atptn base);
+  by usubjid paramcd atptn;
+  if a;
+run;
+```
+
+```{r}
+advs <- advs %>%
+  # 基线标志：治疗前（含当天）最后一条非缺失记录
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      by_vars = exprs(STUDYID, USUBJID, PARAMCD, ATPTN),
+      order = exprs(ADT, VISITNUM, VSSEQ),
+      new_var = ABLFL,
+      mode = "last"
+    ),
+    filter = !is.na(AVAL) & ADT <= TRTSDT
+  ) %>%
+  # 基线值：把 ABLFL == "Y" 记录的 AVAL 复制到同组所有记录
+  derive_var_base(
+    by_vars = exprs(STUDYID, USUBJID, PARAMCD, ATPTN),
+    source_var = AVAL,
+    new_var = BASE
+  )
+
+advs %>%
+  filter(USUBJID == "01-701-1015", PARAMCD == "SYSBP",
+         ATPTN == 815) %>%
+  select(USUBJID, PARAMCD, ATPT, VISIT, ADT, AVAL, ABLFL, BASE) %>%
+  head(5)
+```
+:::
+
+::: {.callout-note}
+## 与原教程的差异
+原教程 `derive_var_extreme_flag(..., filter = ADT <= TRTSDT)` 中的 `filter` 参数在 admiral 1.x 中已不存在（早期版本中已弃用并移除）。现在要「只在部分记录中选基线」，需要用 `restrict_derivation(derivation = derive_var_extreme_flag, args = params(...), filter = ...)`。另外分组中加入了 `ATPTN`，否则同一访视的三个体位测量只会有一条被选为基线。
+:::
+
+## Step 5: 变化值 CHG / PCHG
+
+::: {.sas-r}
+```sas
+data advs5;
+  set advs4;
+  /* 只对基线后访视计算 */
+  if avisitn > 0 and nmiss(aval, base) = 0 then do;
+    chg = aval - base;
+    if base ne 0 then pchg = chg / base * 100;
+  end;
+run;
+```
+
+```{r}
+advs <- advs %>%
+  restrict_derivation(
+    derivation = derive_var_chg,        # CHG = AVAL - BASE
+    filter = AVISITN > 0
+  ) %>%
+  restrict_derivation(
+    derivation = derive_var_pchg,       # PCHG = CHG / BASE * 100
+    filter = AVISITN > 0
+  )
+
+advs %>%
+  filter(USUBJID == "01-701-1015", PARAMCD == "SYSBP",
+         ATPTN == 815, !is.na(AVISIT)) %>%
+  select(AVISIT, ADT, AVAL, ABLFL, BASE, CHG, PCHG) %>%
+  head(5)
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`derive_var_base()` + `derive_var_chg()` + `derive_var_pchg()` 是 BDS 的核心三件套，对标 SAS 中用 `RETAIN` / `LAST.` / 合并回原数据集的基线推导。`derive_var_pchg()` 在 `BASE = 0` 时会返回 `NA`，不会像 SAS 那样在日志中出现 "Division by zero" 的 NOTE。原教程对全部记录计算 CHG；按 admiral 模板，基线及基线前记录是否填写 CHG 由申办方决定，这里只对基线后访视计算。
+:::
+
+## Step 6: 分析标志 ANL01FL
+
+原教程把 `ANL01FL` 简化为全部 `"Y"`。实际中常用的规则是：每个参数 × 分析访视 × 时间点，如果同一个访视窗口内有多条记录，只保留**最后一条**用于分析。
+
+::: {.sas-r}
+```sas
+proc sort data=advs5(where=(not missing(avisitn))) out=anl;
+  by usubjid paramcd avisitn atptn adt vsseq;
+run;
+
+data anl(keep=usubjid paramcd avisitn atptn vsseq anl01fl);
+  set anl;
+  by usubjid paramcd avisitn atptn adt vsseq;
+  length anl01fl $1;
+  if last.atptn then do; anl01fl = 'Y'; output; end;
+run;
+
+proc sort data=advs5; by usubjid paramcd avisitn atptn vsseq; run;
+
+data adam.advs;
+  merge advs5(in=a) anl;
+  by usubjid paramcd avisitn atptn vsseq;
+  if a;
+run;
+```
+
+```{r}
+advs <- advs %>%
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      by_vars = exprs(STUDYID, USUBJID, PARAMCD, AVISITN, ATPTN),
+      order = exprs(ADT, VSSEQ),
+      new_var = ANL01FL,
+      mode = "last"
+    ),
+    filter = !is.na(AVISITN)
+  )
+
+advs %>% count(AVISIT_present = !is.na(AVISIT), ANL01FL)
+```
+:::
+
+## 汇总检查
+
+```{r}
+# 收缩压（卧位 5 分钟）各访视的平均变化
+advs %>%
+  filter(PARAMCD == "SYSBP", ATPTN == 815, ANL01FL == "Y",
+         AVISITN %in% c(0, 8, 16, 24)) %>%
+  group_by(TRT01A, AVISITN, AVISIT) %>%
+  summarise(n = n(), mean_aval = mean(AVAL),
+            mean_chg = mean(CHG), .groups = "drop") %>%
+  arrange(TRT01A, AVISITN)
+```
+
+## ADLB 遵循同样的模式
+
+ADLB 与 ADVS 结构完全相同，只是源数据换成 LB，并多了参考范围相关的变量：
+
+| 步骤 | ADVS | ADLB |
+|---|---|---|
+| 参数 | `VSTESTCD` → `PARAMCD` | `LBTESTCD` → `PARAMCD`（常需区分 `LBCAT`） |
+| 分析值 | `VSSTRESN` | `LBSTRESN`（标准单位） |
+| 参考范围 | — | `ANRLO = LBSTNRLO`、`ANRHI = LBSTNRHI`，`derive_var_anrind()` 得到 `ANRIND` |
+| 基线 | `ABLFL` / `BASE` | 同上，另有 `BNRIND = derive_var_base(source_var = ANRIND)` |
+| 移位分析 | — | `derive_var_shift(from_var = BNRIND, to_var = ANRIND)` |
+| 毒性分级 | — | `derive_var_atoxgr_dir()`（CTCAE） |
+
+完整的 ADLB 程序可以通过 `admiral::use_ad_template("adlb")` 生成作为起点。
+
+## 练习任务
+
+1. 完整开发 ADVS 数据集，检查 `BASE` / `CHG` / `PCHG` 的推导正确性（与 `pharmaverseadam::advs` 比对）。
+2. 参照 ADVS 的模式，开发 ADLB 实验室分析数据集。
+3. 添加 SHIFT 分析变量（基线与访视后的正常范围等级变化，`BNRIND` → `ANRIND`）。
+4. 添加分析窗口：按 `ADY` 落入的目标日窗口（如 Week 2 = 第 8–21 天）推导 `AVISIT`，而不是直接使用 CRF 访视。

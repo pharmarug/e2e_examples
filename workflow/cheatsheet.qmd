@@ -1,0 +1,180 @@
+---
+title: "SAS ↔ R 核心速查表"
+subtitle: "Day 28–30 · 速查表 · 关键资源 · 综合实战项目产出清单"
+---
+
+## 使用说明
+
+下表汇总了本网站各页面中用到的 SAS ↔ R（pharmaverse / NEST）对应关系。“详见”一列链接到给出完整并排示例的页面。
+
+## 基础操作
+
+| 任务 | SAS | R | 详见 |
+|---|---|---|---|
+| 设置库 / 工作目录 | `LIBNAME adam "..."` | `setwd()` / RStudio Project / `here::here()` | [环境搭建](../getting-started/setup.qmd) |
+| 安装 / 加载宏库 | `OPTIONS SASAUTOS=` / `%include` | `install.packages()` / `library()` | [环境搭建](../getting-started/setup.qmd) |
+| 查看数据结构 | `PROC CONTENTS` | `str()` / `dplyr::glimpse()` | [SDTM 探索](../sdtm/explore.qmd) |
+| 打印前几行 | `PROC PRINT (OBS=10)` | `head()` | [SDTM 探索](../sdtm/explore.qmd) |
+| 频数表 | `PROC FREQ` | `dplyr::count()` / `table()` | [SDTM 探索](../sdtm/explore.qmd) |
+| 描述统计 | `PROC MEANS` / `PROC UNIVARIATE` | `summary()` / `group_by() + summarise()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 筛选行 | `WHERE` / 子集 `IF` | `filter()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 选择列 | `KEEP` / `DROP` | `select()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 新增 / 修改列 | 赋值语句 / `IF-THEN-ELSE` | `mutate()` + `if_else()` / `case_when()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 排序 | `PROC SORT` | `arrange()` / `desc()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 去重 | `PROC SORT NODUPKEY` | `distinct()` | [dplyr 数据操作](../getting-started/data-manipulation.qmd) |
+| 合并 (MERGE) | `MERGE ... ; BY ...; IF a;` | `left_join()` / `inner_join()` / `full_join()` | [数据合并与重塑](../getting-started/merge-reshape.qmd) |
+| 追加 (SET) | `SET a b;` | `bind_rows()` | [数据合并与重塑](../getting-started/merge-reshape.qmd) |
+| 长转宽 / 宽转长 | `PROC TRANSPOSE` | `tidyr::pivot_wider()` / `pivot_longer()` | [数据合并与重塑](../getting-started/merge-reshape.qmd) |
+| `FIRST.` / `LAST.` | `BY` 组处理 | `group_by() + slice_head()/slice_tail()` 或 `row_number()` | [数据合并与重塑](../getting-started/merge-reshape.qmd) |
+| `RETAIN` / `LAG` | `RETAIN` / `LAG()` | `dplyr::lag()` / `cumsum()` / `tidyr::fill()` | [数据合并与重塑](../getting-started/merge-reshape.qmd) |
+| 日期转换 | `INPUT(dtc, E8601DA.)` | `lubridate::ymd()` / `as.Date()` | [日期与缺失值](../getting-started/dates-missing.qmd) |
+| 日期差 | `INTCK()` / 日期相减 | `difftime()` / `admiral::compute_duration()` | [日期与缺失值](../getting-started/dates-missing.qmd) |
+| 缺失值判断 | `MISSING()` / `= .` | `is.na()` | [日期与缺失值](../getting-started/dates-missing.qmd) |
+| 缺失值替换 | `COALESCE()` / `COALESCEC()` | `dplyr::coalesce()` / `tidyr::replace_na()` | [日期与缺失值](../getting-started/dates-missing.qmd) |
+| 格式 / 解码 | `PROC FORMAT` + `PUT()` | `factor(levels=, labels=)` / `case_match()` / 命名向量 | [SDTM 映射](../sdtm/mapping.qmd) |
+| 宏变量 / 宏 | `%let` / `%macro` | 普通变量 / `function()` | [环境搭建](../getting-started/setup.qmd) |
+
+## SDTM / ADaM
+
+| 任务 | SAS | R (pharmaverse) | 详见 |
+|---|---|---|---|
+| 读取 SAS 数据集 | `LIBNAME` + `SET` | `haven::read_sas()` | [XPT 读写](../sdtm/xpt.qmd) |
+| 读取 XPT | `LIBNAME x XPORT` + `PROC COPY` | `haven::read_xpt()` | [XPT 读写](../sdtm/xpt.qmd) |
+| 导出 XPT | `PROC COPY` / `%loc2xpt` | `xportr::xportr_write()` / `haven::write_xpt()` | [XPT 读写](../sdtm/xpt.qmd)、[元数据与导出](../adam/metadata-export.qmd) |
+| SDTM 映射 | 自定义 DATA 步 / 宏 | `dplyr` + `sdtm.oak` | [SDTM 映射](../sdtm/mapping.qmd) |
+| ADaM 开发 | 自定义 SAS 宏 | admiral `derive_*()` 函数族 | [ADSL](../adam/adsl.qmd) |
+| 合并 ADSL 变量 | `MERGE` + `BY usubjid` | `admiral::derive_vars_merged()` | [ADSL](../adam/adsl.qmd) |
+| 日期填补 | 自定义宏 | `admiral::derive_vars_dt()` / `convert_dtc_to_dt()` | [ADSL](../adam/adsl.qmd)、[ADAE](../adam/adae.qmd) |
+| 治疗期 / TEAE 标志 | `IF astdt >= trtsdt ...` | `admiral::derive_var_trtemfl()` | [ADAE](../adam/adae.qmd) |
+| 相对日 | `ADY = ADT - TRTSDT + (ADT >= TRTSDT)` | `admiral::derive_vars_dy()` | [ADAE](../adam/adae.qmd) |
+| 基线推导 | `RETAIN` / `LAG` / 合并基线记录 | `admiral::derive_var_extreme_flag()` + `derive_var_base()` + `derive_var_chg()` | [ADVS](../adam/advs.qmd) |
+| 分析访视窗 | `IF ... THEN avisit=` | `admiral::derive_vars_joined()` / `case_when()` | [ADVS](../adam/advs.qmd) |
+| 人群标志 | `IF-THEN` | `dplyr::mutate()` + `case_when()` / `derive_var_merged_exist_flag()` | [ADSL](../adam/adsl.qmd) |
+| 生存分析数据 | 自定义宏 | `admiral::derive_param_tte()` + `event_source()` / `censor_source()` | [ADTTE](../adam/adtte.qmd) |
+| 变量标签 / 长度 / 顺序 | `ATTRIB` / `LABEL` / `LENGTH` | `xportr_label()` / `xportr_length()` / `xportr_order()` | [元数据与导出](../adam/metadata-export.qmd) |
+| 元数据管理 | define.xml 工具 / Excel 规格 | metacore + metatools | [元数据与导出](../adam/metadata-export.qmd) |
+
+## TLG
+
+| 任务 | SAS | R (NEST) | 详见 |
+|---|---|---|---|
+| 表格布局 | `PROC REPORT` `COLUMN` / `DEFINE` | `basic_table()` + `split_cols_by()` / `split_rows_by()` + `build_table()` | [人口学表](../tlg/demographics.qmd) |
+| 列总数 (N=xx) | 宏变量 `&n1` 拼列标题 | `basic_table(show_colcounts = TRUE)` + `alt_counts_df` | [人口学表](../tlg/demographics.qmd) |
+| 合计列 | `OUTPUT` 复制记录 `trt='Total'` | `add_overall_col("Total")` | [人口学表](../tlg/demographics.qmd) |
+| 人口学表 | `PROC MEANS` + `PROC FREQ` + `PROC REPORT` | `tern::analyze_vars()` | [人口学表](../tlg/demographics.qmd) |
+| AE 概览 | `PROC SQL count(distinct usubjid)` | `count_patients_with_event()` / `count_patients_with_flags()` | [AE 汇总表](../tlg/ae-tables.qmd) |
+| AE by SOC / PT | `PROC SQL` + `PROC REPORT ORDER` | `split_rows_by("AEBODSYS")` + `summarize_num_patients()` + `count_occurrences()` | [AE 汇总表](../tlg/ae-tables.qmd) |
+| 按频率排序 | 排序变量 + `PROC SORT DESCENDING` | `sort_at_path()` | [AE 汇总表](../tlg/ae-tables.qmd) |
+| 发生率 ≥ x% 筛选 | `HAVING max(pct) >= 5` | `prune_table(keep_rows(has_fraction_in_any_col()))` | [AE 汇总表](../tlg/ae-tables.qmd) |
+| 风险差 | `PROC FREQ / RISKDIFF` | `add_riskdiff()` + `riskdiff = TRUE` | [AE 汇总表](../tlg/ae-tables.qmd) |
+| 按访视汇总 | `PROC MEANS ... BY avisitn` | `split_rows_by("AVISIT")` + `analyze_vars()` / `summarize_colvars()` | [疗效表格](../tlg/efficacy-tables.qmd) |
+| KM 中位数 / Log-rank | `PROC LIFETEST` + `ODS OUTPUT` | `surv_time()` / `coxph_pairwise(pval_method = "log-rank")` | [疗效表格](../tlg/efficacy-tables.qmd) |
+| Cox HR | `PROC PHREG` + `HAZARDRATIO` | `coxph_pairwise()` / `survival::coxph()` | [疗效表格](../tlg/efficacy-tables.qmd) |
+| 时间点生存率 | `PROC LIFETEST TIMELIST=` | `surv_timepoint()` | [疗效表格](../tlg/efficacy-tables.qmd) |
+| KM 曲线 | `PROC LIFETEST PLOTS=SURVIVAL(ATRISK)` | `survival::survfit()` + `tern::g_km(df, variables)` | [临床图表](../tlg/figures.qmd) |
+| Forest Plot | 自定义宏 + SGPLOT `HIGHLOW` | `extract_survival_subgroups()` + `tabulate_survival_subgroups()` + `g_forest()` | [临床图表](../tlg/figures.qmd) |
+| 一般图形 | `PROC SGPLOT` / `SGPANEL` | `ggplot2` (`geom_*()` / `facet_wrap()`) | [临床图表](../tlg/figures.qmd) |
+| Listing | `PROC REPORT` `ORDER` / `ID` | `rlistings::as_listing(key_cols, disp_cols)` | [Listings](../tlg/listings.qmd) |
+| 文本输出 | `ODS LISTING` / `PROC PRINTTO` | `export_as_txt()` | [TFL 导出](../tlg/export-chevron.qmd) |
+| Word / RTF / PDF | `ODS RTF` / `ODS PDF` | `rtables.officer::export_as_docx()` / `export_as_rtf()` / `export_as_pdf()` | [TFL 导出](../tlg/export-chevron.qmd) |
+| 图片输出 | `ODS GRAPHICS IMAGEFMT=` | `ggsave()` | [临床图表](../tlg/figures.qmd) |
+| 批量产出 | `run_all.sas` + `%include` | `tfl_master.R` + `source()` + `tryCatch()` | [TFL 导出](../tlg/export-chevron.qmd) |
+| 标准 TLG 模板 | 公司标准 SAS 宏 | chevron (`run(dmt01, adam_db)`) | [TFL 导出](../tlg/export-chevron.qmd) |
+| 交互探索 | SAS Visual Analytics | teal + teal.modules.clinical | [TFL 导出](../tlg/export-chevron.qmd) |
+
+## QC 与工作流
+
+| 任务 | SAS | R | 详见 |
+|---|---|---|---|
+| 数据集比对 | `PROC COMPARE` | `diffdf::diffdf()` / `waldo::compare()` / `all.equal()` | [QC 与工作流](qc.qmd) |
+| 断言检查 | `%put ERROR:` / 自定义 `%assert` | `testthat::test_that()` + `expect_*()` | [QC 与工作流](qc.qmd) |
+| 日志 | `.log` / `PROC PRINTTO` | `logger` / `logrx::axecute()` | [QC 与工作流](qc.qmd) |
+| 环境信息 | `&sysvlong` / `PROC SETINIT` | `sessionInfo()` / `renv::snapshot()` | [QC 与工作流](qc.qmd) |
+| 报告 | `ODS RTF` + `%include` | Quarto / R Markdown | [QC 与工作流](qc.qmd) |
+| 流水线 | `run_all.sas` | `targets::tar_make()` | [QC 与工作流](qc.qmd) |
+| 大数据 | 索引 / `SASFILE` / `PROC SQL` | `data.table` / `dtplyr` / `arrow` | [QC 与工作流](qc.qmd) |
+| 并行 | `MP CONNECT` / Grid | `future` + `furrr` | [QC 与工作流](qc.qmd) |
+| 版本控制 | 文件夹管理 / SVN | Git / GitHub | [QC 与工作流](qc.qmd) |
+
+::: {.callout-warning}
+## 容易踩坑的差异
+- **缺失值**：SAS 中 `.` 小于任何数值（`. < 1` 为真），R 中 `NA < 1` 结果为 `NA`；`filter()` 会丢弃条件为 `NA` 的行。
+- **四舍五入**：R `round(2.5) == 2`（银行家舍入），SAS `ROUND(2.5) = 3`。
+- **字符比较**：SAS 比较时忽略尾部空格，R 不会（`"A " != "A"`）；读 SAS 数据后可用 `trimws()`。
+- **分类变量顺序**：R 的 factor 水平默认按字母排序，需用 `factor(levels = )` 指定，相当于 SAS 中的 `ORDER=DATA` 或 N 变量排序。
+:::
+
+## 关键资源
+
+- **pharmaverse.org** —— 临床 R 包生态系统：<https://pharmaverse.org>
+- **pharmaverse examples** —— 端到端示例（SDTM → ADaM → TLG）：<https://pharmaverse.github.io/examples/>
+- **insightsengineering GitHub** —— NEST / teal / tern / rtables：<https://github.com/insightsengineering>
+- **admiral 官网** —— ADaM 开发完整文档和模板：<https://pharmaverse.github.io/admiral/>
+- **TLG Catalog** —— 标准表格 / 图形 / 列表代码库：<https://insightsengineering.github.io/tlg-catalog/>
+- **rtables 文档**：<https://insightsengineering.github.io/rtables/>
+- **chevron 文档**：<https://insightsengineering.github.io/chevron/>
+- **CDISC Pilot 数据**：<https://github.com/cdisc-org/sdtm-adam-pilot-project>
+- **R/Pharma Conference**：<https://rinpharma.com>
+- **pharmaverse Slack** —— 加入社区交流（入口见 pharmaverse.org）
+- **R Consortium R Submissions Working Group** —— R 提交 FDA 的工作组：<https://rconsortium.github.io/submissions-wg/>
+
+## Day 29–30 · 综合实战项目
+
+**目标**：使用 pharmaversesdtm 的 CDISC Pilot 数据，完成 CSR 级别的完整产出。
+
+### 产出清单
+
+**ADaM 数据集**
+
+1. ADSL —— Subject-Level Analysis Dataset（[ADSL](../adam/adsl.qmd)）
+2. ADAE —— Adverse Events Analysis Dataset（[ADAE](../adam/adae.qmd)）
+3. ADVS —— Vital Signs Analysis Dataset（[ADVS](../adam/advs.qmd)）
+4. ADLB —— Laboratory Analysis Dataset（参考 [ADVS](../adam/advs.qmd) 的 BDS 推导思路）
+5. ADTTE —— Time-to-Event Analysis Dataset（[ADTTE](../adam/adtte.qmd)）
+
+**Tables**
+
+| 编号 | 标题 | 参考页面 |
+|---|---|---|
+| T14.1.1 | Summary of Demographics (ITT Population) | [人口学表](../tlg/demographics.qmd) |
+| T14.1.2 | Summary of Demographics (Safety Population) | [人口学表](../tlg/demographics.qmd) |
+| T14.2.1 | Summary of Vital Signs - Change from Baseline | [疗效表格](../tlg/efficacy-tables.qmd) |
+| T14.3.1 | Overall Summary of TEAEs | [AE 汇总表](../tlg/ae-tables.qmd) |
+| T14.3.2 | TEAEs by SOC and Preferred Term | [AE 汇总表](../tlg/ae-tables.qmd) |
+| T14.3.3 | SAEs by SOC and Preferred Term | [AE 汇总表](../tlg/ae-tables.qmd) |
+
+**Figures**
+
+| 编号 | 标题 | 参考页面 |
+|---|---|---|
+| F14.1.1 | Subject Disposition Flow Chart | — |
+| F14.2.1 | Kaplan-Meier Plot of Overall Survival | [临床图表](../tlg/figures.qmd) |
+| F14.2.2 | Forest Plot of Subgroup Analysis | [临床图表](../tlg/figures.qmd) |
+
+**Listings**
+
+| 编号 | 标题 | 参考页面 |
+|---|---|---|
+| L16.2.1 | Listing of Deaths | [Listings](../tlg/listings.qmd) |
+| L16.2.7 | Listing of Adverse Events | [Listings](../tlg/listings.qmd) |
+| L16.2.9 | Listing of Serious Adverse Events | [Listings](../tlg/listings.qmd) |
+
+### 完成所有产出并验证（Day 30）
+
+1. 完成所有 ADaM 数据集开发并导出 XPT（[元数据与导出](../adam/metadata-export.qmd)）。
+2. 产出所有 TFL 并导出为 TXT / DOCX（[TFL 导出](../tlg/export-chevron.qmd)）。
+3. 与 pharmaverseadam 示例数据做 diffdf 比对（[QC 与工作流](qc.qmd)）。
+4. 编写 R Markdown / Quarto 综合分析报告。
+5. 记录完整的会话信息和运行日志。
+
+### 30 天之后：你已具备的核心能力
+
+- 用 dplyr / tidyr 进行临床数据操作
+- 用 admiral 开发 ADaM 数据集（ADSL / ADAE / ADVS / ADLB / ADTTE）
+- 用 rtables / tern 产出 CSR 级别的统计表格
+- 用 ggplot2 / tern 绘制 KM 曲线、Forest Plot 等专业图表
+- 用 rlistings 产出 Listing
+- 用 xportr 导出合规的 XPT 文件
+- 用 diffdf / testthat 进行 QC 验证
+
+**继续深入的方向**：Shiny / teal 应用开发、tidymodels（真实世界数据分析）、targets 自动化工作流、Quarto 可重复报告、R 包开发（把公司内部 SAS 宏转化为 R 包）、R validation framework（GxP 合规的 R 包验证）。

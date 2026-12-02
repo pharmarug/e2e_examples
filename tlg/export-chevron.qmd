@@ -1,0 +1,435 @@
+---
+title: "TFL 导出、批量产出与 chevron 标准模板"
+subtitle: "Day 20–21 · export_as_txt / export_as_docx / ggsave · 主控脚本 · chevron · teal"
+---
+
+## 学习目标
+
+- 掌握 TFL 的格式导出（TXT / DOCX / PDF / RTF / PNG）与批量产出；
+- 使用 NEST 的 chevron 标准 TLG 模板“一行代码”产出标准表格；
+- 了解 teal 交互式分析应用。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(rtables)
+library(tern)
+library(ggplot2)
+
+adsl <- pharmaverseadam::adsl %>%
+  filter(SAFFL == "Y") %>%
+  df_explicit_na()
+
+tbl_dm <- basic_table(
+  title = "Table 14.1.1", subtitles = "Summary of Demographics",
+  main_footer = "Source: ADSL", show_colcounts = TRUE
+) %>%
+  split_cols_by("ARM") %>%
+  add_overall_col("Total") %>%
+  analyze_vars(c("AGE", "SEX", "RACE"),
+               var_labels = c("Age", "Sex", "Race")) %>%
+  build_table(adsl)
+
+out_dir <- file.path(tempdir(), "output")    # 实际项目: output/tables
+dir.create(out_dir, showWarnings = FALSE)
+```
+
+## 20.1 表格与图形的导出方式
+
+| 输出格式 | SAS | R |
+|---|---|---|
+| 纯文本 | `ODS LISTING` / `PROC PRINTTO` | `rtables::export_as_txt()` |
+| Word | `ODS RTF` / `ODS WORD` | `rtables.officer::export_as_docx()` |
+| RTF | `ODS RTF` | `rtables::export_as_rtf()`（需 r2rtf） |
+| PDF | `ODS PDF` | `rtables::export_as_pdf()` |
+| 图片 | `ODS GRAPHICS` + `IMAGEFMT=` | `ggplot2::ggsave()` |
+
+::: {.sas-r}
+```sas
+options orientation=landscape nodate nonumber
+        papersize=letter;
+
+/* 1. 文本 */
+ods listing file="&outdir./t_dm.txt";
+proc report data=t_dm nowd; /* ... */ run;
+ods listing close;
+
+/* 2. Word / RTF */
+ods rtf file="&outdir./t_dm.rtf" style=csr_rtf
+        bodytitle;
+proc report data=t_dm nowd; /* ... */ run;
+ods rtf close;
+
+/* 3. PDF */
+ods pdf file="&outdir./t_dm.pdf" style=journal;
+proc report data=t_dm nowd; /* ... */ run;
+ods pdf close;
+
+/* 4. 图形 */
+ods listing gpath="&outdir." image_dpi=300;
+ods graphics on / imagename='f_age' imagefmt=png
+                  width=10in height=7in;
+proc sgplot data=adam.adsl;
+  vbox age / category=arm;
+run;
+```
+
+```{r}
+# 1. 文本 (最常用, 类似 ODS LISTING)
+export_as_txt(tbl_dm, file = file.path(out_dir, "t_dm.txt"),
+              page_type = "letter", landscape = TRUE)
+
+# 2. Word (rtables.officer, 类似 ODS RTF / WORD)
+rtables.officer::export_as_docx(
+  tbl_dm, file = file.path(out_dir, "t_dm.docx")
+)
+
+# 3. PDF
+invisible(export_as_pdf(
+  tbl_dm, file = file.path(out_dir, "t_dm.pdf"),
+  page_type = "letter", landscape = TRUE
+))
+
+# 4. RTF
+export_as_rtf(tbl_dm, file = file.path(out_dir, "t_dm.rtf"))
+
+# 5. 图形
+p_age <- ggplot(adsl, aes(ARM, AGE)) + geom_boxplot()
+ggsave(file.path(out_dir, "f_age.png"), p_age,
+       width = 10, height = 7, dpi = 300)
+
+list.files(out_dir)
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- `export_as_docx()` 已从 rtables 移到单独的 **rtables.officer** 包（rtables 0.6.11 起）；原教程的 `export_as_docx(tbl, file =, title =)` 中也没有 `title` 参数 —— 标题来自表格本身的 `main_title`，`titles_as_header = TRUE`（默认）会把标题作为表格的表头行写入 Word。
+- `export_as_pdf()` 会返回分页信息（列表），用 `invisible()` 避免打印。
+- 原教程写入 `output/tables/...`，目录不存在时会报错；先 `dir.create(..., recursive = TRUE)`。本页写入 `tempdir()`。
+:::
+
+## 20.2 批量 TFL 产出主控脚本
+
+SAS 项目中常见的做法是一个 `run_all.sas`，依次 `%include` 每个 TFL 程序，然后检查 LOG。R 中对应的是一个 `tfl_master.R`，依次 `source()` 每个程序，并用 `tryCatch()` 捕获错误，保证一个程序出错不会中断整个批次。
+
+::: {.sas-r}
+```sas
+/* run_all.sas —— TFL 主控程序 */
+%let root = /project/study01;
+libname adam "&root./data/adam" access=readonly;
+%let outdir = &root./output;
+
+%macro run_tfl(pgm);
+  %put NOTE: ===== Running &pgm. =====;
+  %let _t0 = %sysfunc(datetime());
+  proc printto log="&root./logs/&pgm..log" new; run;
+  %include "&root./programs/tlf/&pgm..sas" / source2;
+  proc printto; run;
+  %put NOTE: &pgm. finished in
+       %sysevalf(%sysfunc(datetime()) - &_t0.) seconds;
+%mend run_tfl;
+
+%run_tfl(t_dm);          /* T14.1.1 Demographics   */
+%run_tfl(t_ae_overview); /* T14.3.1 AE Overview    */
+%run_tfl(t_ae_soc_pt);   /* T14.3.2 AE by SOC/PT   */
+%run_tfl(t_vs_chg);      /* T14.2.1 VS Change      */
+%run_tfl(f_km_os);       /* F14.2.1 KM Plot        */
+%run_tfl(l_ae);          /* L16.2.7 AE Listing     */
+
+/* 之后 grep 所有 .log 中的 ERROR / WARNING / uninitialized */
+```
+
+```{r}
+#| eval: false
+# tfl_master.R —— TFL 主控脚本 (需要项目目录结构, 此处不执行)
+library(rtables)
+library(tern)
+library(ggplot2)
+
+cat("=== Loading ADaM datasets ===\n")
+adsl  <- haven::read_xpt("data/adam/adsl.xpt")
+adae  <- haven::read_xpt("data/adam/adae.xpt")
+advs  <- haven::read_xpt("data/adam/advs.xpt")
+adtte <- haven::read_xpt("data/adam/adtte.xpt")
+
+tfl_list <- c(
+  "programs/tlf/t_dm.R",          # T14.1.1 Demographics
+  "programs/tlf/t_ae_overview.R", # T14.3.1 AE Overview
+  "programs/tlf/t_ae_soc_pt.R",   # T14.3.2 AE by SOC/PT
+  "programs/tlf/t_vs_chg.R",      # T14.2.1 VS Change
+  "programs/tlf/f_km_os.R",       # F14.2.1 KM Plot
+  "programs/tlf/l_ae.R"           # L16.2.7 AE Listing
+)
+
+run_log <- data.frame()
+for (prog in tfl_list) {
+  cat(sprintf("Running %s...\n", prog))
+  t0 <- Sys.time()
+  status <- tryCatch({
+    # local = new.env(): 每个程序独立环境, 避免互相污染
+    source(prog, local = new.env())
+    "OK"
+  }, error = function(e) {
+    cat(sprintf("ERROR in %s: %s\n", prog, conditionMessage(e)))
+    "ERROR"
+  })
+  run_log <- rbind(run_log, data.frame(
+    program = prog, status = status,
+    seconds = round(as.numeric(Sys.time() - t0, units = "secs"), 1)
+  ))
+}
+write.csv(run_log, "logs/tfl_run_log.csv", row.names = FALSE)
+cat("=== All TFL produced ===\n")
+```
+:::
+
+下面是一个可以在本页直接运行的“迷你版”：每个输出写成一个函数，主控循环负责调用、导出、计时并记录日志（练习任务 4）。
+
+```{r}
+#| label: mini-driver
+tfl_programs <- list(
+  t_dm = function() tbl_dm,
+  t_ae_overview = function() {
+    adae <- pharmaverseadam::adae %>% filter(SAFFL == "Y")
+    basic_table(show_colcounts = TRUE) %>%
+      split_cols_by("ARM") %>%
+      count_patients_with_event(
+        "USUBJID", filters = c("TRTEMFL" = "Y"), denom = "N_col",
+        .labels = c(count_fraction = "Any TEAE")
+      ) %>%
+      build_table(adae, alt_counts_df = adsl)
+  },
+  t_broken = function() stop("variable FOO not found")  # 故意出错
+)
+
+run_log <- lapply(names(tfl_programs), function(nm) {
+  t0 <- Sys.time()
+  out_file <- file.path(out_dir, paste0(nm, ".txt"))
+  status <- tryCatch({
+    export_as_txt(tfl_programs[[nm]](), file = out_file)
+    "OK"
+  }, error = function(e) paste("ERROR:", conditionMessage(e)))
+  data.frame(program = nm, status = status, file = basename(out_file),
+             seconds = round(as.numeric(Sys.time() - t0,
+                                        units = "secs"), 2))
+})
+do.call(rbind, run_log)
+```
+
+## 21.1 chevron —— 标准 TLG 模板
+
+chevron 把 TLG Catalog 中的标准表格（`dmt01` 人口学、`aet01` AE 概览、`aet02` AE by SOC/PT、`kmg01` KM 图、`ael01` …）封装成**模板对象**。每个模板由三部分组成：`preprocess`（数据准备）→ `main`（建表）→ `postprocess`（排序、剪枝），通过 `run(模板, adam_db, ...)` 一次执行。这与 SAS 公司内部的“标准宏库”（如 `%t_dm(pop=SAF, trt=TRT01A)`）是同一个思路。
+
+### 准备 `adam_db`
+
+`adam_db` 是一个**命名列表**，元素名必须是小写的数据集名（`adsl`、`adae`、`adtte` …）。chevron 对变量有严格的检查：
+
+- 分类变量必须是 **factor**（字符型会报 “is not of type numeric, factor, logical”）；
+- 模板会用到 `AAGE`（分析年龄）、`DTHFL`（不能有缺失）、`DCSREAS`、`ANL01FL`、`AREL`（`"Y"/"N"`）、`AEACN`、`ATOXGR` 等 Roche/NEST 风格的变量，pharmaverseadam 中缺失或取值不同的需要先补齐。
+
+::: {.sas-r}
+```sas
+/* SAS 标准宏通常也要求输入数据满足"宏规范" */
+data adsl_std;
+  set adam.adsl;
+  where saffl = 'Y';
+  aage = age;
+  if missing(dthfl) then dthfl = 'N';
+  if eosstt = 'DISCONTINUED' then dcsreas = 'OTHER';
+run;
+
+data adae_std;
+  set adam.adae;
+  where saffl = 'Y';
+  anl01fl = ifc(trtemfl = 'Y', 'Y', 'N');
+  if arel in ('POSSIBLE' 'PROBABLE') then arel = 'Y';
+  else arel = 'N';
+  if missing(aeacn) then aeacn = 'DOSE NOT CHANGED';
+run;
+```
+
+```{r}
+library(chevron)
+
+adsl_c <- pharmaverseadam::adsl %>%
+  filter(SAFFL == "Y") %>%
+  mutate(
+    AAGE    = AGE,
+    DTHFL   = if_else(is.na(DTHFL), "N", DTHFL),
+    DCSREAS = if_else(EOSSTT == "DISCONTINUED", "OTHER",
+                      NA_character_),
+    across(c(ARM, ACTARM, SEX, RACE, AGEGR1), as.factor)
+  )
+attr(adsl_c$AAGE, "label") <- "Age (yr)"
+
+adae_c <- pharmaverseadam::adae %>%
+  filter(SAFFL == "Y") %>%
+  mutate(
+    ANL01FL = if_else(TRTEMFL %in% "Y", "Y", "N"),  # 分析记录 = TEAE
+    AREL    = if_else(AREL %in% c("POSSIBLE", "PROBABLE"), "Y", "N"),
+    AEACN   = coalesce(AEACN, "DOSE NOT CHANGED"),
+    ATOXGR  = NA_character_,
+    ACTARM  = factor(ACTARM, levels = levels(adsl_c$ACTARM))
+  )
+
+adam_db <- list(adsl = adsl_c, adae = adae_c)
+```
+:::
+
+### dmt01 —— 人口学表
+
+::: {.sas-r}
+```sas
+%t_dm(inds=adsl_std, trtvar=actarm,
+      vars=aage agegr1 sex race,
+      title=%str(Table 14.1.1 Demographics),
+      outfile=&outdir./t_dm.rtf);
+```
+
+```{r}
+run(dmt01, adam_db,
+    arm_var     = "ACTARM",
+    summaryvars = c("AAGE", "AGEGR1", "SEX", "RACE"))
+```
+:::
+
+### aet01 —— AE 总体汇总
+
+```{r}
+run(aet01, adam_db, arm_var = "ACTARM")
+```
+
+### aet02 —— AE by SOC / PT
+
+```{r}
+tbl_aet02 <- run(aet02, adam_db, arm_var = "ACTARM")
+head(tbl_aet02, 15)
+```
+
+### kmg01 —— KM 图
+
+`kmg01` 要求 `adtte` 中**只有一个** `PARAMCD`（否则报错 “only one value is allowed”），所以先筛选 OS。这里使用 tern 自带的 `tern_ex_adsl` / `tern_ex_adtte`（事件数足够）：
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+adam_db_tte <- list(
+  adsl  = tern::tern_ex_adsl,
+  adtte = tern::tern_ex_adtte %>% filter(PARAMCD == "OS")
+)
+run(kmg01, adam_db_tte, dataset = "adtte", arm_var = "ARM")
+```
+
+::: {.callout-note}
+## 相对原教程的修正
+
+原教程的 `run(dmt01, adam_db)` 没有说明 `adam_db` 的结构，直接用 pharmaverseadam 数据运行会依次报错：
+
+1. `AGEGR1 is not of type numeric, factor, logical` —— 分类变量需转为 factor；
+2. `dmt01` 默认 `summaryvars` 包含 `AAGE`、`ETHNIC` 等，需提供 `AAGE` 或改 `summaryvars`；默认 `arm_var = "ARM"`，AE 模板默认 `arm_var = "ACTARM"`；
+3. `aet01` 预处理需要 `ANL01FL`、`AREL`、`AEACN`、`ATOXGR`，且 `adsl$DTHFL` 不能有缺失；
+4. `kmg01` 只允许一个 `PARAMCD`。
+
+可以用 `preprocess(dmt01)`、`main(aet01)` 查看模板每一步的源码，或 `args_ls(aet01)` 查看所有可调参数 —— 相当于打开 SAS 宏的源程序。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+chevron 的标准模板与 FDA / PMDA 常用的 CSR 表格编号相对应（DMT01、AET01、AET02、LBT01 …），可以快速产出合规输出；`preprocess()<-` 允许替换数据准备步骤，相当于给标准宏加“用户钩子”，而不必修改宏本身。
+:::
+
+## 21.2 teal —— 交互式数据探索
+
+teal 是基于 Shiny 的交互式临床数据分析框架，类似 SAS Visual Analytics，但每个模块背后都是 tern/rtables 的统计分析，并且可以**导出可重现的 R 代码**。本环境未安装 `teal.modules.clinical`，且 Shiny 应用无法在静态网页中运行，因此以下代码不执行。
+
+::: {.sas-r}
+```sas
+/* SAS 没有直接对应的开源方案:
+   - SAS Visual Analytics / SAS Studio 任务
+   - 或 Stored Process + Web 页面
+   参数由用户在界面上选择, 后台调用标准宏 */
+%macro sp_demog(trt=, vars=);
+  %t_dm(inds=adam.adsl, trtvar=&trt, vars=&vars);
+%mend;
+```
+
+```{r}
+#| eval: false
+library(teal)
+library(teal.modules.clinical)
+
+# teal >= 0.15: 用 within(teal_data(), {...}) 记录数据准备代码
+data <- within(teal_data(), {
+  ADSL  <- pharmaverseadam::adsl
+  ADAE  <- pharmaverseadam::adae
+  ADTTE <- pharmaverseadam::adtte_onco
+})
+join_keys(data) <- default_cdisc_join_keys[names(data)]
+ADAE  <- data[["ADAE"]]
+ADTTE <- data[["ADTTE"]]
+
+app <- init(
+  data = data,
+  modules = modules(
+    # 人口学表模块
+    tm_t_summary(
+      label    = "Demographics Table",
+      dataname = "ADSL",
+      arm_var  = choices_selected(c("ARM", "ACTARM"), "ARM"),
+      summarize_vars = choices_selected(
+        c("AGE", "SEX", "RACE"), c("AGE", "SEX")
+      )
+    ),
+    # AE by SOC/PT 模块
+    tm_t_events(
+      label    = "AE by SOC/PT",
+      dataname = "ADAE",
+      arm_var  = choices_selected(c("ARM", "ACTARM"), "ACTARM"),
+      hlt = choices_selected(
+        variable_choices(ADAE, "AEBODSYS"), "AEBODSYS"),
+      llt = choices_selected(
+        variable_choices(ADAE, "AEDECOD"), "AEDECOD"),
+      add_total  = TRUE,
+      event_type = "adverse event"
+    ),
+    # KM 曲线模块
+    tm_g_km(
+      label    = "KM Plot",
+      dataname = "ADTTE",
+      arm_var  = choices_selected(c("ARM"), "ARM"),
+      paramcd  = choices_selected(
+        value_choices(ADTTE, "PARAMCD", "PARAM"), "OS"),
+      strata_var = choices_selected(c("SEX"), NULL),
+      facet_var  = choices_selected(c("SEX"), NULL)
+    )
+  )
+)
+
+shinyApp(app$ui, app$server)   # 在浏览器中打开
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- 新版 teal 中 `teal_data(..., code = "...")` 的 `code` 参数已弃用，推荐 `within(teal_data(), { ... })`，并且需要设置 `join_keys()`（CDISC 数据可用 `default_cdisc_join_keys`）。
+- `tm_t_summary_by()` 用于“按参数/访视分组”的汇总（需要 `by_vars`、`paramcd` 等），人口学表应使用 `tm_t_summary()`。
+- `tm_g_km()` 需要 `paramcd` 参数选择分析参数，时间变量 / 删失变量默认就是 `AVAL` / `CNSR`（`aval_var`、`cnsr_var`）。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+teal 应用可以部署在 Shiny Server / Posit Connect 上，让统计师和医学团队实时探索临床数据；每个模块都有 “Show R code” 按钮，导出的代码可以直接作为 QC 或正式 TFL 程序的起点。
+:::
+
+## 练习任务
+
+1. 将之前创建的所有表格导出为 TXT 和 DOCX 格式。
+2. 编写批量产出主控脚本，一次产出所有 TFL。
+3. 比较 R 和 SAS 产出的表格格式差异（列宽、缩进、百分比小数位、分页）。
+4. 建立 TFL 产出日志，记录运行时间、输出文件名、运行状态。
+5. 用 chevron 的标准模板产出人口学表和 AE 汇总表（试试 `aet02` 的 `row_split_var`、`lbl_overall` 参数）。
+6. 创建一个包含 3 个模块（人口学、AE、KM）的 teal 应用。
+7. 第三周综合项目：产出 CSR 级别的完整 TFL 集（至少 5 张表 + 2 张图 + 2 个 Listing）。

@@ -1,0 +1,330 @@
+---
+title: "疗效分析表格 —— 统计检验结果输出"
+subtitle: "Day 17 · 生命体征变化表 · 生存分析表 (surv_time / coxph_pairwise / surv_timepoint)"
+---
+
+## 学习目标
+
+创建包含统计检验结果的疗效表格：
+
+- 生命体征各访视的实际值与相对基线变化（类似 SAS `PROC MEANS` 按访视汇总）；
+- 生存分析表：事件数、KM 中位生存时间、Cox 风险比 + Log-rank p 值、固定时间点生存率（类似 SAS `PROC LIFETEST` + `PROC PHREG` 加 `ODS OUTPUT`）。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(rtables)
+library(tern)
+
+adsl <- pharmaverseadam::adsl %>%
+  filter(SAFFL == "Y") %>%
+  df_explicit_na()
+```
+
+## 17.1 生命体征变化汇总表
+
+为让页面简短，只保留收缩压 / 舒张压（`SYSBP`、`DIABP`），卧位 5 分钟测量 (`ATPT`)，访视 Baseline、Week 12、Week 24，并排除推导记录（`DTYPE` 非空的 LOV 等）。
+
+```{r}
+#| label: advs-prep
+vis <- c("Baseline", "Week 12", "Week 24")
+
+advs_f <- pharmaverseadam::advs %>%
+  filter(
+    SAFFL == "Y",
+    PARAMCD %in% c("SYSBP", "DIABP"),
+    ATPT == "AFTER LYING DOWN FOR 5 MINUTES",
+    is.na(DTYPE),
+    AVISIT %in% vis
+  ) %>%
+  mutate(
+    AVISIT = factor(AVISIT, levels = vis),     # 访视顺序 = AVISITN
+    TRT01A = factor(TRT01A, levels = levels(adsl$TRT01A))
+  ) %>%
+  df_explicit_na()
+
+advs_f %>% count(PARAMCD, AVISIT)
+```
+
+### 只汇总变化值 (CHG)
+
+::: {.sas-r}
+```sas
+data advs_f;
+  set adam.advs;
+  where saffl = 'Y' and paramcd in ('SYSBP' 'DIABP')
+        and atpt = 'AFTER LYING DOWN FOR 5 MINUTES'
+        and missing(dtype)
+        and avisit in ('Week 12' 'Week 24')
+        and not missing(chg);
+run;
+
+proc sort data=advs_f;
+  by paramn param avisitn avisit;
+run;
+
+proc means data=advs_f nway noprint;
+  by paramn param avisitn avisit;
+  class trt01an trt01a;
+  var chg;
+  output out=chg_s n=n mean=mean std=sd
+         median=median min=min max=max;
+run;
+
+data chg_c;
+  set chg_s;
+  length c1-c4 $30;
+  c1 = put(n, 3.);
+  c2 = put(mean, 6.1) || ' (' || strip(put(sd, 7.2)) || ')';
+  c3 = put(median, 6.1);
+  c4 = strip(put(min, 6.1)) || ', ' || strip(put(max, 6.1));
+run;
+/* ...转置 TRT01A 为列后 PROC REPORT... */
+```
+
+```{r}
+lyt_chg <- basic_table(
+  title     = "Table 14.2.1",
+  subtitles = "Summary of Vital Signs - Change from Baseline",
+  show_colcounts = TRUE
+) %>%
+  split_cols_by("TRT01A") %>%
+  split_rows_by(
+    "PARAMCD", labels_var = "PARAM",
+    split_fun = drop_split_levels
+  ) %>%
+  split_rows_by("AVISIT", split_fun = drop_split_levels) %>%
+  analyze_vars(
+    "CHG",
+    .stats  = c("n", "mean_sd", "median", "range"),
+    .labels = c(n = "n", mean_sd = "Mean (SD)",
+                median = "Median", range = "Min, Max")
+  )
+
+build_table(
+  lyt_chg,
+  advs_f %>% filter(!is.na(CHG)),
+  alt_counts_df = adsl
+)
+```
+:::
+
+### 实际值 + 变化值并列（TLG Catalog VST01 风格）
+
+CSR 中更常见的是每个治疗组下并列 “Value at Visit” 和 “Change from Baseline” 两列。`split_cols_by_multivar()` 把两个分析变量拆成两列，再用 `summarize_colvars()` 汇总 —— 对应 SAS 中 `VAR aval chg;` 后在 PROC REPORT 里把两组统计量放在同一 ACROSS 下。
+
+::: {.sas-r}
+```sas
+proc means data=advs_f nway noprint;
+  by paramn param avisitn avisit;
+  class trt01an;
+  var aval chg;
+  output out=vs_s
+         n(aval chg)=n_aval n_chg
+         mean(aval chg)=m_aval m_chg
+         std(aval chg)=s_aval s_chg
+         median(aval chg)=md_aval md_chg
+         min(aval chg)=mn_aval mn_chg
+         max(aval chg)=mx_aval mx_chg;
+run;
+
+/* ...格式化为 stat × (trt, aval/chg) 结构... */
+proc report data=vs_final nowd headline split='|';
+  column param avisit stat
+         trt01an, (c_aval c_chg);
+  define param  / order 'Parameter';
+  define avisit / order order=data 'Visit';
+  define stat   / display ' ';
+  define trt01an/ across format=trt. ' ';
+  define c_aval / display 'Value|at Visit';
+  define c_chg  / display 'Change from|Baseline';
+run;
+```
+
+```{r}
+lyt_vs <- basic_table(show_colcounts = TRUE) %>%
+  split_cols_by("TRT01A") %>%
+  split_rows_by(
+    "PARAM", split_fun = drop_split_levels,
+    label_pos = "topleft", split_label = "Parameter"
+  ) %>%
+  split_rows_by(
+    "AVISIT", split_fun = drop_split_levels,
+    label_pos = "topleft", split_label = "Visit"
+  ) %>%
+  split_cols_by_multivar(
+    vars      = c("AVAL", "CHG"),
+    varlabels = c("Value at Visit", "Change from BL")
+  ) %>%
+  summarize_colvars(
+    .stats   = c("n", "mean_sd", "median", "range"),
+    .formats = c(mean_sd = "xx.x (xx.xx)"),
+    na_str   = ""                       # 基线访视的 CHG 留空
+  )
+
+build_table(lyt_vs, advs_f, alt_counts_df = adsl)
+```
+:::
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- 原教程直接用 `advs %>% filter(!is.na(CHG))` 建表。pharmaverseadam 的 ADVS 每个访视有多个体位时间点 (`ATPT`) 和推导记录 (`DTYPE = "LOV"/"AVERAGE"`)，不加筛选会把同一受试者同一访视的多条记录都计入 n。生产代码必须先选定分析记录（`ATPT`、`DTYPE` 或 `ANL01FL`）。
+- `AVISIT` 是字符型，默认按字母排序（`Week 12` 会排在 `Week 2` 之前）。用 `factor(..., levels = ...)` 指定顺序，等同于 SAS 中按 `AVISITN` 排序。
+- 加 `alt_counts_df = adsl`，列标题的 `(N=xx)` 才是受试者数，而不是 ADVS 的记录数。
+:::
+
+## 17.2 生存分析表格
+
+### 准备数据
+
+`pharmaverseadam::adtte_onco` 包含 `OS`、`PFS`、`RSD` 三个参数。tern 的生存函数需要一个逻辑型事件变量：`is_event = CNSR == 0`（ADaM 的 `CNSR = 0` 表示事件，`1` 表示删失，与 SAS `TIME aval * cnsr(1)` 的写法对应）。
+
+```{r}
+#| label: adtte-prep
+adtte <- pharmaverseadam::adtte_onco
+adtte %>% count(PARAMCD, CNSR)
+
+adtte_os <- adtte %>%
+  filter(PARAMCD == "OS") %>%
+  mutate(
+    is_event = CNSR == 0,
+    ARM = factor(ARM, levels = c("Placebo", "Xanomeline Low Dose",
+                                 "Xanomeline High Dose"))
+  )
+```
+
+### KM 中位数 + Cox HR + Log-rank + 时间点生存率
+
+::: {.sas-r}
+```sas
+data adtte_os;
+  set adam.adtte;
+  where paramcd = 'OS';
+run;
+
+/*---- KM 估计、Log-rank、90 天生存率 ----*/
+ods output CensoredSummary = cens      /* 事件/删失数 */
+           Quartiles       = quart     /* 中位数 + 95% CI */
+           HomTests        = logrank   /* Log-rank p 值 */
+           ProductLimitEstimates = km;
+proc lifetest data=adtte_os method=km
+              conftype=loglog timelist=90 reduceout;
+  time aval * cnsr(1);
+  strata arm / test=logrank;
+run;
+
+/*---- Cox 比例风险模型: HR + 95% CI (vs Placebo) ----*/
+ods output HazardRatios = hr;
+proc phreg data=adtte_os;
+  class arm(ref='Placebo') / param=ref;
+  model aval * cnsr(1) = arm / ties=efron rl;
+  hazardratio arm / diff=ref;
+run;
+
+/*---- 两两 Log-rank (每个剂量组 vs Placebo) ----*/
+%macro lr(trt=);
+  ods output HomTests = lr_&trt;
+  proc lifetest data=adtte_os(where=(arm in
+                ('Placebo' "&trt")));
+    time aval * cnsr(1);
+    strata arm / test=logrank;
+  run;
+%mend lr;
+%lr(trt=Xanomeline Low Dose);
+%lr(trt=Xanomeline High Dose);
+
+/* ...把 cens/quart/hr/lr_* 合并、格式化、转置,
+      PROC REPORT 输出 Table 14.2.5... */
+```
+
+```{r}
+lyt_tte <- basic_table(
+  title     = "Table 14.2.5",
+  subtitles = "Time to Event Analysis - Overall Survival",
+  show_colcounts = TRUE
+) %>%
+  split_cols_by("ARM", ref_group = "Placebo") %>%
+  # 事件数 (%)
+  count_values(
+    "is_event", values = TRUE,
+    .labels  = c(count_fraction = "Patients with event (%)"),
+    .formats = c(count_fraction = format_count_fraction_fixed_dp),
+    table_names = "events"
+  ) %>%
+  # KM 估计: 中位数、95% CI、四分位数、范围
+  surv_time(
+    vars = "AVAL",
+    var_labels = "Time to Event (Days)",
+    is_event   = "is_event",
+    table_names = "km_est"
+  ) %>%
+  # Cox 比例风险模型 (vs ref_group) + Log-rank p 值
+  coxph_pairwise(
+    vars = "AVAL",
+    is_event   = "is_event",
+    var_labels = "Unstratified Analysis",
+    control    = control_coxph(pval_method = "log-rank"),
+    table_names = "cox_hr"
+  ) %>%
+  # 90 天时间点生存率及组间差
+  surv_timepoint(
+    vars = "AVAL",
+    var_labels = "Days",
+    time_point = 90,
+    is_event   = "is_event",
+    method     = "both"
+  )
+
+build_table(lyt_tte, adtte_os)
+```
+:::
+
+pharmaverseadam 的 CDISC Pilot 数据并非肿瘤试验，`adtte_onco` 的 OS 只有 3 例死亡，所以中位数为 NA、HR 的置信区间非常宽（High Dose 组 0 事件，Cox 模型会给出 “coefficient may be infinite” 警告 —— 和 SAS `PROC PHREG` 的 “quasi-complete separation” 提示是同一回事）。
+
+同一个 layout 可以直接套用到事件数更多的数据上。tern 自带的合成数据 `tern_ex_adtte` 有足够的事件数，只需改一下参考组：
+
+```{r}
+#| label: tte-tern-ex
+adtte_ex <- tern::tern_ex_adtte %>%
+  filter(PARAMCD == "OS") %>%
+  mutate(is_event = CNSR == 0) %>%
+  df_explicit_na()
+
+lyt_tte_ex <- basic_table(show_colcounts = TRUE) %>%
+  split_cols_by("ARM", ref_group = "B: Placebo") %>%
+  count_values("is_event", values = TRUE,
+               .labels = c(count_fraction = "Patients with event (%)"),
+               table_names = "events") %>%
+  surv_time("AVAL", is_event = "is_event",
+            var_labels = "Time to Event (Days)") %>%
+  coxph_pairwise("AVAL", is_event = "is_event",
+                 var_labels = "Unstratified Analysis",
+                 control = control_coxph(pval_method = "log-rank")) %>%
+  surv_timepoint("AVAL", is_event = "is_event", time_point = 365,
+                 var_labels = "Days", method = "both")
+
+build_table(lyt_tte_ex, adtte_ex)
+```
+
+::: {.callout-note}
+## 相对原教程的修正
+
+- 原教程用 `analyze_vars("is_event", .stats = "count_fraction")` 统计事件数；`analyze_vars()` 对逻辑变量会同时列出 `TRUE` 和 `FALSE` 两行。TLG Catalog (TTET01) 的写法是 `count_values("is_event", values = TRUE)`，只显示事件行。
+- 原教程把 `adtte_os` 的准备代码写在 `build_table()` 之前但在 layout 之后，并使用了 `adtte`/`TRT01A`；`adtte_onco` 中没有 `TRT01A`，应使用 `ARM`。
+- `coxph_pairwise()` 默认的 p 值是 Wald 检验；要得到原教程想要的 **Log-rank p 值**，需设 `control = control_coxph(pval_method = "log-rank")`。
+- 原教程缺少固定时间点生存率，这里补充了 `surv_timepoint()`（对应 SAS `PROC LIFETEST ... TIMELIST=`）。
+- `split_cols_by(..., ref_group = )` 指定参考组后，HR 与差值都按 “各组 vs 参考组” 计算，相当于 SAS `CLASS arm(ref='Placebo')`。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+SAS 中要拼出一张 TTE 表，通常需要 `PROC LIFETEST` + `PROC PHREG` + 多个 `ODS OUTPUT` 数据集 + 一长串 DATA 步合并与格式化。rtables 中每一块统计量就是 layout 里的一行函数调用，结果自动对齐到各列；如果要做分层分析，只需给 `coxph_pairwise()` 加 `strata = c("STRATA1")`（对应 PHREG 的 `STRATA` 语句）。
+:::
+
+## 练习任务
+
+1. 创建各访视 VS 变化值汇总表（试着加入 `PULSE`、`WEIGHT` 等参数和更多访视）。
+2. 创建 OS 的生存分析结果表格：KM 中位数 + HR + Log-rank p 值；再对 `PFS` 做同样的表。
+3. 创建实验室异常汇总表 —— SHIFT 表（提示：`pharmaverseadam::adlb` 的 `BNRIND` × `ANRIND`，用 `split_cols_by("ANRIND")` 或 tern 的 `count_abnormal_by_baseline()`）。
+4. 尝试使用 chevron 包中的标准 TLG 模板（如 `vst01`、`ttet01`、`cfbt01`），见 [TFL 导出与 chevron](export-chevron.qmd)。

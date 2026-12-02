@@ -1,0 +1,344 @@
+---
+title: "haven 与 XPT 文件 —— 与 SAS 数据集交互"
+subtitle: "Day 5 · read_sas / read_xpt、变量标签、xportr、数据集比对"
+---
+
+## 学习目标
+
+掌握 R 与 SAS 数据集的双向读写，理解 FDA 提交所需的 SAS XPORT（XPT）V5 格式要求；学会用 `xportr` 导出提交级 XPT 文件，以及在 R 中完成 `PROC COMPARE` 式的双人编程比对。
+
+```{r}
+#| label: setup
+library(dplyr)
+library(tidyr)
+library(haven)
+library(xportr)
+
+dm   <- pharmaversesdtm::dm
+adsl <- pharmaverseadam::adsl
+```
+
+## 读取 SAS 数据集
+
+`haven` 可以直接读取 `.sas7bdat` 和 `.xpt` 文件，不需要安装 SAS。下面的代码需要磁盘上真实存在的文件，因此本站不执行（`eval: false`）：
+
+::: {.sas-r}
+```sas
+/* SAS7BDAT：LIBNAME 指向目录 */
+libname sdtm "data/sdtm" access=readonly;
+
+data dm; set sdtm.dm; run;
+data ae; set sdtm.ae; run;
+
+/* XPT：XPORT 引擎 */
+libname xptin xport "data/sdtm/dm.xpt";
+proc copy in=xptin out=work;
+run;
+```
+
+```{r}
+#| eval: false
+# SAS7BDAT 文件
+dm <- read_sas("data/sdtm/dm.sas7bdat")
+ae <- read_sas("data/sdtm/ae.sas7bdat")
+
+# 带格式目录（formats catalog）一起读
+dm <- read_sas("data/sdtm/dm.sas7bdat",
+               catalog_file = "data/sdtm/formats.sas7bcat")
+
+# XPT 文件
+dm <- read_xpt("data/sdtm/dm.xpt")
+```
+:::
+
+### 往返测试：写出 XPT 再读回
+
+可以在临时目录中做一次完整的往返测试（R 写 XPT → R 读 XPT），这一段代码是真实执行的：
+
+::: {.sas-r}
+```sas
+libname xptout xport "%sysfunc(pathname(work))/dm.xpt";
+
+data xptout.dm(label='Demographics');
+  set sdtm.dm(keep=studyid usubjid age sex race arm);
+run;
+
+libname xptin xport "%sysfunc(pathname(work))/dm.xpt";
+proc contents data=xptin.dm varnum;
+run;
+```
+
+```{r}
+xpt_file <- file.path(tempdir(), "dm.xpt")
+
+dm %>%
+  select(STUDYID, USUBJID, AGE, SEX, RACE, ARM) %>%
+  write_xpt(xpt_file, version = 5, name = "DM",
+            label = "Demographics")
+
+dm_back <- read_xpt(xpt_file)
+str(dm_back[, 1:3])
+attr(dm_back, "label")        # 数据集标签
+```
+:::
+
+::: {.callout-note}
+`haven::write_xpt()` 的默认值是 `version = 8`。FDA / PMDA 电子提交要求 **XPT V5**，必须显式写 `version = 5`（V5 限制变量名 ≤ 8 字符、标签 ≤ 40 字符、字符长度 ≤ 200）。下文的 `xportr_write()` 总是写 V5。
+:::
+
+## 变量标签
+
+`haven` 读入的数据会把 SAS 变量标签保存在每列的 `label` 属性中；`pharmaversesdtm` 的数据也带有标签。
+
+::: {.sas-r}
+```sas
+proc contents data=sdtm.dm varnum;
+run;
+
+proc sql;
+  select name, label, type, length
+  from dictionary.columns
+  where libname = 'SDTM' and memname = 'DM'
+  order by varnum;
+quit;
+```
+
+```{r}
+attr(dm$AGE, "label")                  # 单个变量的标签
+
+# 所有变量的标签
+labels <- sapply(dm, function(x) attr(x, "label"))
+head(labels)
+
+# 或者用 labelled 包
+labelled::var_label(dm$SEX)
+```
+:::
+
+设置或修改标签同样简单：
+
+::: {.sas-r}
+```sas
+data dm2;
+  set sdtm.dm;
+  label agegr1 = 'Pooled Age Group 1';
+  agegr1 = ifc(age < 65, '<65', '>=65');
+run;
+```
+
+```{r}
+dm2 <- dm %>%
+  mutate(AGEGR1 = if_else(AGE < 65, "<65", ">=65"))
+
+labelled::var_label(dm2$AGEGR1) <- "Pooled Age Group 1"
+attr(dm2$AGEGR1, "label")
+```
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+R 中的标签只是一个「属性」，大多数 dplyr 操作会保留它，但 `mutate()` 新建的列没有标签，`rbind()` / 某些转换也可能丢失。所以不要依赖中途保留下来的标签 —— 在导出前用 `xportr_label()` 按规格书**统一**设置，这与 SAS 中在最后一个 DATA 步用 `ATTRIB` 统一设定是同一个思路。
+:::
+
+## 导出 XPT 文件（提交级质量）
+
+`xportr` 提供了完整的 XPT 导出工作流：根据变量规格（通常来自 define.xml 或 Excel specs）设置类型、长度、标签、顺序和格式，并在不符合时给出提示，确保满足 FDA 提交要求。
+
+### 定义变量元数据
+
+```{r}
+var_spec <- data.frame(
+  dataset  = "ADSL",
+  variable = c("STUDYID", "USUBJID", "SUBJID", "SITEID", "ARM",
+               "TRT01P", "TRT01A", "AGE", "AGEGR1", "SEX",
+               "RACE", "TRTSDT"),
+  type     = c(rep("character", 7), "numeric",
+               rep("character", 3), "numeric"),
+  label    = c("Study Identifier", "Unique Subject Identifier",
+               "Subject Identifier for the Study",
+               "Study Site Identifier", "Description of Planned Arm",
+               "Planned Treatment for Period 01",
+               "Actual Treatment for Period 01", "Age",
+               "Pooled Age Group 1", "Sex", "Race",
+               "Date of First Exposure to Treatment"),
+  length   = c(12, 20, 8, 4, 40, 40, 40, 8, 10, 1, 60, 8),
+  order    = 1:12,
+  format   = c(rep(NA, 11), "DATE9.")
+)
+
+ds_spec <- data.frame(
+  dataset = "ADSL",
+  label   = "Subject-Level Analysis Dataset"
+)
+```
+
+### 使用 xportr 导出
+
+::: {.sas-r}
+```sas
+libname xptout xport "data/adam/adsl.xpt";
+
+data xptout.adsl(label='Subject-Level Analysis Dataset');
+  retain studyid usubjid subjid siteid arm trt01p trt01a
+         age agegr1 sex race trtsdt;
+  attrib
+    studyid length=$12 label='Study Identifier'
+    usubjid length=$20 label='Unique Subject Identifier'
+    subjid  length=$8  label='Subject Identifier for the Study'
+    siteid  length=$4  label='Study Site Identifier'
+    arm     length=$40 label='Description of Planned Arm'
+    trt01p  length=$40 label='Planned Treatment for Period 01'
+    trt01a  length=$40 label='Actual Treatment for Period 01'
+    age     length=8   label='Age'
+    agegr1  length=$10 label='Pooled Age Group 1'
+    sex     length=$1  label='Sex'
+    race    length=$60 label='Race'
+    trtsdt  length=8   label='Date of First Exposure to Treatment'
+                       format=date9.;
+  set adam.adsl;
+  keep studyid--trtsdt;
+run;
+```
+
+```{r}
+adsl_xpt_file <- file.path(tempdir(), "adsl.xpt")
+
+adsl_xpt <- adsl %>%
+  xportr_metadata(var_spec, domain = "ADSL") %>%
+  xportr_type() %>%       # 设置变量类型
+  xportr_length() %>%     # 设置变量长度
+  xportr_label() %>%      # 设置变量标签
+  xportr_order() %>%      # 设置变量顺序
+  xportr_format() %>%     # 设置显示格式
+  xportr_df_label(ds_spec) %>%   # 数据集标签
+  select(all_of(var_spec$variable))   # 相当于 KEEP
+
+xportr_write(adsl_xpt, adsl_xpt_file)
+
+# 读回检查
+chk <- read_xpt(adsl_xpt_file)
+attr(chk, "label")
+sapply(chk[, c("AGE", "TRTSDT")], attr, "label")
+attr(chk$TRTSDT, "format.sas")
+```
+:::
+
+::: {.callout-note}
+对原教程代码的修正：
+
+- 原教程的 `type` 向量是 `c(rep("character", 6), rep("numeric", 1), "character", rep("character", 2))`，只有 10 个元素却有 11 个变量，而且把 `numeric` 放在了第 7 位（`TRT01A`），`AGE` 反而被标成字符型 —— `data.frame()` 会直接报错。这里按变量逐一对齐。
+- 当前版本的 `xportr_write()` 已没有 `label =` 参数，数据集标签改用 `xportr_df_label()` 从数据集级规格设置。
+- `xportr_format()` 需要规格中有 `format` 列；用 `xportr_metadata()` 一次性指定规格和 `domain`，后续函数就不必重复传入。
+:::
+
+::: {.callout-tip}
+## SAS 程序员提示
+`xportr` 确保导出的 XPT 文件符合 FDA / PMDA 电子提交的技术要求，包括 V5 格式、变量名和标签长度限制等。规格书中有而数据中没有的变量、类型不一致的变量，都会在控制台给出提示 —— 相当于把 SAS 中常写的「对照 specs 检查 ATTRIB」宏内置了。从 define.xml 读取规格的完整流程见 ADaM 章节的元数据驱动编程。
+:::
+
+## 数据集比对：PROC COMPARE 的 R 版
+
+QC 双人编程时，需要逐值比对生产（production）和验证（QC）两份数据集。pharmaverse 中对应 `PROC COMPARE` 的是 **diffdf** 包。本站环境没有安装 diffdf，因此下面的 R 代码不执行（`eval: false`）：
+
+::: {.sas-r}
+```sas
+proc sort data=adam.adsl out=base; by usubjid; run;
+proc sort data=qc.adsl   out=comp; by usubjid; run;
+
+proc compare base=base compare=comp listall
+             criterion=1e-8 method=absolute;
+  id usubjid;
+run;
+```
+
+```{r}
+#| eval: false
+library(diffdf)
+
+result <- diffdf(
+  base    = adam_adsl,
+  compare = qc_adsl,
+  keys    = "USUBJID"
+)
+print(result)
+
+# QC 通过时返回空结果；可直接用于断言
+diffdf_has_issues(result)
+```
+:::
+
+### 不依赖 diffdf 的替代做法
+
+先构造一份「QC 数据集」，故意改动两个值并删掉一个受试者：
+
+```{r}
+base <- adsl %>% select(USUBJID, TRT01A, AGE, SEX, SAFFL)
+
+qc_vals <- base %>%
+  mutate(
+    AGE = if_else(USUBJID == "01-701-1015", AGE + 1, AGE),
+    SEX = if_else(USUBJID == "01-701-1023", "F", SEX)
+  )
+qc <- qc_vals %>% filter(USUBJID != "01-701-1028")
+```
+
+`all.equal()` 可以快速判断两份数据是否完全一致（类似 `PROC COMPARE` 的汇总部分）：
+
+```{r}
+isTRUE(all.equal(base, base))   # 完全相同
+all.equal(base, qc_vals, check.attributes = FALSE)
+```
+
+但 `all.equal()` 是**按行位置**比较的：只要 QC 数据集多一行或少一行（如上面的 `qc`），后面的所有行都会错位，报告就失去意义。这相当于 `PROC COMPARE` 不写 `ID` 语句。
+
+要得到 `PROC COMPARE ... LISTALL` 那样按 ID 列出差异的报告，可以用 dplyr 自己写一个：
+
+::: {.sas-r}
+```sas
+proc compare base=base compare=comp
+             out=diffs outbase outcomp outnoequal noprint;
+  id usubjid;
+  var trt01a age sex saffl;
+run;
+
+/* 只在一边出现的观测 */
+data only_base only_comp;
+  merge base(in=a keep=usubjid) comp(in=b keep=usubjid);
+  by usubjid;
+  if a and not b then output only_base;
+  if b and not a then output only_comp;
+run;
+```
+
+```{r}
+compare_by_key <- function(base, compare, keys) {
+  to_long <- function(df, value_name) {
+    df %>%
+      mutate(across(-all_of(keys), as.character)) %>%
+      pivot_longer(-all_of(keys), names_to = "VARIABLE",
+                   values_to = value_name)
+  }
+  inner_join(to_long(base, "BASE"), to_long(compare, "COMPARE"),
+             by = c(keys, "VARIABLE")) %>%
+    filter(xor(is.na(BASE), is.na(COMPARE)) | BASE != COMPARE)
+}
+
+# 1. 值不一致的变量
+compare_by_key(base, qc, keys = "USUBJID")
+
+# 2. 只在一边出现的观测
+anti_join(base, qc, by = "USUBJID") %>% select(USUBJID)
+anti_join(qc, base, by = "USUBJID") %>% nrow()
+```
+:::
+
+::: {.callout-note}
+这个简化版本把所有值转成字符再比较，适合教学和快速检查；它不处理数值容差（`PROC COMPARE` 的 `CRITERION=`）、变量类型 / 标签差异等。正式 QC 中推荐使用 `diffdf`，它会分别报告变量缺失、类型不同、标签不同、观测缺失和值不同，且支持 `tolerance` 参数。更完整的 QC 流程见 [QC 与工作流](../workflow/qc.qmd)。
+:::
+
+## 练习任务
+
+1. 用 `haven` 读取 SAS SDTM 数据集，检查变量标签是否正确保留。
+2. 用 `xportr` 导出一个简单的 data.frame 为 XPT 文件。
+3. 用 `diffdf` 比对两个版本的数据集，理解输出报告。
+4. 往返测试：R 读取 XPT → 修改 → 写回 XPT → SAS 读取验证。
