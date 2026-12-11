@@ -1,6 +1,6 @@
 proc printto log="&outdir./adsl.log" new; run;
 
-%put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL;
+%put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL development;
 proc sql noprint;
   select count(*) into :ndm     trimmed from sdtm.dm;
   select count(*) into :nadsl   trimmed from adam.adsl;
@@ -10,7 +10,11 @@ quit;
 %put NOTE: Input: DM(&ndm obs);
 %put NOTE: ADSL created: &nadsl subjects;
 %put NOTE: Safety: &nsaf;
-%if &ntrtsdt > 0 %then %put WARNING: &ntrtsdt subjects without TRTSDT;
+/* 本机 SAS 对开放代码里的单语句 %then 会报 "Expected %DO",
+   所以统一用 %do/%end 块写法 */
+%if &ntrtsdt > 0 %then %do;
+  %put WARNING: &ntrtsdt subjects without TRTSDT;
+%end;
 
 proc printto; run;
 

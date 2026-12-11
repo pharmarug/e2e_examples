@@ -10,8 +10,8 @@
 NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
 NOTE: 数据集 WORK.PROD_ADSL 有 306 个观测和 5 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
 175        
@@ -22,8 +22,8 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
 NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
 NOTE: 数据集 WORK.QC_ADSL 有 306 个观测和 5 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
       
 
 179        
@@ -32,8 +32,8 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
 NOTE: 从数据集 WORK.PROD_ADSL. 读取了 306 个观测
 NOTE: 数据集 WORK.BASE 有 306 个观测和 5 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.04 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
 181        proc sort data=qc_adsl   out=comp; by usubjid; run;
@@ -41,8 +41,8 @@ NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
 NOTE: 从数据集 WORK.QC_ADSL. 读取了 306 个观测
 NOTE: 数据集 WORK.COMP 有 306 个观测和 5 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
       
 
 182        
@@ -57,8 +57,8 @@ NOTE: 从数据集 WORK.COMP. 读取了 306 个观测
 NOTE: 数据集 WORK.DIFF 有 0 个观测和 7 个变量。
 NOTE: PROCEDURE COMPARE 已打印第 1 页。
 NOTE: “PROCEDURE COMPARE”所用时间（总处理时间）:
-      实际时间          0.05 秒
-      CPU 时间          0.04 秒
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
       
 
 188        

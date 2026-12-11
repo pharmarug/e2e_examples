@@ -15,3 +15,9 @@ proc means data=work.adlb nway noprint;
   var aval;
   output out=alt_bl n=n mean=mean;
 run;
+
+/* 只列 R 端展示的三列, 均值保留 5 位小数与其对齐 */
+proc print data=alt_bl noobs;
+  var trt01a n mean;
+  format mean 12.5;
+run;
