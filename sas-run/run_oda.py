@@ -12,6 +12,7 @@ Options
 
 Output per block (key = sha1 of the SAS code, see extract_sas.py):
   sas-output/<page>/<key>.lst     listing output (ODS LISTING)
+  sas-output/<page>/<key>.html    ODS HTML5 output (rendered as tables on the site)
   sas-output/<page>/<key>.log     SAS log of the block
   sas-output/<page>/<key>.json    status (ok / warning / error), messages
   sas-output/<page>/<key>*.png    ODS graphics
@@ -26,6 +27,7 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
 import time
 
 import saspy
@@ -51,9 +53,25 @@ def log_messages(log: str):
     return errs, warns
 
 
+CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+
+
+def scope_css(css: str, cls: str = ".sas-html-output") -> str:
+    """Prefix every selector of an ODS stylesheet with cls.  The ODS CSS has
+    global element rules (a:link, table, .r {text-align:right}, ...) that
+    would otherwise leak into the whole Quarto page (blue navbar links,
+    right-aligned R code blocks)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return CSS_RULE.sub(
+        lambda m: ", ".join(cls + " " + s.strip()
+                            for s in m.group(1).split(",") if s.strip())
+        + " {" + m.group(2) + "}", css)
+
+
 class Runner:
     def __init__(self, cfgname: str):
         self.sas = saspy.SASsession(cfgname=cfgname, results="TEXT")
+        self.cfg = cfgname
         self.sas.submit("%let _h=%sysget(HOME);")
         self.home = self.sas.symget("_h").strip()
         self.base = f"{self.home}/sas2r"
@@ -63,13 +81,55 @@ class Runner:
         r = self.sas.submit(code, results="TEXT")
         return r.get("LOG", ""), r.get("LST", "")
 
+    def clean_html(self, html: str) -> str:
+        """Turn an ODS HTML5 page into an embeddable fragment: keep <style>
+        blocks (scoped to .sas-html-output, see scope_css) and the contents
+        of <body>."""
+        styles = "\n".join("<style>" + scope_css(c) + "</style>"
+                           for c in re.findall(r"<style[^>]*>(.*?)</style>",
+                                               html, re.S | re.I))
+        m = re.search(r"<body[^>]*>(.*)</body>", html, re.S | re.I)
+        return (styles + "\n" + (m.group(1) if m else html)).strip()
+
+    def submit_html(self, code: str, remote_dir: str, key: str):
+        """Run code with ODS HTML5 into a UTF-8 file on the SAS side and pull
+        it back in binary.  Reading our own file keeps non-ASCII output
+        intact: saspy's text results arrive in the session encoding (e.g.
+        EUC-CN) but are decoded as UTF-8, which garbles localized output.
+        Returns (html_fragment, log)."""
+        remote = f"{remote_dir}/{key}_run.html"
+        log, _ = self.submit(
+            f'filename _sp_html "{remote}" encoding=\'utf-8\';\n'
+            "ods html5 file=_sp_html style=htmlblue;\n"
+            f"{code}\n"
+            "ods html5 close;\n"
+            "filename _sp_html clear;")
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as t:
+            tmp = pathlib.Path(t.name)
+        try:
+            self.sas.download(str(tmp), remote)
+            raw = tmp.read_text(encoding="utf-8", errors="replace")
+        finally:
+            tmp.unlink(missing_ok=True)
+        self.submit(f'%let _rc=%sysfunc(filename(_f,{remote}));'
+                    f'%let _rc=%sysfunc(fdelete(&_f));')
+        return self.clean_html(raw), log
+
     def mkdir(self, path: str):
         self.submit(f'options dlcreatedir; libname _mk "{path}"; libname _mk clear;')
+
+    def mkdirs(self, path: str):
+        """DLDCREATEDIR creates one level per LIBNAME, so walk the path."""
+        rel = path[len(self.base):].strip("/").split("/")
+        cur = self.base
+        for part in rel:
+            cur += "/" + part
+            self.mkdir(cur)
 
     # ---------------------------------------------------------------- data
     def data_ready(self) -> bool:
         self.submit(f'%let _ok=%sysfunc(fileexist({self.base}/data/sdtm/dm.sas7bdat));')
-        return self.sas.symget("_ok").strip() == "1"
+        return str(self.sas.symget("_ok")).strip() == "1"
 
     def upload_data(self):
         for lib_dir in sorted(p for p in DATA.iterdir() if p.is_dir()):
@@ -116,6 +176,7 @@ class Runner:
         outdir_local = OUT / page
         outdir_local.mkdir(parents=True, exist_ok=True)
         remote_out = f"{self.base}/out/{page}"
+        self.mkdirs(remote_out)
         log, _ = self.submit(self.page_preamble(page))
         errs, _ = log_messages(log)
         if errs:
@@ -140,6 +201,14 @@ class Runner:
             if status != "error" and not lst.strip():
                 autoprint, lst = self.autoprint()
 
+            html = ""
+            if status != "error":
+                hcode = code if autoprint is None else \
+                    f"proc print data={autoprint}(obs=6) width=min; run;"
+                html, _ = self.submit_html(hcode, remote_out, key)
+                if "<table" not in html.lower():
+                    html = ""    # e.g. graphics-only; images are fetched below
+
             for f in outdir_local.glob(f"{key}*"):
                 f.unlink()
             lst = lst.replace("\f", "").strip("\n")
@@ -147,13 +216,16 @@ class Runner:
             lst = "\n".join(l.rstrip() for l in lst.splitlines())
             if lst.strip():
                 (outdir_local / f"{key}.lst").write_text(lst + "\n", encoding="utf-8")
+            if html.strip():
+                (outdir_local / f"{key}.html").write_text(html + "\n", encoding="utf-8")
             (outdir_local / f"{key}.log").write_text(log, encoding="utf-8")
 
             images = self.fetch_images(remote_out, key, outdir_local)
             meta = {"page": page, "block": b["block"], "status": status,
                     "errors": errs, "warnings": warns, "images": images,
-                    "autoprint": autoprint,
+                    "autoprint": autoprint, "html": bool(html.strip()),
                     "seconds": secs, "sas_version": self.sas.sasver,
+                    "sas_cfg": self.cfg,
                     "run_at": dt.datetime.now().isoformat(timespec="seconds")}
             (outdir_local / f"{key}.json").write_text(
                 json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -224,6 +296,9 @@ def main():
 
     r = Runner(a.cfg)
     try:
+        for p in (r.base, f"{r.base}/xpt", f"{r.base}/data",
+                  f"{r.base}/out", f"{r.base}/proj"):
+            r.mkdir(p)    # dlcreatedir makes one level at a time
         if a.upload or not r.data_ready():
             print("uploading example data ...")
             r.upload_data()

@@ -1,0 +1,42 @@
+SAS 系统
+
+345        
+346        ods graphics / reset=index imagename="6da36be2c1";
+347        data itt;   set sdtm.dm; where arm ne 'Screen Failure'; run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 254 个观测
+      WHERE arm not = 'Screen Failure';
+NOTE: 数据集 WORK.ITT 有 254 个观测和 28 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+348        data arms;  set sdtm.dm; where armcd in ('Pbo' 'Xan_Hi'); run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 170 个观测
+      WHERE armcd in ('Pbo', 'Xan_Hi');
+NOTE: 数据集 WORK.ARMS 有 170 个观测和 28 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+349        data sae;   set sdtm.ae; where aeser = 'Y'; run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 3 个观测
+      WHERE aeser='Y';
+NOTE: 数据集 WORK.SAE 有 3 个观测和 35 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+350        
+351        quit;run;
+352        
+353        
+354        
+SAS 系统
+
+355        

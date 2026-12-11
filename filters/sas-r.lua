@@ -135,13 +135,18 @@ local function sas_output(sas_blocks)
       pandoc.Para({ pandoc.Strong({ pandoc.Str("SAS 运行出错") }) }),
       pandoc.BulletList(items) }, pandoc.Attr("", { "sas-run-error" })))
   end
-  local lst = read_file(dir .. key .. ".lst")
-  if lst and meta.autoprint and meta.autoprint ~= pandoc.json.null then
+  local html = read_file(dir .. key .. ".html")
+  local lst  = read_file(dir .. key .. ".lst")
+  local has_html = html ~= nil and html:match("%S") ~= nil
+  if (has_html or lst) and meta.autoprint and meta.autoprint ~= pandoc.json.null then
     out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str("代码本身无打印输出，以下自动显示 "),
       pandoc.Code(tostring(meta.autoprint)), pandoc.Str(" 的前 6 行（类似 R 的 head()）") }) },
       pandoc.Attr("", { "sas-run-meta", "sas-autoprint" })))
   end
-  if lst then
+  if has_html then
+    out:insert(pandoc.RawBlock("html",
+      '<div class="sas-html-output">' .. html .. "</div>"))
+  elseif lst then
     out:insert(pandoc.CodeBlock(lst:gsub("\n+$", ""), pandoc.Attr("", { "sas-lst" })))
   end
   local up = string.rep("../", depth)
@@ -159,8 +164,10 @@ local function sas_output(sas_blocks)
     out:insert(pandoc.CodeBlock(log:gsub("\n+$", ""), pandoc.Attr("", { "sas-log-text" })))
     out:insert(pandoc.RawBlock("html", "</details>"))
   end
+  local cfg = meta.sas_cfg
+  if cfg == nil or cfg == pandoc.json.null then cfg = "" else cfg = " · " .. tostring(cfg) end
   out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str(
-    "SAS " .. (meta.sas_version or "") .. " · SAS OnDemand for Academics · "
+    "SAS " .. (meta.sas_version or "") .. cfg .. " · "
     .. (meta.run_at or ""):sub(1, 10)) }) }, pandoc.Attr("", { "sas-run-meta" })))
   return out
 end

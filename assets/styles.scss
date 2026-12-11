@@ -57,3 +57,16 @@ details.sas-log pre { max-height: 22rem; overflow: auto; font-size: .7rem; }
 .sas-run-meta { font-size: .7rem; color: #8a96a3; text-align: right; }
 img.sas-img { max-width: 100%; border: 1px solid #e3e7ec; }
 .sas-autoprint { text-align: left; font-style: italic; }
+
+/* SAS HTML output (ODS HTML5, sas-output/<page>/<key>.html) */
+.sas-html-output {
+  overflow-x: auto;
+  margin: .2rem 0 .4rem 0;
+  font-size: .85rem;
+}
+.sas-html-output table { border-collapse: collapse; margin: .3rem 0; }
+.sas-html-output th,
+.sas-html-output td { border: 1px solid #dee2e6; padding: .22rem .5rem; vertical-align: top; }
+.sas-html-output th { background: #f6f8fa; text-align: left; font-weight: 600; }
+.sas-html-output caption,
+.sas-html-output .caption { caption-side: top; font-size: .8rem; color: #6c757d; text-align: left; }

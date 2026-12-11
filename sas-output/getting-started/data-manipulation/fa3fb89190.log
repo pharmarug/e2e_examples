@@ -1,0 +1,42 @@
+SAS 系统
+
+161        
+162        ods graphics / reset=index imagename="fa3fb89190";
+163        /* SAS 临床数据处理 */
+164        data dm_subset;
+165          set sdtm.dm;
+166          where arm ne 'Screen Failure' and age >= 18;
+167          keep usubjid arm age sex race age_group;
+168          length age_group $11;
+169          if age >= 65 then age_group = 'Elderly';
+170          else age_group = 'Non-Elderly';
+171        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 254 个观测
+      WHERE (arm not = 'Screen Failure') and (age>=18);
+NOTE: 数据集 WORK.DM_SUBSET 有 254 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+172        
+173        proc sort data=dm_subset;
+174          by arm age;
+175        run;
+
+NOTE: 从数据集 WORK.DM_SUBSET. 读取了 254 个观测
+NOTE: 数据集 WORK.DM_SUBSET 有 254 个观测和 6 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+176        
+177        quit;run;
+178        
+179        
+180        
+SAS 系统
+
+181        

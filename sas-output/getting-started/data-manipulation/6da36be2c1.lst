@@ -1,0 +1,40 @@
+SAS 系统
+
+
+       S               U
+       T       D       S         A                        A
+       U       O       U      A  E                        E                                              A
+       D       M       B      E  S                        T                                              E
+       Y       A       J      S  P                        E                                              L
+观     I       I       I      E  I                        R                                              L
+测     D       N       D      Q  D                        M                                              T
+
+1 CDISCPILOT01 AE 01-709-1424 1 E05 SYNCOPE                                        SYNCOPE
+2 CDISCPILOT01 AE 01-718-1170 5 E03 SYNCOPE                                        SYNCOPE
+3 CDISCPILOT01 AE 01-718-1371 4 E11 PARTIAL SEIZURES WITH SECONDARY GENERALISATION PARTIAL SEIZURES WITH SECONDARY GENERALIZATION
+
+                                                                          A            A             A
+  A                       A                                   A           E            E             E
+  E                       E                        A          E     A     H            B             B
+  L                       D                        E    A     H     E     L            O             D            A
+  L                       E                        P    E     L     H     G            D             S            E
+  T                       C                        T    H     T     L     T            S             Y            S
+观C                       O                        C    L     C     G     C            Y             C            O
+测D                       D                        D    T     D     T     D            S             D            C
+
+1 . SYNCOPE                                        . HLT_0440 . HLGT_0310 . NERVOUS SYSTEM DISORDERS . NERVOUS SYSTEM DISORDERS
+2 . SYNCOPE                                        . HLT_0440 . HLGT_0310 . NERVOUS SYSTEM DISORDERS . NERVOUS SYSTEM DISORDERS
+3 . PARTIAL SEIZURES WITH SECONDARY GENERALISATION . HLT_0603 . HLGT_0719 . NERVOUS SYSTEM DISORDERS . NERVOUS SYSTEM DISORDERS
+
+                                                         A
+  A                                                   A  E     A  A                     A           A
+  E                                                A  E  S  A  E  E                     E           E        A   A
+  S     A      A  A     A              A           E  S  D  E  S  S  A      A           S           E        E   E
+  O     E      E  E     E              E           S  C  I  S  H  L  E      E           T           N        S   E
+  C     S      S  A     R              O           C  O  S  D  O  I  S      D           D           D        T   N
+观C     E      E  C     E              U           A  N  A  T  S  F  O      T           T           T        D   D
+测D     V      R  N     L              T           N  G  B  H  P  E  D      C           C           C        Y   Y
+
+1 .  MODERATE  Y     POSSIBLE  RECOVERED/RESOLVED  N  N  N  N  N  Y  N  2013-03-08  2013-03-07  2013-03-07   5   5
+2 .  SEVERE    Y     PROBABLE  RECOVERED/RESOLVED  N  N  N  N  Y  N  N  2013-11-03  2013-10-12  2013-10-13  27  28
+3 .  SEVERE    Y     NONE      RECOVERED/RESOLVED  N  N  N  N  Y  N  N  2013-06-20  2013-06-02  2013-06-05  38  41
