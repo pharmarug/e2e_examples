@@ -1,0 +1,9 @@
+SAS 系统
+
+  USUBJID      paramcd                 atpt                 VISIT                        adt    aval    ablfl    base
+
+01-701-1015     SYSBP     AFTER LYING DOWN FOR 5 MINUTES    SCREENING 1            26DEC2013     131              130
+01-701-1015     SYSBP     AFTER LYING DOWN FOR 5 MINUTES    SCREENING 2            31DEC2013     138              130
+01-701-1015     SYSBP     AFTER LYING DOWN FOR 5 MINUTES    BASELINE               02JAN2014     130      Y       130
+01-701-1015     SYSBP     AFTER LYING DOWN FOR 5 MINUTES    AMBUL ECG PLACEMENT    14JAN2014     137              130
+01-701-1015     SYSBP     AFTER LYING DOWN FOR 5 MINUTES    WEEK 2                 16JAN2014     114              130

@@ -1,0 +1,62 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="eb237bcec0";
+171        data adtte_os;
+172          set adam.adsl(where=(saffl = 'Y'));
+173          length paramcd $8 param $40 evntdesc $40 srcdom $8 srcvar $8;
+174          paramcd = 'OS';
+175          param   = 'Overall Survival (Days)';
+176          startdt = trtsdt;
+177        
+178          if dthfl = 'Y' and not missing(dthdt) then do;
+179            adt      = dthdt;
+180            cnsr     = 0;
+181            evntdesc = 'DEATH';
+182            srcdom   = 'ADSL';
+183            srcvar   = 'DTHDT';
+184          end;
+185          else do;
+186            adt      = lstalvdt;
+187            cnsr     = 1;
+188            evntdesc = 'LAST KNOWN ALIVE';
+189            srcdom   = 'ADSL';
+190            srcvar   = 'LSTALVDT';
+191          end;
+192        
+193          if nmiss(adt, startdt) = 0 and adt < startdt then adt = startdt;
+194        
+195          if nmiss(adt, startdt) = 0 then aval = adt - startdt + 1;
+196          format startdt adt date9.;
+197          keep studyid usubjid paramcd param startdt adt aval cnsr
+198               evntdesc srcdom srcvar;
+199        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.ADTTE_OS 有 254 个观测和 11 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+200        
+201        proc freq data=adtte_os;
+202          tables paramcd*cnsr*evntdesc / list missing nocum nopercent;
+203        run;
+
+NOTE: 从数据集 WORK.ADTTE_OS. 读取了 254 个观测
+NOTE: PROCEDURE FREQ 已打印第 1 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+204        
+205        quit;run;
+206        
+207        
+208        
+SAS 系统
+
+209        

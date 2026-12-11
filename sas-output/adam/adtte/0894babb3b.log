@@ -1,0 +1,67 @@
+SAS 系统
+
+621        
+622        ods graphics / reset=index imagename="0894babb3b";
+623        data adtte;
+624          set adtte_os adtte_ttae;
+625          if nmiss(adt, startdt) = 0 then aval = adt - startdt + 1;
+626          length avalu $8;
+627          avalu = 'DAYS';
+628        run;
+
+NOTE: 从数据集 WORK.ADTTE_OS. 读取了 254 个观测
+NOTE: 从数据集 WORK.ADTTE_TTAE. 读取了 254 个观测
+NOTE: 数据集 WORK.ADTTE 有 508 个观测和 70 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+629        
+630        proc sort data=adtte; by studyid usubjid paramcd; run;
+
+NOTE: 从数据集 WORK.ADTTE. 读取了 508 个观测
+NOTE: 数据集 WORK.ADTTE 有 508 个观测和 70 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+631        
+632        /* ADAM 库在运行环境是只读的，成品留在 WORK */
+633        data adtte;
+634          merge adtte(in=a)
+635                adam.adsl(keep=studyid usubjid trt01p trt01a age sex
+636                               race saffl);
+637          by studyid usubjid;
+638          if a;
+639        run;
+
+NOTE: 从数据集 WORK.ADTTE. 读取了 508 个观测
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADTTE 有 508 个观测和 70 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+640        
+641        proc print data=adtte(obs=6) noobs;
+642          var usubjid paramcd trt01a startdt adt aval cnsr evntdesc srcseq;
+643        run;
+
+NOTE: 从数据集 WORK.ADTTE. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+644        
+645        quit;run;
+646        
+647        
+648        
+SAS 系统
+
+649        

@@ -1,0 +1,28 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="fae0b78186";
+171        data raw_dm;
+172          infile datalines dlm='|' dsd;
+173          length subject_id $7 site $3 birth_date $10 sex_code $1
+174                 race_code 8 consent_dt rand_dt first_dose_dt $10 trt_arm $10;
+175          input subject_id site birth_date sex_code race_code
+176                consent_dt rand_dt first_dose_dt trt_arm;
+177          datalines;
+
+NOTE: 数据集 WORK.RAW_DM 有 3 个观测和 9 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+181        ;
+182        run;
+183        
+184        quit;run;
+185        
+186        
+187        
+SAS 系统
+
+188        

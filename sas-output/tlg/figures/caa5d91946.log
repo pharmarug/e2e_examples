@@ -1,0 +1,46 @@
+SAS 系统
+
+1326       
+1327       ods graphics / reset=index imagename="caa5d91946";
+1328       ods graphics / width=7in height=4in;
+1329       
+1330       proc sort data=adam.adtr out=spider;
+1331         where paramcd = 'SDIAM';
+1332         by usubjid avisitn;
+1333       run;
+
+NOTE: 从数据集 ADAM.ADTR. 读取了 25 个观测
+      WHERE paramcd='SDIAM';
+NOTE: 数据集 WORK.SPIDER 有 25 个观测和 100 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+1334       
+1335       title 'Spider Plot of Tumor Size Change Over Time';
+1336       proc sgplot data=spider;
+1337         series x=avisitn y=pchg / group=usubjid
+1338                grouplc=arm groupmc=arm markers
+1339                lineattrs=(pattern=solid);
+1340         refline -30 20 / axis=y lineattrs=(pattern=dash);
+1341         xaxis label='Visit' values=(0 to 4 by 1);
+1342         yaxis label='Change from Baseline (%)';
+1343       run;
+
+NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
+      实际时间          0.40 秒
+      CPU 时间          0.09 秒
+      
+NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\caa5d91946.png 的图像输出。
+NOTE: 从数据集 WORK.SPIDER. 读取了 25 个观测
+
+1344       title;
+1345       
+1346       quit;run;
+1347       
+1348       
+1349       
+SAS 系统
+
+1350       

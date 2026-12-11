@@ -1,0 +1,95 @@
+                                                                             R           R              R                         L
+        S             U                   C          R           R           F           F              F                         D
+        T             S        S     S    O   D      F           F           X           X              P          S     D  D     D
+        U             U        U     I    U   O      S           E           S           E              E          C  F  T  T  D  T
+        D             B        B     T    N   M      T           N           T           N              N          R  R  H  H  T  H
+        Y             J        J     E    T   A      D           D           D           D              D          F  V  D  A  H  E
+观      I             I        I     I    R   I      T           T           T           T              T          D  D  T  D  F  L
+测      D             D        D     D    Y   N      C           C           C           C              C          T  T  C  Y  L  D
+
+ 1 CDISCPILOT01  01-701-1015  1015  701  USA     2014-01-02  2014-07-02  2014-01-02  2014-07-02  2014-07-02T11:45  .  .     .     .
+ 2 CDISCPILOT01  01-701-1015  1015  701  USA     2014-01-02  2014-07-02  2014-01-02  2014-07-02  2014-07-02T11:45  .  .     .     .
+ 3 CDISCPILOT01  01-701-1015  1015  701  USA     2014-01-02  2014-07-02  2014-01-02  2014-07-02  2014-07-02T11:45  .  .     .     .
+ 4 CDISCPILOT01  01-701-1015  1015  701  USA     2014-01-02  2014-07-02  2014-01-02  2014-07-02  2014-07-02T11:45  .  .     .     .
+ 5 CDISCPILOT01  01-701-1028  1028  701  USA     2013-07-19  2014-01-14  2013-07-19  2014-01-14  2014-01-14T11:10  .  .     .     .
+ 6 CDISCPILOT01  01-701-1028  1028  701  USA     2013-07-19  2014-01-14  2013-07-19  2014-01-14  2014-01-14T11:10  .  .     .     .
+
+   L   D   D
+   D D T   T    R                                         R
+   D T H D H    E                           A             A             E
+   T H A T B    G      D                    G             C             T            S                          A
+   H 3 3 H 3  A I      M       D      A     E       R     E             H            A P                        R
+   G 0 0 D 0  S O      D       M  A   G     G   S   A     G             N            F D          A             M
+观 R F F O F  E N      T       D  G   E     R   E   C     R             I            F F          R             C
+测 1 L L M L  Q 1      C       Y  E   U     1   X   E     1             C            L L          M             D
+
+ 1           29 NA 2013-12-26 -7 63 YEARS 18-64 F WHITE White HISPANIC OR LATINO     Y   Placebo              Pbo
+ 2           30 NA 2013-12-26 -7 63 YEARS 18-64 F WHITE White HISPANIC OR LATINO     Y   Placebo              Pbo
+ 3           31 NA 2013-12-26 -7 63 YEARS 18-64 F WHITE White HISPANIC OR LATINO     Y   Placebo              Pbo
+ 4           32 NA 2013-12-26 -7 63 YEARS 18-64 F WHITE White HISPANIC OR LATINO     Y   Placebo              Pbo
+ 5           39 NA 2013-07-11 -8 71 YEARS >64   M WHITE White NOT HISPANIC OR LATINO Y   Xanomeline High Dose Xan_Hi
+ 6           40 NA 2013-07-11 -8 71 YEARS >64   M WHITE White NOT HISPANIC OR LATINO Y   Xanomeline High Dose Xan_Hi
+
+                          A
+                          C                                                                T          T                   T
+            A             T             T                    T               T             R          R     T             R
+            C             A             R                    R               R             T          T     R             T
+            T             R             T                    T               T             S          S     T             E
+            A             M             0                    0               S             D          T     E             D
+观          R             C             1                    1               D             T          M     D             T
+测          M             D             P                    A               T             M          F     T             M
+
+ 1 Placebo              Pbo    Placebo              Placebo              02JAN2014 02JAN2014:00:00:00 H 02JUL2014 02JUL2014:23:59:59
+ 2 Placebo              Pbo    Placebo              Placebo              02JAN2014 02JAN2014:00:00:00 H 02JUL2014 02JUL2014:23:59:59
+ 3 Placebo              Pbo    Placebo              Placebo              02JAN2014 02JAN2014:00:00:00 H 02JUL2014 02JUL2014:23:59:59
+ 4 Placebo              Pbo    Placebo              Placebo              02JAN2014 02JAN2014:00:00:00 H 02JUL2014 02JUL2014:23:59:59
+ 5 Xanomeline High Dose Xan_Hi Xanomeline High Dose Xanomeline High Dose 19JUL2013 19JUL2013:00:00:00 H 14JAN2014 14JAN2014:23:59:59
+ 6 Xanomeline High Dose Xan_Hi Xanomeline High Dose Xanomeline High Dose 19JUL2013 19JUL2013:00:00:00 H 14JAN2014 14JAN2014:23:59:59
+
+                                         L
+   T                     R               S      T    D D                         A
+   R     E               F     R         T      R    T T                   A     V
+   T     O         E     I     A         A      T  D H H                   V     I                        P
+   E     S         O     C     N         L      D  T C C              A    I     S                        A
+   T     S         S     D     D         V      U  H A G     A      A D    S     I                        R
+观 M     T         D     T     D         D      R  D U R     D      D T    I     T                        A
+测 F     T         T     C     T         T      D  T S 1     T      Y F    T     N                        M
+
+ 1 H COMPLETED 02JUL2014   02JAN2014 02JUL2014 182 .     02JAN2014  1   BASELINE 0 Target Lesions Sum of Diameters by Investigator
+ 2 H COMPLETED 02JUL2014   02JAN2014 02JUL2014 182 .     23JAN2014 22   WEEK 3   2 Target Lesions Sum of Diameters by Investigator
+ 3 H COMPLETED 02JUL2014   02JAN2014 02JUL2014 182 .     01FEB2014 31   WEEK 6   3 Target Lesions Sum of Diameters by Investigator
+ 4 H COMPLETED 02JUL2014   02JAN2014 02JUL2014 182 .     06MAR2014 64   WEEK 9   4 Target Lesions Sum of Diameters by Investigator
+ 5 H COMPLETED 14JAN2014   19JUL2013 14JAN2014 180 .     19JUL2013  1   BASELINE 0 Target Lesions Sum of Diameters by Investigator
+ 6 H COMPLETED 14JAN2014   19JUL2013 14JAN2014 180 .     09AUG2013 22   WEEK 3   2 Target Lesions Sum of Diameters by Investigator
+
+                                                                                                     T     T T T T
+     P          P              P           P                                    P      A A A A   T T R   T R R R R
+     A          A              A           A                             C      C      N N N N   R R T T R O S S S
+     R          R              R           R                          N  H      H    A L L L L T G L E R O R T T T
+     A          C              C           C       A  B         P     A  G      G    B 0 0 0 0 R R N S T R R R R R
+     M          A              A           A       V  A  C      C     D  N      N    L 1 2 3 4 S P K T E R E E E E
+观   C          T              T           T       A  S  H      H     I  A      A    F F F F F E I I C S E S S S S
+测   D          1              2           3       L  E  G      G     R  D      D    L L L L L Q D D D T S U C N U
+
+ 1 SDIAM Target Lesion(s) Investigator RECIST 1.1 96 96   0   0.0000  .   .    .     Y Y   Y Y .               .
+ 2 SDIAM Target Lesion(s) Investigator RECIST 1.1 96 96   0   0.0000 96   0   0.0000   Y   Y Y .               .
+ 3 SDIAM Target Lesion(s) Investigator RECIST 1.1 38 96 -58 -60.4167 96 -58 -60.4167           .               .
+ 4 SDIAM Target Lesion(s) Investigator RECIST 1.1  7 96 -89 -92.7083 96 -89 -92.7083   Y Y Y Y .               .
+ 5 SDIAM Target Lesion(s) Investigator RECIST 1.1 94 94   0   0.0000  .   .    .     Y Y   Y Y .               .
+ 6 SDIAM Target Lesion(s) Investigator RECIST 1.1 91 94  -3  -3.1915 94  -3  -3.1915   Y Y Y Y .               .
+
+        T    T    V                   T
+        R    R    I                   U                                                                   B
+   T    E    A    S                   L                                                          D        R
+   R    V    C    I    V    T    T    O               L                          L               T        T
+   E    A    P    T    I    R    U    C               S                          S               H        H
+   V    L    T    N    S    D    L    G               E                          A               D        D
+观 A    I    F    U    I    T    O    R               X                          S               T        T
+测 L    D    L    M    T    C    C    1               P                          S               F        C
+
+ 1                .                        T01, T02, T03, T04         T01, T02, T03, T04              1950-12-26
+ 2                .                        T01, T02, T03, T04         T01, T02, T03, T04              1950-12-26
+ 3                .                        T01, T02, T03, T04         T01, T04                        1950-12-26
+ 4                .                        T01, T02, T03, T04         T01, T02, T03, T04              1950-12-26
+ 5                .                        T01, T02, T03, T04, T05    T01, T02, T03, T04, T05         1942-07-11
+ 6                .                        T01, T02, T03, T04, T05    T01, T02, T03, T04, T05         1942-07-11

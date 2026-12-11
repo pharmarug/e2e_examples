@@ -1,0 +1,61 @@
+SAS 系统
+
+1458       
+1459       ods graphics / reset=index imagename="9f3ac06a06";
+1460       %macro dtc2dt(dtc);  /* 部分日期插补到第一天 */
+1461         input(case length(&dtc)
+1462                 when 4 then cats(&dtc, '-01-01')
+1463                 when 7 then cats(&dtc, '-01')
+1464                 else substr(&dtc, 1, 10) end, yymmdd10.)
+1465       %mend dtc2dt;
+1466       
+1467       proc sql;
+1468         create table alive as
+1469           select usubjid, %dtc2dt(aestdtc) as adt from sdtm.ae
+1470             where not missing(aestdtc)
+1471           union all
+1472           select usubjid, %dtc2dt(aeendtc) from sdtm.ae
+1473             where not missing(aeendtc)
+1474           union all
+1475           select usubjid, %dtc2dt(lbdtc) from sdtm.lb
+1476             where not missing(lbdtc)
+1477           union all
+1478           select usubjid, trtedt from adsl_dth
+1479             where not missing(trtedt);
+NOTE: 表 WORK.ALIVE 创建完成，有 61741 行，2 列。
+
+1480       
+1481         create table adsl as
+1482           select a.*, b.lstalvdt format=date9.
+1483           from adsl_dth as a left join
+1484                (select usubjid, max(adt) as lstalvdt
+1485                 from alive group by usubjid) as b
+1486           on a.usubjid = b.usubjid;
+NOTE: 表 WORK.ADSL 创建完成，有 254 行，33 列。
+
+1487       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.34 秒
+      CPU 时间          0.29 秒
+      
+
+1488       
+1489       proc print data=adsl(obs=6) noobs;
+1490         var usubjid trtedt dthdt lstalvdt;
+1491       run;
+
+NOTE: 从数据集 WORK.ADSL. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 15 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+1492       
+1493       quit;run;
+1494       
+1495       
+1496       
+SAS 系统
+
+1497       

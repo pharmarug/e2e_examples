@@ -1,0 +1,65 @@
+SAS 系统
+
+696        
+697        ods graphics / reset=index imagename="fa17f1eeeb";
+698        proc sort data=sdtm.suppdm out=suppdm;
+699          by usubjid;
+700        run;
+
+NOTE: 从数据集 SDTM.SUPPDM. 读取了 1197 个观测
+NOTE: 数据集 WORK.SUPPDM 有 1197 个观测和 10 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+701        
+702        proc transpose data=suppdm out=suppdm_t(drop=_name_ _label_);
+703          by usubjid;
+704          id qnam;
+705          idlabel qlabel;
+706          var qval;
+707        run;
+
+NOTE: 从数据集 WORK.SUPPDM. 读取了 1197 个观测
+NOTE: 数据集 WORK.SUPPDM_T 有 254 个观测和 7 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+708        
+709        data dm_supp;
+710          merge sdtm.dm(in=a) suppdm_t;
+711          by usubjid;
+712          if a;
+713        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 从数据集 WORK.SUPPDM_T. 读取了 254 个观测
+NOTE: 数据集 WORK.DM_SUPP 有 306 个观测和 34 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+714        
+715        proc print data=dm_supp(obs=6) noobs;
+716          var usubjid arm itt safety efficacy complt24;
+717        run;
+
+NOTE: 从数据集 WORK.DM_SUPP. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+718        
+719        quit;run;
+720        
+721        
+722        
+SAS 系统
+
+723        

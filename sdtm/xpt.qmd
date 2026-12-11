@@ -22,7 +22,7 @@ adsl <- pharmaverseadam::adsl
 
 `haven` 可以直接读取 `.sas7bdat` 和 `.xpt` 文件，不需要安装 SAS。下面的代码需要磁盘上真实存在的文件，因此本站不执行（`eval: false`）：
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* SAS7BDAT：LIBNAME 指向目录 */
 libname sdtm "data/sdtm" access=readonly;
@@ -92,15 +92,23 @@ attr(dm_back, "label")        # 数据集标签
 
 ::: {.sas-r}
 ```sas
-proc contents data=sdtm.dm varnum;
-run;
+proc sql;
+  select name, label
+  from dictionary.columns
+  where libname = 'SDTM' and memname = 'DM'
+    and name in ('AGE', 'SEX');
+quit;
 
 proc sql;
-  select name, label, type, length
+  create table dm_labels as
+  select name, label
   from dictionary.columns
   where libname = 'SDTM' and memname = 'DM'
   order by varnum;
 quit;
+
+proc print data=dm_labels(obs=6) noobs;
+run;
 ```
 
 ```{r}
@@ -121,9 +129,15 @@ labelled::var_label(dm$SEX)
 ```sas
 data dm2;
   set sdtm.dm;
-  label agegr1 = 'Pooled Age Group 1';
-  agegr1 = ifc(age < 65, '<65', '>=65');
+  label AGEGR1 = 'Pooled Age Group 1';
+  AGEGR1 = ifc(age < 65, '<65', '>=65');
 run;
+
+proc sql;
+  select memname, name, label
+  from dictionary.columns
+  where libname = 'WORK' and memname = 'DM2' and name = 'AGEGR1';
+quit;
 ```
 
 ```{r}
@@ -176,7 +190,8 @@ ds_spec <- data.frame(
 
 ::: {.sas-r}
 ```sas
-libname xptout xport "data/adam/adsl.xpt";
+/* R 侧写到 tempdir()，这里同样写到 WORK 目录 */
+libname xptout xport "%sysfunc(pathname(work))/adsl.xpt";
 
 data xptout.adsl(label='Subject-Level Analysis Dataset');
   retain studyid usubjid subjid siteid arm trt01p trt01a
@@ -197,6 +212,10 @@ data xptout.adsl(label='Subject-Level Analysis Dataset');
                        format=date9.;
   set adam.adsl;
   keep studyid--trtsdt;
+run;
+
+/* 读回检查：数据集标签、变量标签 / 格式 */
+proc contents data=xptout.adsl varnum;
 run;
 ```
 
@@ -240,7 +259,7 @@ attr(chk$TRTSDT, "format.sas")
 
 QC 双人编程时，需要逐值比对生产（production）和验证（QC）两份数据集。pharmaverse 中对应 `PROC COMPARE` 的是 **diffdf** 包。本站环境没有安装 diffdf，因此下面的 R 代码不执行（`eval: false`）：
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 proc sort data=adam.adsl out=base; by usubjid; run;
 proc sort data=qc.adsl   out=comp; by usubjid; run;
@@ -295,10 +314,30 @@ all.equal(base, qc_vals, check.attributes = FALSE)
 
 ::: {.sas-r}
 ```sas
+/* 构造与 R 侧相同的 base / comp（改动 2 个值、删掉 1 个受试者） */
+proc sql;
+  create table base as
+  select usubjid, trt01a, age, sex, saffl
+  from adam.adsl;
+quit;
+
+data comp;
+  set base;
+  if usubjid = '01-701-1015' then age = age + 1;
+  if usubjid = '01-701-1023' then sex = 'F';
+  if usubjid = '01-701-1028' then delete;
+run;
+
+proc sort data=base; by usubjid; run;
+proc sort data=comp; by usubjid; run;
+
 proc compare base=base compare=comp
              out=diffs outbase outcomp outnoequal noprint;
   id usubjid;
   var trt01a age sex saffl;
+run;
+
+proc print data=diffs(obs=6) noobs;
 run;
 
 /* 只在一边出现的观测 */
@@ -308,6 +347,14 @@ data only_base only_comp;
   if a and not b then output only_base;
   if b and not a then output only_comp;
 run;
+
+proc print data=only_base noobs;
+run;
+
+proc sql;
+  select 'only_base' as dataset, count(*) as n from only_base
+  union all select 'only_comp', count(*) from only_comp;
+quit;
 ```
 
 ```{r}

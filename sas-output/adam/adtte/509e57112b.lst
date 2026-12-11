@@ -1,0 +1,63 @@
+SAS 系统
+
+paramcd          n    events  censored  bad_dates
+-------------------------------------------------
+OS             254         3       251          0
+TTAE           254       217        37          0
+
+SAS 系统
+
+LIFETEST 过程
+
+层 1: Actual Treatment for Period 01 = Placebo
+
+                     四分位数估计
+
+                点              95% 置信区间
+百分比        估计    变换           [下限       上限)
+
+    75     140.000    LOGLOG        71.000        .
+    50      33.000    LOGLOG        24.000      54.000
+    25      16.000    LOGLOG         9.000      21.000
+
+SAS 系统
+
+LIFETEST 过程
+
+层 2: Actual Treatment for Period 01 = Xanomeline High Dose
+
+                     四分位数估计
+
+                点              95% 置信区间
+百分比        估计    变换           [下限       上限)
+
+    75      41.000    LOGLOG        23.000      51.000
+    50      16.000    LOGLOG        13.000      22.000
+    25       4.000    LOGLOG         2.000      13.000
+
+SAS 系统
+
+LIFETEST 过程
+
+层 3: Actual Treatment for Period 01 = Xanomeline Low Dose
+
+                     四分位数估计
+
+                点              95% 置信区间
+百分比        估计    变换           [下限       上限)
+
+    75      39.000    LOGLOG        28.000      58.000
+    50      17.000    LOGLOG        15.000      22.000
+    25      10.000    LOGLOG         4.000      13.000
+
+
+                         删失值和未删失值个数汇总
+
+                                                                     删失
+   层    TRT01A                      合计    失效        删失      百分比
+
+    1    Placebo                       86      65          21       24.42
+    2    Xanomeline High Dose          72      68           4        5.56
+    3    Xanomeline Low Dose           96      84          12       12.50
+-------------------------------------------------------------------------
+合计                                  254     217          37       14.57

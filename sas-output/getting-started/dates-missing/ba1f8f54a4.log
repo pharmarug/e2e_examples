@@ -1,0 +1,47 @@
+SAS 系统
+
+943        
+944        ods graphics / reset=index imagename="ba1f8f54a4";
+945        proc means data=sdtm.lb n nmiss mean;
+946          var lbstresn;
+947        run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 59580 个观测
+NOTE: PROCEDURE MEANS 已打印第 9 页。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+948        
+949        data lb_nomiss;
+950          set sdtm.lb;
+951          where not missing(lbstresn);
+952        run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 58700 个观测
+      WHERE not MISSING(lbstresn);
+NOTE: 数据集 WORK.LB_NOMISS 有 58700 个观测和 23 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+953        
+954        proc sql;
+955          select count(*) as nobs from lb_nomiss;
+956        quit;
+NOTE: PROCEDURE SQL 已打印第 10 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+957        
+958        quit;run;
+959        
+960        
+961        
+SAS 系统
+
+962        

@@ -1,0 +1,19 @@
+SAS 系统
+
+dataset           n
+-------------------
+orphan_ae         0
+no_ae            81
+
+SAS 系统
+
+FREQ 过程
+
+   Description of Planned Arm
+
+ARM                       频数
+--------------------------------
+Placebo                       17
+Screen Failure                52
+Xanomeline High Dose           5
+Xanomeline Low Dose            7

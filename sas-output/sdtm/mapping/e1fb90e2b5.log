@@ -1,0 +1,103 @@
+SAS 系统
+
+831        
+832        ods graphics / reset=index imagename="e1fb90e2b5";
+833        proc sort data=sdtm_dm(keep=usubjid rfstdtc) out=dm_ref;
+834          by usubjid;
+835        run;
+
+NOTE: 从数据集 WORK.SDTM_DM. 读取了 3 个观测
+NOTE: 数据集 WORK.DM_REF 有 3 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+836        
+837        data ae1;
+838          length studyid $8 domain $2 usubjid $20 aeterm $200
+839                 aestdtc $10 aesev $8 aeser $1;
+840          set raw_ae;
+841          studyid = 'STUDY001';
+842          domain  = 'AE';
+843          usubjid = catx('-', studyid, subject_id);
+844          aeterm  = strip(ae_term);
+845        
+846          /* DD/MM/YYYY -> ISO 8601，未知日截断为 YYYY-MM */
+847          _dd = scan(ae_start, 1, '/');
+848          _mm = scan(ae_start, 2, '/');
+849          _yy = scan(ae_start, 3, '/');
+850          if upcase(_dd) = 'UN' then aestdtc = catx('-', _yy, _mm);
+851          else aestdtc = catx('-', _yy, _mm, _dd);
+852        
+853          select (sev_code);
+854            when (1) aesev = 'MILD';
+855            when (2) aesev = 'MODERATE';
+856            when (3) aesev = 'SEVERE';
+857            otherwise;
+858          end;
+859          aeser = ser;
+860        run;
+
+NOTE: 从数据集 WORK.RAW_AE. 读取了 3 个观测
+NOTE: 数据集 WORK.AE1 有 3 个观测和 15 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+861        
+862        proc sort data=ae1; by usubjid aestdtc aeterm; run;
+
+NOTE: 从数据集 WORK.AE1. 读取了 3 个观测
+NOTE: 数据集 WORK.AE1 有 3 个观测和 15 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+863        
+864        data sdtm_ae;
+865          merge ae1(in=a) dm_ref;
+866          by usubjid;
+867          if a;
+868          if first.usubjid then aeseq = 0;
+869          aeseq + 1;
+870          /* 只有完整日期才计算研究日 */
+871          if length(aestdtc) = 10 then do;
+872            _d = input(aestdtc, yymmdd10.) - input(rfstdtc, yymmdd10.);
+873            aestdy = ifn(_d >= 0, _d + 1, _d);
+874          end;
+875          keep studyid domain usubjid aeseq aeterm aesev aeser
+876               aestdtc aestdy;
+877        run;
+
+NOTE: 从数据集 WORK.AE1. 读取了 3 个观测
+NOTE: 从数据集 WORK.DM_REF. 读取了 3 个观测
+NOTE: 数据集 WORK.SDTM_AE 有 3 个观测和 9 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+878        
+879        /* keep= 不改变列序，用 var 语句按 R 的 select() 顺序输出 */
+880        proc print data=sdtm_ae(obs=6) noobs;
+881          var studyid domain usubjid aeseq aeterm aesev aeser aestdtc aestdy;
+882        run;
+
+NOTE: 从数据集 WORK.SDTM_AE. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+883        
+884        quit;run;
+885        
+886        
+887        
+SAS 系统
+
+888        

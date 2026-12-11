@@ -1,0 +1,8 @@
+SAS 系统
+
+观测    USUBJID    paramcd    aval
+
+  1       001        PFS       120
+  2       001        OS        365
+  3       002        PFS        85
+  4       002        OS        200

@@ -1,0 +1,39 @@
+SAS 系统
+
+1068       
+1069       ods graphics / reset=index imagename="946b723106";
+1070       proc sort data=sdtm.vs out=vs;
+1071         by usubjid visitnum vstptnum;
+1072         where vstestcd in ('SYSBP' 'DIABP' 'PULSE');
+1073       run;
+
+NOTE: 从数据集 SDTM.VS. 读取了 24619 个观测
+      WHERE vstestcd in ('DIABP', 'PULSE', 'SYSBP');
+NOTE: 数据集 WORK.VS 有 24619 个观测和 24 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+1074       
+1075       proc transpose data=vs out=vs_wide(drop=_name_ _label_);
+1076         by usubjid visitnum vstptnum;
+1077         id vstestcd;
+1078         var vsstresn;
+1079       run;
+
+NOTE: 从数据集 WORK.VS. 读取了 24619 个观测
+NOTE: 数据集 WORK.VS_WIDE 有 8208 个观测和 6 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.11 秒
+      CPU 时间          0.07 秒
+      
+
+1080       
+1081       quit;run;
+1082       
+1083       
+1084       
+SAS 系统
+
+1085       

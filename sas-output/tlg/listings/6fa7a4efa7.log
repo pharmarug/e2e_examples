@@ -1,0 +1,99 @@
+SAS 系统
+
+593        
+594        ods graphics / reset=index imagename="6fa7a4efa7";
+595        options ls=160 ps=100;
+596        
+597        title1 'Listing 16.2.7.1';
+598        title2 'Listing of Severe, Serious or Fatal TEAEs';
+599        footnote1 'Source: ADAE';
+600        
+601        proc printto print="&outdir./l_ae.txt" new; run;
+
+NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+602        
+603        /* 完整列表 (不截断), 输出重定向到 txt 文件; 报告本体不进 HTML5
+604           (R 端同样只显示导出行数统计) */
+605        %let _h5 = %sysfunc(fileref(_sp_html));
+606        %if &_h5 = 0 %then %do; ods html5 exclude all; %end;
+607        
+608        proc report data=l_ae nowd headline headskip split='|' spacing=2;
+609          column trt01a usubjid aedecod asev aeser
+610                 c_astdt c_aendt aeout arel;
+611          define trt01a  / order id 'Treatment'      width=20 flow;
+612          define usubjid / order id 'Subject ID'     width=12;
+613          define aedecod / display  'Preferred Term' width=30 flow;
+614          define asev    / display  'Severity';
+615          define aeser   / display  'Serious';
+616          define c_astdt / display  'Start Date';
+617          define c_aendt / display  'End Date';
+618          define aeout   / display  'Outcome'        width=20 flow;
+619          define arel    / display  'Causality';
+620          break after usubjid / skip;
+621        run;
+
+NOTE: 从数据集 WORK.L_AE. 读取了 42 个观测
+NOTE: PROCEDURE REPORT 已打印第 7 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+622        
+623        %if &_h5 = 0 %then %do; ods html5 exclude none; %end;
+624        proc printto; run;
+NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+625        title; footnote;
+626        
+627        /* 对应 R 的 readLines() + grepl(): 数总行数和标题出现次数 (= 页数) */
+628        data _cnt;
+629          infile "&outdir./l_ae.txt" lrecl=400 end=eof;
+630          input;
+631          lines + 1;
+632          if index(_infile_, 'Listing 16.2.7.1') > 0 then pages + 1;
+633          if eof then output;
+634        run;
+
+NOTE: INFILE "C:\Users\zhangn56/sas2r/out/tlg/listings/l_ae.txt" 是:
+      文件名=C:\Users\zhangn56\sas2r\out\tlg\listings\l_ae.txt,
+      RECFM=V,LRECL=400,文件大小（字节）=13285,
+      上次修改时间=2026年12月11日 18时22分01秒,
+      创建时间=2026年12月11日 18时22分01秒
+
+NOTE: 100 records were read from the infile "C:\Users\zhangn56/sas2r/out/tlg/listings/l_ae.txt".
+      最小记录长度是 0。
+      最大记录长度是 137。
+NOTE: 数据集 WORK._CNT 有 1 个观测和 2 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+635        
+636        proc print data=_cnt noobs;
+637          var lines pages;
+638        run;
+
+NOTE: 从数据集 WORK._CNT. 读取了 1 个观测
+NOTE: PROCEDURE PRINT 已打印第 8 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+639        
+640        quit;run;
+641        
+642        
+643        
+SAS 系统
+
+644        

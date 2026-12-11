@@ -40,13 +40,31 @@ sdtm <- list(dm = dm, ae = ae, ex = ex, lb = lb, vs = vs,
 
 ::: {.sas-r}
 ```sas
+/* 每个域的受试者数（R 侧 nsubj 列） */
 proc sql;
-  select memname, nobs, nvar
-  from dictionary.tables
-  where libname = 'SDTM'
-    and memname in ('DM' 'AE' 'EX' 'LB' 'VS' 'DS' 'MH' 'CM')
-  order by memname;
+  create table subj_cnt as
+  select 'DM' as memname, 1 as ord, count(distinct usubjid) as nsubj from sdtm.dm
+  union all select 'AE', 2, count(distinct usubjid) from sdtm.ae
+  union all select 'EX', 3, count(distinct usubjid) from sdtm.ex
+  union all select 'LB', 4, count(distinct usubjid) from sdtm.lb
+  union all select 'VS', 5, count(distinct usubjid) from sdtm.vs
+  union all select 'DS', 6, count(distinct usubjid) from sdtm.ds
+  union all select 'MH', 7, count(distinct usubjid) from sdtm.mh
+  union all select 'CM', 8, count(distinct usubjid) from sdtm.cm
+  order by ord;
 quit;
+
+/* 行数 / 变量数来自数据字典，再并入受试者数 */
+proc sql;
+  create table domain_meta as
+  select d.memname, d.nobs, d.nvar, c.nsubj
+  from dictionary.tables d, subj_cnt c
+  where d.libname = 'SDTM' and d.memname = c.memname
+  order by c.ord;
+quit;
+
+proc print data=domain_meta noobs;
+run;
 ```
 
 ```{r}
@@ -75,6 +93,13 @@ proc sql;
   having count(*) > 1;
 quit;
 /* 或者：proc sort nodupkey dupout=dup_dm; by usubjid; */
+
+proc print data=dup_dm(obs=6) noobs;
+run;
+
+proc sql;
+  select count(*) as n_dup from dup_dm;
+quit;
 ```
 
 ```{r}
@@ -94,14 +119,34 @@ ae %>% count(USUBJID, AESEQ) %>% filter(n > 1) %>% nrow()
 
 ::: {.sas-r}
 ```sas
-proc format;
-  value $miss ' ' = 'Missing' other = 'Present';
-  value  nmiss  . = 'Missing' other = 'Present';
+/* 逐变量统计缺失数：字符缺失 = 空格，数值缺失 = . */
+data dm_miss(keep=var n_miss pos);
+  set sdtm.dm end=_eof;
+  array c _character_;
+  array n _numeric_;
+  array mc[50] _temporary_;
+  array mn[50] _temporary_;
+  do i = 1 to dim(c);
+    if c{i} = '' then mc{i} + 1;
+  end;
+  do i = 1 to dim(n);
+    if n{i} = . then mn{i} + 1;
+  end;
+  if _eof then do;
+    do i = 1 to dim(c);
+      var = vname(c{i}); n_miss = mc{i}; pos = i; output;
+    end;
+    do i = 1 to dim(n);
+      var = vname(n{i}); n_miss = mn{i}; pos = dim(c) + i; output;
+    end;
+  end;
 run;
 
-proc freq data=sdtm.dm;
-  tables _all_ / missing nocum;
-  format _character_ $miss. _numeric_ nmiss.;
+proc sort data=dm_miss; by descending n_miss pos; run;
+
+proc print data=dm_miss noobs;
+  var var n_miss;
+  where n_miss > 0;
 run;
 ```
 
@@ -132,7 +177,7 @@ proc freq data=sdtm.dm;
 run;
 
 proc freq data=sdtm.ae;
-  tables aeser / missing nocum;
+  tables aeser / missing nocum nopercent;
 run;
 ```
 
@@ -160,6 +205,18 @@ ae %>% count(AESER)        # 严重性标志只能是 Y / N
 
 %chk_subj(ae) %chk_subj(ex) %chk_subj(lb)
 %chk_subj(vs) %chk_subj(ds) %chk_subj(mh) %chk_subj(cm)
+
+/* 结果汇总：各域不在 DM 中的受试者数 */
+proc sql;
+  select 'AE' as domain, count(*) as n_orphan from orphan_ae
+  union all select 'CM', count(*) from orphan_cm
+  union all select 'DS', count(*) from orphan_ds
+  union all select 'EX', count(*) from orphan_ex
+  union all select 'LB', count(*) from orphan_lb
+  union all select 'MH', count(*) from orphan_mh
+  union all select 'VS', count(*) from orphan_vs
+  order by domain;
+quit;
 ```
 
 ```{r}
@@ -208,6 +265,10 @@ data dm_full;
   by usubjid;
   if a;
 run;
+
+proc print data=dm_full(obs=6) noobs;
+  var usubjid arm itt safety efficacy complt24;
+run;
 ```
 
 ```{r}
@@ -240,6 +301,17 @@ data ae_full;
   by usubjid aeseq;
   if a;
 run;
+
+proc freq data=ae_full;
+  tables aetrtem / nocum nopercent;
+run;
+
+/* QLABEL 转置后成为变量标签 */
+proc sql;
+  select memname, name, label
+  from dictionary.columns
+  where libname = 'WORK' and memname = 'AE_FULL' and name = 'AETRTEM';
+quit;
 ```
 
 ```{r}

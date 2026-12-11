@@ -1,0 +1,19 @@
+SAS 系统
+
+1475       
+1476       ods graphics / reset=index imagename="8cd09672d3";
+1477       /* SAS 没有直接对应的开源方案:
+1478          - SAS Visual Analytics / SAS Studio 任务
+1479          - 或 Stored Process + Web 页面
+1480          参数由用户在界面上选择, 后台调用标准宏 */
+1481       %macro sp_demog(trt=, vars=);
+1482         %t_dm(inds=adam.adsl, trtvar=&trt, vars=&vars);
+1483       %mend;
+1484       
+1485       quit;run;
+1486       
+1487       
+1488       
+SAS 系统
+
+1489       

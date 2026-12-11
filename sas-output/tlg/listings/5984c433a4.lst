@@ -1,0 +1,60 @@
+Listing 16.2.8.1
+Listing of Laboratory Values Above ULN
+
+Parameter=Alanine Aminotransferase (U/L)
+
+  Treatment             Subject ID   Visit                        Date     Result  Normal Range          Flag
+  -------------------------------------------------------------------------------------------------------------
+  Placebo               01-701-1015  Week 2                 2014-01-16         41  6 - 34                HIGH
+                        01-701-1234  Week 12                2013-07-07         40  6 - 35                HIGH
+                        01-704-1388  Baseline               2012-11-28         36  6 - 35                HIGH
+                        01-704-1445  Week 4                 2014-06-11         44  6 - 35                HIGH
+                                     Week 6                 2014-06-25         43  6 - 35                HIGH
+                                     Week 8                 2014-07-09         48  6 - 35                HIGH
+                                     Week 12                2014-08-06         42  6 - 35                HIGH
+                                     Week 16                2014-09-03         48  6 - 35                HIGH
+                        01-705-1186  Baseline               2014-01-03         50  6 - 32                HIGH
+                                     Week 2                 2014-01-23        104  6 - 32                HIGH
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Source: ADLB

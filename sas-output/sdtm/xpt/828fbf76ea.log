@@ -1,0 +1,51 @@
+SAS 系统
+
+332        
+333        ods graphics / reset=index imagename="828fbf76ea";
+334        proc sql;
+335          select name, label
+336          from dictionary.columns
+337          where libname = 'SDTM' and memname = 'DM'
+338            and name in ('AGE', 'SEX');
+339        quit;
+NOTE: PROCEDURE SQL 已打印第 3 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+340        
+341        proc sql;
+342          create table dm_labels as
+343          select name, label
+344          from dictionary.columns
+345          where libname = 'SDTM' and memname = 'DM'
+346          order by varnum;
+NOTE: 指定的查询涉及按其 SELECT 子句中没出现的一项排序。
+NOTE: 表 WORK.DM_LABELS 创建完成，有 28 行，2 列。
+
+347        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+348        
+349        proc print data=dm_labels(obs=6) noobs;
+350        run;
+
+NOTE: 从数据集 WORK.DM_LABELS. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 4 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+351        
+352        quit;run;
+353        
+354        
+355        
+SAS 系统
+
+356        

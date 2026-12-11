@@ -71,29 +71,36 @@ quit;
 
 data overview;
   set c1-c3;
-  length value $20;
+  length value $20 tsh $8;
+  if trt01a = 'Placebo' then tsh = 'PLACEBO';
+  else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+  else tsh = 'XAN_LOW';
   if n = 0 then value = '0';
-  else value = put(n, 3.) || ' (' ||
+  else value = strip(put(n, 3.)) || ' (' ||
                strip(put(n / bign * 100, 5.1)) || '%)';
 run;
 
+proc sort data=overview; by ord tsh; run;
+
 proc transpose data=overview out=t_overview(drop=_name_);
   by ord label;
-  id trt01a;
+  id tsh;
   var value;
 run;
 
+options ps=60;
 title1 'Table 14.3.1';
 title2 'Overall Summary of Adverse Events';
 footnote1 'Source: ADAE; Safety Population';
 proc report data=t_overview nowd headline split='|';
-  column ord label placebo xanomeline_high_dose
-         xanomeline_low_dose;
-  define ord     / order noprint;
-  define label   / display ' ' width=40;
-  define placebo / display "Placebo|(N=&n1)";
-  /* ... */
+  column ord label PLACEBO XAN_HIGH XAN_LOW;
+  define ord      / order noprint;
+  define label    / display ' ' width=40;
+  define PLACEBO  / display "Placebo|(N=&n1)";
+  define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+  define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
 run;
+title; footnote;
 ```
 
 ```{r}
@@ -166,7 +173,63 @@ proc means data=subj_fl nway noprint;
   var fl_:;
   output out=n_fl(drop=_type_ _freq_) sum=;
 run;
-/* ...再与 bign 合并计算百分比、转置、PROC REPORT... */
+
+/* 行 = 标志 × 治疗组；n (%) 的分母用 bign (ADSL 人数) */
+proc sort data=bign; by trt01a; run;
+
+data fl_long;
+  merge n_fl bign;
+  by trt01a;
+  length label $40 tsh $8 value $20;
+  array fl[*] fl_teae fl_ser fl_rel fl_sev fl_dth;
+  array lb[5] $40 _temporary_
+    ('  Any TEAE' '  Serious TEAE' '  Related TEAE' '  Severe TEAE'
+     '  TEAE with fatal outcome');
+  if trt01a = 'Placebo' then tsh = 'PLACEBO';
+  else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+  else tsh = 'XAN_LOW';
+  do ord = 1 to 5;
+    n = fl[ord];
+    label = lb[ord];
+    if n = 0 then value = '0';
+    else value = strip(put(n, 3.)) || ' (' ||
+                 strip(put(n / bign * 100, 5.1)) || '%)';
+    output;
+  end;
+  keep ord label tsh value;
+run;
+
+/* 节标题行: 各列留空 */
+data fl_hdr;
+  length label $50 tsh $8 value $20;
+  label = 'Total number of subjects with at least one';
+  value = '';
+  do tsh = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW';
+    ord = 0;
+    output;
+  end;
+run;
+
+data fl_all;
+  set fl_hdr fl_long;
+run;
+
+proc sort data=fl_all; by ord tsh; run;
+
+proc transpose data=fl_all out=fl_w(drop=_name_);
+  by ord label;
+  id tsh;
+  var value;
+run;
+
+proc report data=fl_w nowd headline split='|';
+  column ord label PLACEBO XAN_HIGH XAN_LOW;
+  define ord      / order noprint;
+  define label    / display ' ' width=44;
+  define PLACEBO  / display "Placebo|(N=&n1)";
+  define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+  define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+run;
 ```
 
 ```{r}
@@ -216,63 +279,213 @@ data teae;
   where saffl = 'Y' and trtemfl = 'Y';
 run;
 
-proc sql;
+/* 三个治疗组 + Total 列: 每条记录复制一份归入 TOTAL */
+data teae_all;
+  set teae;
+  length trtcol $8;
+  if trt01a = 'Placebo' then trtcol = 'PLACEBO';
+  else if trt01a = 'Xanomeline High Dose' then trtcol = 'XAN_HIGH';
+  else trtcol = 'XAN_LOW';
+  output;
+  trtcol = 'TOTAL';
+  output;
+run;
+
+/* 分母: ADSL 各治疗组 + Total */
+data adsl_s;
+  set adam.adsl;
+  where saffl = 'Y';
+  length trtcol $8;
+  if trt01a = 'Placebo' then trtcol = 'PLACEBO';
+  else if trt01a = 'Xanomeline High Dose' then trtcol = 'XAN_HIGH';
+  else if trt01a = 'Xanomeline Low Dose' then trtcol = 'XAN_LOW';
+  else return;
+  output;
+  trtcol = 'TOTAL';
+  output;
+run;
+
+proc sql noprint;
+  create table bign4 as
+  select trtcol, count(distinct usubjid) as bign
+  from adsl_s group by trtcol;
+
+  /* 总体: 至少一次 TEAE 的受试者数 */
+  create table top_cnt as
+  select trtcol, count(distinct usubjid) as n
+  from teae_all group by trtcol;
+
   /* SOC 层: 受试者数 + 事件数 */
-  create table soc as
-  select trt01a, aebodsys,
-         count(distinct usubjid) as n,
+  create table soc_cnt as
+  select trtcol, aebodsys,
+         count(distinct usubjid) as nsubj,
          count(*)                as nevt
-  from teae group by trt01a, aebodsys;
+  from teae_all group by trtcol, aebodsys;
 
   /* PT 层: 受试者数 */
-  create table pt as
-  select trt01a, aebodsys, aedecod,
+  create table pt_cnt as
+  select trtcol, aebodsys, aedecod,
          count(distinct usubjid) as n
-  from teae group by trt01a, aebodsys, aedecod;
+  from teae_all group by trtcol, aebodsys, aedecod;
 
-  /* 合并分母并算百分比 */
-  create table pt_pct as
-  select p.*, b.bign, p.n / b.bign * 100 as pct
-  from pt p inner join bign b on p.trt01a = b.trt01a;
-
-  /* 保留任一组发生率 >= 5% 的 PT */
+  /* 只保留任一组发生率 >= 5% 的 PT (不含 Total 列) */
   create table pt_keep as
-  select distinct aebodsys, aedecod
-  from pt_pct group by aebodsys, aedecod
-  having max(pct) >= 5;
+  select p.aebodsys, p.aedecod
+  from pt_cnt p join bign4 b on p.trtcol = b.trtcol
+  where p.trtcol ne 'TOTAL'
+  group by p.aebodsys, p.aedecod
+  having max(p.n / b.bign) >= 0.05;
 
-  /* 排序变量: SOC/PT 合计受试者数 (降序) */
-  create table soc_ord as
-  select aebodsys, count(distinct usubjid) as soc_tot
-  from teae group by aebodsys;
-  create table pt_ord as
-  select aebodsys, aedecod,
-         count(distinct usubjid) as pt_tot
-  from teae group by aebodsys, aedecod;
+  /* 至少保留一个 PT 的 SOC (同 R: 无 PT 的 SOC 整段剔除) */
+  create table soc_keep as
+  select distinct aebodsys from pt_keep;
+
+  /* 排序分数: 各列受试者数之和 (降序) */
+  create table soc_score as
+  select aebodsys, sum(nsubj) as score
+  from soc_cnt
+  where aebodsys in (select aebodsys from soc_keep)
+  group by aebodsys;
+  create table pt_score as
+  select aebodsys, aedecod, sum(n) as score
+  from pt_cnt group by aebodsys, aedecod;
 quit;
 
-/* ...格式化 n (%)、转置 TRT01A 为列、合并排序变量... */
-proc sort data=final;
-  by descending soc_tot aebodsys
-     sortord descending pt_tot aedecod;
+/* SOC 排序 / PT 排序 (同 R 的 cont_n_allcols / score_occurrences) */
+proc sort data=soc_score; by descending score aebodsys; run;
+data soc_rank;
+  set soc_score;
+  ord = _n_;
 run;
 
+proc sort data=pt_score; by aebodsys descending score aedecod; run;
+proc sort data=soc_rank; by aebodsys; run;
+data pt_rank;
+  merge pt_score soc_rank(keep=aebodsys ord);
+  by aebodsys;
+  if first.aebodsys then pto = 0;
+  pto + 1;
+run;
+proc sort data=pt_rank; by aebodsys aedecod; run;
+
+/* 总体汇总行 */
+proc sort data=top_cnt; by trtcol; run;
+proc sort data=bign4;   by trtcol; run;
+data rep_top;
+  merge top_cnt bign4;
+  by trtcol;
+  length label $60 value $20;
+  ord = 0; sub = 0; pto = 0;
+  label = 'Total number of subjects with at least one TEAE';
+  value = strip(put(n, 3.)) || ' (' || strip(put(n / bign * 100, 5.1)) || '%)';
+  keep ord sub pto label trtcol value;
+run;
+
+/* SOC 标题行 + SOC 汇总行 */
+proc sql;
+  create table soc_pct as
+  select s.trtcol, s.aebodsys, s.nsubj, s.nevt,
+         b.bign, s.nsubj / b.bign * 100 as pct
+  from soc_cnt s join bign4 b on s.trtcol = b.trtcol
+  where s.aebodsys in (select aebodsys from soc_keep)
+  order by s.aebodsys, s.trtcol;
+quit;
+
+data rep_soc_hdr;
+  set soc_rank;
+  length label $60 value $20;
+  sub = 0; pto = 0;
+  label = aebodsys;
+  value = '';
+  do trtcol = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW', 'TOTAL';
+    output;
+  end;
+  keep ord sub pto label trtcol value;
+run;
+
+data rep_soc_u rep_soc_e;
+  merge soc_pct(in=a) soc_rank(keep=aebodsys ord);
+  by aebodsys;
+  if a;
+  length label $60 value $20;
+  sub = 1; pto = 0;
+  label = '  Total number of subjects with at least one TEAE';
+  value = strip(put(nsubj, 3.)) || ' (' || strip(put(pct, 5.1)) || '%)';
+  output rep_soc_u;
+  sub = 2;
+  label = '  Total number of TEAEs';
+  value = strip(put(nevt, 3.));
+  output rep_soc_e;
+run;
+
+/* PT 行 */
+proc sql;
+  create table pt_rows as
+  select p.trtcol, p.aebodsys, p.aedecod, p.n, b.bign,
+         p.n / b.bign * 100 as pct
+  from pt_cnt p
+       join bign4   b on p.trtcol = b.trtcol
+       join pt_keep k on p.aebodsys = k.aebodsys and p.aedecod = k.aedecod
+  order by p.aebodsys, p.aedecod, p.trtcol;
+quit;
+
+data rep_pt;
+  merge pt_rows(in=a) pt_rank;
+  by aebodsys aedecod;
+  if a;
+  length label $60 value $20;
+  sub = 3;
+  label = '  ' || aedecod;
+  if n = 0 then value = '0';
+  else do;
+    /* R 的百分比按 0.5 取偶舍入 (6.25 -> 6.2); SAS PUT 为四舍五入, 单独修正 */
+    x  = pct * 10;
+    rx = round(x);
+    if abs(x - int(x) - 0.5) < 1e-9 and mod(int(x), 2) = 0 then rx = int(x);
+    value = strip(put(n, 3.)) || ' (' || strip(put(rx / 10, 5.1)) || '%)';
+  end;
+  keep ord sub pto label trtcol value;
+run;
+
+/* 拼接、转置 TRT 为列 */
+data final_soc;
+  set rep_top rep_soc_hdr rep_soc_u rep_soc_e rep_pt;
+run;
+
+proc sort data=final_soc; by ord sub pto label trtcol; run;
+
+proc transpose data=final_soc out=soc_w(drop=_name_);
+  by ord sub pto label;
+  id trtcol;
+  var value;
+run;
+
+/* 列标题用 ADSL 大 N */
+proc sql noprint;
+  select bign into :npl trimmed from bign4 where trtcol = 'PLACEBO';
+  select bign into :nxh trimmed from bign4 where trtcol = 'XAN_HIGH';
+  select bign into :nxl trimmed from bign4 where trtcol = 'XAN_LOW';
+  select bign into :ntt trimmed from bign4 where trtcol = 'TOTAL';
+quit;
+
+options ps=60 ls=200;
 title1 'Table 14.3.2';
 title2 'TEAEs by System Organ Class and Preferred Term';
-proc report data=final nowd headline split='|';
-  column soc_tot aebodsys sortord pt_tot label
-         placebo xanomeline_high_dose xanomeline_low_dose total;
-  define soc_tot  / order descending noprint;
-  define aebodsys / order noprint;
-  define sortord  / order noprint;
-  define pt_tot   / order descending noprint;
-  define label    / display
-         'System Organ Class|  Preferred Term' flow width=45;
-  /* ... */
-  compute before aebodsys;
-    line ' ';
-  endcomp;
+title3 '(Preferred Terms with incidence >= 5% in any group)';
+footnote1 'Source: ADAE; Safety Population';
+proc report data=soc_w nowd headline split='|';
+  column ord sub pto label PLACEBO XAN_HIGH XAN_LOW TOTAL;
+  define ord      / order noprint;
+  define sub      / order noprint;
+  define pto      / order noprint;
+  define label    / display 'System Organ Class|  Dictionary-Derived Term'
+                    width=55;
+  define PLACEBO  / display "Placebo|(N=&npl)";
+  define XAN_HIGH / display "Xanomeline High Dose|(N=&nxh)";
+  define XAN_LOW  / display "Xanomeline Low Dose|(N=&nxl)";
+  define TOTAL    / display "Total|(N=&ntt)";
 run;
+title; footnote;
 ```
 
 ```{r}
@@ -348,12 +561,95 @@ tbl_soc
 
 ::: {.sas-r}
 ```sas
-/* 每个 AE 类别: 受试者级 0/1 指标, 再做两组比例差 */
-proc freq data=subj_fl;
-  where trt01a in ('Xanomeline High Dose' 'Placebo');
-  tables trt01a * fl_teae
-         / riskdiff(cl=wald column=2) nopercent nocol;
+/* 每个受试者的 0/1 指标 (全 Safety 人群, 无事件者为 0) */
+proc sql noprint;
+  create table ev_fl as
+  select usubjid,
+         max(trtemfl = 'Y') as fl_teae,
+         max(trtemfl = 'Y' and aeser = 'Y') as fl_ser
+  from adam.adae
+  where saffl = 'Y'
+  group by usubjid;
+
+  create table subj_rd as
+  select a.trt01a, a.usubjid,
+         coalesce(e.fl_teae, 0) as fl_teae,
+         coalesce(e.fl_ser, 0)  as fl_ser
+  from adam.adsl a left join ev_fl e on a.usubjid = e.usubjid
+  where a.saffl = 'Y' and a.trt01a in ('Xanomeline High Dose' 'Placebo');
+
+  select count(distinct usubjid) into :nrd trimmed
+  from subj_rd;
+quit;
+
+/* 两组比例差 (Wald 95% CI); 差异行 = 第一行(Placebo) - 第二行(High) */
+ods exclude all;
+proc freq data=subj_rd;
+  tables trt01a * fl_teae / riskdiff(cl=wald column=2);
   ods output RiskDiffCol2 = rd_teae;
+run;
+proc freq data=subj_rd;
+  tables trt01a * fl_ser / riskdiff(cl=wald column=2);
+  ods output RiskDiffCol2 = rd_ser;
+run;
+ods exclude none;
+
+/* n (%): 三个治疗组 */
+data rd_counts;
+  merge n_fl bign;
+  by trt01a;
+  length label $20 tsh $8 value $20;
+  if trt01a = 'Placebo' then tsh = 'PLACEBO';
+  else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+  else tsh = 'XAN_LOW';
+  ord = 1; label = 'Any TEAE'; n = fl_teae;
+  if n = 0 then value = '0';
+  else value = strip(put(n, 3.)) || ' (' ||
+               strip(put(n / bign * 100, 5.1)) || '%)';
+  output;
+  ord = 2; label = 'Any serious TEAE'; n = fl_ser;
+  if n = 0 then value = '0';
+  else value = strip(put(n, 3.)) || ' (' ||
+               strip(put(n / bign * 100, 5.1)) || '%)';
+  output;
+  keep ord label tsh value;
+run;
+
+/* 风险差列: 高剂量 - 安慰剂 (SAS 输出安慰剂 - 高剂量, 取负) */
+data rd_diff;
+  set rd_teae(where=(Control = '1') in=t)
+      rd_ser(where=(Control = '1') in=s);
+  length label $20 tsh $8 value $20;
+  tsh = 'RD';
+  if t then do; ord = 1; label = 'Any TEAE';         end;
+  else do;      ord = 2; label = 'Any serious TEAE'; end;
+  value = strip(put(-Risk * 100, 5.1)) || ' (' ||
+          strip(put(-UpperCL * 100, 5.1)) || ' - ' ||
+          strip(put(-LowerCL * 100, 5.1)) || ')';
+  keep ord label tsh value;
+run;
+
+data rd_all;
+  set rd_counts rd_diff;
+run;
+
+proc sort data=rd_all; by ord label tsh; run;
+
+proc transpose data=rd_all out=rd_w(drop=_name_);
+  by ord label;
+  id tsh;
+  var value;
+run;
+
+options ps=60 ls=200;
+proc report data=rd_w nowd headline split='|';
+  column ord label PLACEBO XAN_HIGH XAN_LOW RD;
+  define ord      / order noprint;
+  define label    / display ' ' width=20;
+  define PLACEBO  / display "Placebo|(N=&n1)";
+  define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+  define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+  define RD       / display "Risk Difference (%) (95% CI)|(N=&nrd)";
 run;
 ```
 

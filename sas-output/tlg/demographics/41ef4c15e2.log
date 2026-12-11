@@ -1,0 +1,97 @@
+SAS 系统
+
+938        
+939        ods graphics / reset=index imagename="41ef4c15e2";
+940        proc means data=adam.adsl(where=(saffl='Y')) nway noprint;
+941          class arm;
+942          var age;
+943          output out=age_s n=n mean=mean std=sd median=median
+944                 q1=q1 q3=q3 min=min max=max;
+945        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.AGE_S 有 3 个观测和 11 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+946        
+947        /* PUT 控制小数位；每个统计量一行，再用 TRANSPOSE 展开成各治疗组一列 */
+948        data age_fmt;
+949          set age_s;
+950          length armshort $8 stat $10 value $30;
+951          armshort = ifc(arm = 'Placebo', 'PLACEBO',
+952                      ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH', 'XAN_LOW'));
+953          ord = 1; stat = 'n';
+954          value = strip(put(n, 3.));                                    output;
+955          ord = 2; stat = 'Mean (SD)';       /* Mean 保留 2 位、SD 保留 3 位 */
+956          value = strip(put(mean, 6.2)) || ' (' || strip(put(sd, 6.3)) || ')'; output;
+957          ord = 3; stat = 'Median';
+958          value = strip(put(median, 5.1));                              output;
+959          ord = 4; stat = 'Q1 - Q3';
+960          value = strip(put(q1, 5.1)) || ' - ' || strip(put(q3, 5.1));  output;
+961          ord = 5; stat = 'Min - Max';
+962          value = strip(put(min, 5.1)) || ' - ' || strip(put(max, 5.1)); output;
+963          keep ord stat value armshort;
+964        run;
+
+NOTE: 从数据集 WORK.AGE_S. 读取了 3 个观测
+NOTE: 数据集 WORK.AGE_FMT 有 15 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+965        
+966        proc sort data=age_fmt; by ord armshort; run;
+
+NOTE: 从数据集 WORK.AGE_FMT. 读取了 15 个观测
+NOTE: 数据集 WORK.AGE_FMT 有 15 个观测和 4 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+967        
+968        proc transpose data=age_fmt out=age_txt(drop=_name_);
+969          by ord stat;
+970          id armshort;
+SAS 系统
+
+971          var value;
+972        run;
+
+NOTE: 从数据集 WORK.AGE_FMT. 读取了 15 个观测
+NOTE: 数据集 WORK.AGE_TXT 有 5 个观测和 5 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+973        
+974        proc report data=age_txt nowd headline split='|';
+975          column ord stat PLACEBO XAN_HIGH XAN_LOW;
+976          define ord      / order noprint;
+977          define stat     / display ' ';
+978          define PLACEBO  / display 'Placebo|(N=86)';
+979          define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+980          define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
+981        run;
+
+NOTE: 从数据集 WORK.AGE_TXT. 读取了 5 个观测
+NOTE: PROCEDURE REPORT 已打印第 9 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+982        
+983        quit;run;
+984        
+985        
+986        
+SAS 系统
+
+987        

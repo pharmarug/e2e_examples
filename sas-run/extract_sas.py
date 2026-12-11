@@ -91,6 +91,8 @@ def main():
             skip = None
             if re.search(r'sas-eval\s*=\s*"?false"?', attrs):
                 skip = 'sas-eval="false"'
+            elif re.search(r'sas-run\s*=\s*"?true"?', attrs):
+                pass    # explicit opt-in: run even if a skip pattern matches
             else:
                 for pat, why in SKIP_PATTERNS:
                     if re.search(pat, prog, re.I | re.M):

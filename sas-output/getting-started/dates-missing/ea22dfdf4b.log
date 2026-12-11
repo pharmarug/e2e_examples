@@ -1,0 +1,41 @@
+SAS 系统
+
+1112       
+1113       ods graphics / reset=index imagename="ea22dfdf4b";
+1114       proc sql;
+1115         create table miss_rate as
+1116         select visitnum, visit,
+1117                count(*)                      as n,
+1118                sum(missing(lbstresn))        as n_miss,
+1119                calculated n_miss / calculated n
+1120                  as pct_miss format=percent8.1
+1121         from sdtm.lb
+1122         group by visitnum, visit
+1123         order by calculated pct_miss descending, visitnum;
+NOTE: 表 WORK.MISS_RATE 创建完成，有 27 行，5 列。
+
+1124       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.07 秒
+      
+
+1125       
+1126       proc print data=miss_rate(obs=6);
+1127       run;
+
+NOTE: 从数据集 WORK.MISS_RATE. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 13 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1128       
+1129       quit;run;
+1130       
+1131       
+1132       
+SAS 系统
+
+1133       

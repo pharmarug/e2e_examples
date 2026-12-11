@@ -1,0 +1,107 @@
+SAS 系统
+
+380        
+381        ods graphics / reset=index imagename="3a4b64da8c";
+382        /* 事件：每个受试者最早的 TEAE */
+383        proc sort data=adam.adae(where=(trtemfl = 'Y' and
+384                                        not missing(astdt)))
+385                  out=teae;
+386          by usubjid astdt aeseq;
+387        run;
+
+NOTE: 从数据集 ADAM.ADAE. 读取了 1122 个观测
+      WHERE (trtemfl='Y') and (not MISSING(astdt));
+NOTE: 数据集 WORK.TEAE 有 1122 个观测和 107 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+388        
+389        data first_teae(keep=usubjid evtdt srcseq);
+390          set teae;
+391          by usubjid astdt aeseq;
+392          if first.usubjid;
+393          evtdt  = astdt;
+394          srcseq = aeseq;
+395        run;
+
+NOTE: 从数据集 WORK.TEAE. 读取了 1122 个观测
+NOTE: 数据集 WORK.FIRST_TEAE 有 217 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+396        
+397        /* 合并到安全性人群，选择事件 / 删失 */
+398        data adtte_ttae;
+399          merge adam.adsl(in=a where=(saffl = 'Y')) first_teae(in=e);
+400          by usubjid;
+401          if a;
+402          length paramcd $8 param $40 evntdesc $40 srcdom $8 srcvar $8;
+403          paramcd = 'TTAE';
+404          param   = 'Time to First TEAE (Days)';
+405          startdt = trtsdt;
+406          tewindt = min(trtedt + 30, eosdt);
+407        
+408          if e then do;
+409            adt = evtdt; cnsr = 0; evntdesc = 'FIRST TEAE';
+410            srcdom = 'ADAE'; srcvar = 'ASTDT';
+411          end;
+412          else do;
+413            adt = tewindt; cnsr = 1; evntdesc = 'END OF TEAE WINDOW';
+414            srcdom = 'ADSL'; srcvar = 'TRTEDT'; srcseq = .;
+415          end;
+416        
+417          /* admiral 语义：早于 STARTDT 的事件/删失日期截断到 STARTDT */
+418          if nmiss(adt, startdt) = 0 and adt < startdt then adt = startdt;
+419          format startdt adt date9.;
+420        run;
+
+NOTE: 缺失值的生成是对缺失值执行操作的结果。 
+      指定每个位置的方式: （次数）（行:列）。
+      2 次，位于 406:24   
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 从数据集 WORK.FIRST_TEAE. 读取了 217 个观测
+NOTE: 数据集 WORK.ADTTE_TTAE 有 254 个观测和 68 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+421        
+422        /* R 侧 adtte 在此已包含 OS + TTAE，这里同样合并后再计数 */
+423        data adtte2_all;
+424          set adtte_os adtte_ttae;
+425        run;
+
+NOTE: 从数据集 WORK.ADTTE_OS. 读取了 254 个观测
+NOTE: 从数据集 WORK.ADTTE_TTAE. 读取了 254 个观测
+NOTE: 数据集 WORK.ADTTE2_ALL 有 508 个观测和 69 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+426        
+427        proc freq data=adtte2_all;
+428          tables paramcd*cnsr*evntdesc / list missing nocum nopercent;
+429        run;
+
+NOTE: 从数据集 WORK.ADTTE2_ALL. 读取了 508 个观测
+NOTE: PROCEDURE FREQ 已打印第 3 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+430        
+431        quit;run;
+432        
+433        
+434        
+SAS 系统
+
+435        

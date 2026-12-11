@@ -27,7 +27,7 @@ library(lubridate)
 data raw_dm;
   infile datalines dlm='|' dsd;
   length subject_id $7 site $3 birth_date $10 sex_code $1
-         consent_dt rand_dt first_dose_dt $10 trt_arm $10;
+         race_code 8 consent_dt rand_dt first_dose_dt $10 trt_arm $10;
   input subject_id site birth_date sex_code race_code
         consent_dt rand_dt first_dose_dt trt_arm;
   datalines;
@@ -239,6 +239,11 @@ data sdtm_ae;
   end;
   keep studyid domain usubjid aeseq aeterm aesev aeser
        aestdtc aestdy;
+run;
+
+/* keep= 不改变列序，用 var 语句按 R 的 select() 顺序输出 */
+proc print data=sdtm_ae(obs=6) noobs;
+  var studyid domain usubjid aeseq aeterm aesev aeser aestdtc aestdy;
 run;
 ```
 

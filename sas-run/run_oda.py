@@ -207,6 +207,9 @@ class Runner:
             if status != "error":
                 hcode = code if autoprint is None else \
                     f"proc print data={autoprint}(obs=6) width=min; run;"
+                # same image names as the text run above: keep the index from
+                # running on, so the rerun overwrites instead of adding PNGs
+                hcode = f'ods graphics / reset=index imagename="{key}";\n' + hcode
                 html, _ = self.submit_html(hcode, remote_out, key)
                 if "<table" not in html.lower():
                     html = ""    # e.g. graphics-only; images are fetched below

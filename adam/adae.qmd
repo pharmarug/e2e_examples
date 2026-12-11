@@ -38,6 +38,10 @@ data adae1;
   by studyid usubjid;
   if a;
 run;
+
+proc print data=adae1(obs=3) noobs;
+  var usubjid aedecod aestdtc trtsdt trt01a;
+run;
 ```
 
 ```{r}
@@ -106,6 +110,16 @@ data adae2;
   end;
   format astdt aendt date9.;
 run;
+
+/* 只看发生过插补的记录，与 R 的 filter(!is.na(ASTDTF) | !is.na(AENDTF)) 一致 */
+data adae_imp;
+  set adae2;
+  where not missing(astdtf) or not missing(aendtf);
+run;
+
+proc print data=adae_imp(obs=6) noobs;
+  var usubjid aestdtc astdt astdtf aeendtc aendt aendtf adurn;
+run;
 ```
 
 ```{r}
@@ -160,6 +174,10 @@ data adae3;
   if nmiss(aendt, trtsdt) = 0 then
     aendy = aendt - trtsdt + (aendt >= trtsdt);
 run;
+
+proc print data=adae3(obs=6) noobs;
+  var usubjid trtsdt astdt astdy aendt aendy;
+run;
 ```
 
 ```{r}
@@ -190,6 +208,12 @@ data adae4;
   if not missing(astdt) and not missing(trtsdt) and
      trtsdt <= astdt <= trtedt + 30 then trtemfl = 'Y';
 run;
+
+proc sql;
+  select 'Y' as trtemfl, count(*) as n from adae4 where trtemfl = 'Y'
+  union all
+  select 'NA', count(*) from adae4 where missing(trtemfl);
+quit;
 ```
 
 ```{r}
@@ -220,6 +244,12 @@ data adae4;
       then trtemfl = 'Y';
   end;
 run;
+
+proc sql;
+  select 'Y' as trtemfl, count(*) as n from adae4 where trtemfl = 'Y'
+  union all
+  select 'NA', count(*) from adae4 where missing(trtemfl);
+quit;
 ```
 
 ```{r}
@@ -255,6 +285,10 @@ data adae5;
     when ('SEVERE')   asevn = 3;
     otherwise         asevn = .;
   end;
+run;
+
+proc freq data=adae5;
+  tables asevn*asev / list missing nocum nopercent;
 run;
 ```
 
@@ -326,6 +360,16 @@ proc sql;
                         and a.aeseq = c.aeseq
   order by usubjid, aeseq;
 quit;
+
+/* 按与 R 侧 flag 推导相同的排序展示，便于逐行比对 */
+proc sort data=adae;
+  by usubjid aebodsys aedecod descending asevn astdt aeseq;
+run;
+
+proc print data=adae noobs;
+  where usubjid = '01-701-1015';
+  var usubjid aedecod astdt asev trtemfl aoccifl aoccpifl;
+run;
 ```
 
 ```{r}
@@ -373,10 +417,33 @@ proc sort data=adam.adsl(drop=trtsdt trtedt dthdt eosdt trt01p
   by studyid usubjid;
 run;
 
-data adam.adae;
+/* ADAM 库在运行环境是只读的，成品放 WORK */
+data adae_full;
   merge adae(in=a) adsl_rest;
   by studyid usubjid;
   if a;
+run;
+
+proc sql;
+  select nobs, nvar
+  from dictionary.tables
+  where libname = 'WORK' and memname = 'ADAE_FULL';
+quit;
+
+/* TEAE 发生例数（受试者数），按实际治疗分组 —— 对应 R 的 pivot_wider */
+proc sql;
+  create table teae_cnt as
+  select trt01a,
+         count(distinct case when asev = 'MILD'     then usubjid end) as MILD,
+         count(distinct case when asev = 'MODERATE' then usubjid end) as MODERATE,
+         count(distinct case when asev = 'SEVERE'   then usubjid end) as SEVERE
+  from adae_full
+  where saffl = 'Y' and aoccifl = 'Y'
+  group by trt01a
+  order by trt01a;
+quit;
+
+proc print data=teae_cnt noobs;
 run;
 ```
 
@@ -395,6 +462,10 @@ adae %>%
   count(TRT01A, ASEV) %>%
   tidyr::pivot_wider(names_from = ASEV, values_from = n)
 ```
+:::
+
+::: {.callout-note}
+SAS 侧的 `nobs` 与 R 的 `dim()` 行数一致（1191）；变量数（103 vs 101）只反映各自合并的 ADSL 变量集不同，行数（受试者-事件组合）才是核对重点。
 :::
 
 ::: {.callout-tip}

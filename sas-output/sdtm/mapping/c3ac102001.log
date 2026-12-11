@@ -1,0 +1,26 @@
+SAS 系统
+
+624        
+625        ods graphics / reset=index imagename="c3ac102001";
+626        data raw_ae;
+627          infile datalines dlm='|' dsd;
+628          length subject_id $7 ae_term $40 ae_start $10 ser $1;
+629          input subject_id ae_term ae_start sev_code ser;
+630          datalines;
+
+NOTE: 数据集 WORK.RAW_AE 有 3 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+634        ;
+635        run;
+636        
+637        quit;run;
+638        
+639        
+640        
+SAS 系统
+
+641        

@@ -68,18 +68,34 @@ proc means data=adam.adsl(where=(saffl='Y')) nway noprint;
   output out=stat n=n mean=mean std=sd;
 run;
 
-data stat;
+/* 每个统计量占一行，转置成宽表后输出（与 R 的行列布局一致） */
+data stat2;
   set stat;
-  length c_n c_msd $20;
-  c_n   = put(n, 3.);
-  c_msd = put(mean, 5.1) || ' (' || strip(put(sd, 5.2)) || ')';
+  length armshort $8 stat $10 value $20;
+  armshort = ifc(arm = 'Placebo', 'PLACEBO',
+              ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH', 'XAN_LOW'));
+  ord = 1; stat = 'n';
+  value = strip(put(n, 3.));                                           output;
+  ord = 2; stat = 'Mean (SD)';
+  value = strip(put(mean, 5.1)) || ' (' || strip(put(sd, 5.2)) || ')'; output;
+  keep ord stat value armshort;
 run;
 
-proc report data=stat nowd;
-  column arm, (c_n c_msd);
-  define arm   / across;
-  define c_n   / display 'n';
-  define c_msd / display 'Mean (SD)';
+proc sort data=stat2; by ord armshort; run;
+
+proc transpose data=stat2 out=statw(drop=_name_);
+  by ord stat;
+  id armshort;
+  var value;
+run;
+
+proc report data=statw nowd headline;
+  column ord stat PLACEBO XAN_HIGH XAN_LOW;
+  define ord      / order noprint;
+  define stat     / display ' ';
+  define PLACEBO  / display 'Placebo';
+  define XAN_HIGH / display 'Xanomeline High Dose';
+  define XAN_LOW  / display 'Xanomeline Low Dose';
 run;
 ```
 
@@ -114,8 +130,12 @@ SAS 产出人口学表的“标准套路”是：PROC MEANS 算连续变量 → 
 data adsl;
   set adam.adsl;
   where saffl = 'Y';
+  length armshort $8;
+  armshort = ifc(arm = 'Placebo', 'PLACEBO',
+              ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH',
+              ifc(arm = 'Xanomeline Low Dose', 'XAN_LOW', 'OTHER')));
   output;
-  trt01an = 99; arm = 'Total'; output;   /* 合计列 */
+  trt01an = 99; arm = 'Total'; armshort = 'TOTAL'; output;   /* 合计列 */
 run;
 
 proc sql noprint;
@@ -134,14 +154,17 @@ run;
 
 data age_c;
   set age_s;
-  length stat $40 value $30;
+  length stat $40 value $30 armshort $8;
+  armshort = ifc(arm = 'Placebo', 'PLACEBO',
+              ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH',
+              ifc(arm = 'Xanomeline Low Dose', 'XAN_LOW', 'TOTAL')));
   ord = 1;
-  stat = 'n';         value = put(n, 3.);             sub=1; output;
-  stat = 'Mean (SD)'; value = put(mean, 5.1) || ' ('
+  stat = 'n';         value = put(n, 3.);              sub=1; output;
+  stat = 'Mean (SD)'; value = strip(put(mean, 5.1)) || ' ('
                         || strip(put(sd, 6.2)) || ')'; sub=2; output;
-  stat = 'Median';    value = put(median, 5.1);       sub=3; output;
-  stat = 'Min, Max';  value = put(min, 3.) || ', '
-                        || strip(put(max, 3.));       sub=4; output;
+  stat = 'Median';    value = strip(put(median, 5.1));  sub=3; output;
+  stat = 'Min, Max';  value = strip(put(min, 3.)) || ', '
+                        || strip(put(max, 3.));        sub=4; output;
 run;
 
 /*---- 2. 分类变量: SEX / AGEGR1 / RACE ----*/
@@ -151,43 +174,84 @@ run;
   run;
   proc sql;
     create table c_&var as
-    select a.arm, a.&var as stat length=40,
-           put(a.count, 3.) || ' (' ||
-           strip(put(a.count / b.bign * 100, 5.1)) || '%)'
-             as value length=30,
+    select case when a.arm = 'Placebo' then 'PLACEBO'
+                when a.arm = 'Xanomeline High Dose' then 'XAN_HIGH'
+                when a.arm = 'Xanomeline Low Dose'  then 'XAN_LOW'
+                else 'TOTAL' end as armshort,
+           a.&var as stat length=40,
+           case when a.count = 0 then '0'
+                else put(a.count, 3.) || ' (' ||
+                     strip(put(a.count / b.bign * 100, 5.1)) || '%)'
+           end as value length=30,
            &ord as ord
     from f_&var a left join bign b on a.arm = b.arm;
   quit;
 %mend freq;
 %freq(var=agegr1, ord=2);
+data c_agegr1;          /* 行序与 R 一致：>64 在前 */
+  set c_agegr1;
+  if stat = '>64' then sub = 1; else sub = 2;
+run;
 %freq(var=sex,    ord=3);
+data c_sex;  set c_sex;  sub = 1; run;
 %freq(var=race,   ord=4);
+data c_race; set c_race; sub = 1; run;
+
+/* 每节的小标题行（各列留空） */
+data heads;
+  length stat $40 value $30 armshort $8;
+  value = '';
+  do ord = 1 to 4;
+    if      ord = 1 then stat = 'Age (years)';
+    else if ord = 2 then stat = 'Age Group';
+    else if ord = 3 then stat = 'Sex';
+    else                 stat = 'Race';
+    sub = 0;
+    do armshort = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW', 'TOTAL';
+      output;
+    end;
+  end;
+run;
 
 /*---- 3. 拼接 + 转置 ----*/
 data all;
-  set age_c c_agegr1 c_sex c_race;
+  set heads age_c c_agegr1 c_sex c_race;
 run;
 proc sort data=all; by ord sub stat; run;
 proc transpose data=all out=final(drop=_name_);
   by ord sub stat;
-  id arm;
+  id armshort;
   var value;
 run;
 
+/* proc freq 不输出 0 计数，缺失单元格即该组 0 例（标题行除外） */
+data final;
+  set final;
+  array v PLACEBO XAN_HIGH XAN_LOW TOTAL;
+  if sub ne 0 then do i = 1 to dim(v);
+    if missing(v{i}) then v{i} = '0';
+  end;
+  drop i;
+run;
+
 /*---- 4. 输出 ----*/
+options ps=60;
 title1 'Table 14.1.1';
 title2 'Summary of Demographics';
-footnote1 'Source: ADSL';
+footnote1 'Source: ADSL; Safety Population';
 proc report data=final nowd headline split='|';
-  column ord stat placebo xanomeline_low_dose
-         xanomeline_high_dose total;
-  define ord  / order noprint;
-  define stat / display ' ';
-  /* ... 每列 DEFINE，列标题里拼接 (N=xx) ... */
+  column ord stat PLACEBO XAN_HIGH XAN_LOW TOTAL;
+  define ord      / order noprint;
+  define stat     / display ' ';
+  define PLACEBO  / display 'Placebo|(N=86)';
+  define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+  define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
+  define TOTAL    / display 'Total|(N=254)';
   compute before ord;
     line ' ';
   endcomp;
 run;
+title; footnote;
 ```
 
 ```{r}
@@ -242,14 +306,47 @@ tbl_dm
 
 ::: {.sas-r}
 ```sas
-data age_c;
+proc means data=adam.adsl(where=(saffl='Y')) nway noprint;
+  class arm;
+  var age;
+  output out=age_s n=n mean=mean std=sd median=median
+         q1=q1 q3=q3 min=min max=max;
+run;
+
+/* PUT 控制小数位；每个统计量一行，再用 TRANSPOSE 展开成各治疗组一列 */
+data age_fmt;
   set age_s;
-  length value $30;
-  /* Mean (SD) 保留 1/2 位小数 */
-  value = put(mean, 5.1) || ' (' || strip(put(sd, 6.2)) || ')';
-  /* 中位数 (Q1 - Q3) */
-  value2 = put(median, 5.1) || ' (' || strip(put(q1, 5.1))
-           || ' - ' || strip(put(q3, 5.1)) || ')';
+  length armshort $8 stat $10 value $30;
+  armshort = ifc(arm = 'Placebo', 'PLACEBO',
+              ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH', 'XAN_LOW'));
+  ord = 1; stat = 'n';
+  value = strip(put(n, 3.));                                    output;
+  ord = 2; stat = 'Mean (SD)';       /* Mean 保留 2 位、SD 保留 3 位 */
+  value = strip(put(mean, 6.2)) || ' (' || strip(put(sd, 6.3)) || ')'; output;
+  ord = 3; stat = 'Median';
+  value = strip(put(median, 5.1));                              output;
+  ord = 4; stat = 'Q1 - Q3';
+  value = strip(put(q1, 5.1)) || ' - ' || strip(put(q3, 5.1));  output;
+  ord = 5; stat = 'Min - Max';
+  value = strip(put(min, 5.1)) || ' - ' || strip(put(max, 5.1)); output;
+  keep ord stat value armshort;
+run;
+
+proc sort data=age_fmt; by ord armshort; run;
+
+proc transpose data=age_fmt out=age_txt(drop=_name_);
+  by ord stat;
+  id armshort;
+  var value;
+run;
+
+proc report data=age_txt nowd headline split='|';
+  column ord stat PLACEBO XAN_HIGH XAN_LOW;
+  define ord      / order noprint;
+  define stat     / display ' ';
+  define PLACEBO  / display 'Placebo|(N=86)';
+  define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+  define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
 run;
 ```
 
@@ -296,11 +393,35 @@ basic_table(show_colcounts = TRUE) %>%
 ::: {.sas-r}
 ```sas
 ods listing file="&outdir./t_dm.txt";
-options ls=133 ps=60 nodate nonumber;
-proc report data=final nowd headline;
-  /* ... */
+options ls=200 ps=60 nodate nonumber;
+title1 'Table 14.1.1';
+title2 'Summary of Demographics';
+footnote1 'Source: ADSL; Safety Population';
+proc report data=final nowd headline split='|';
+  column ord stat PLACEBO XAN_HIGH XAN_LOW TOTAL;
+  define ord      / order noprint;
+  define stat     / display ' ';
+  define PLACEBO  / display 'Placebo|(N=86)';
+  define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+  define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
+  define TOTAL    / display 'Total|(N=254)';
 run;
+title; footnote;
 ods listing close;
+
+/* 读回导出文件的前 12 行（类似 R 的 head(readLines())） */
+filename _f "&outdir./t_dm.txt";
+data t_dm_head;
+  infile _f lrecl=200 truncover;
+  input line $char200.;
+  if _n_ > 12 then stop;
+run;
+filename _f clear;
+ods listing;
+
+proc print data=t_dm_head noobs;
+  var line;
+run;
 ```
 
 ```{r}

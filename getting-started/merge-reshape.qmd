@@ -49,6 +49,10 @@ data ae_dm;
   by usubjid;
   if a;
 run;
+
+proc print data=ae_dm(obs=6) noobs;
+  var usubjid aedecod arm age sex;
+run;
 ```
 
 ```{r}
@@ -75,10 +79,14 @@ R 的 join **不需要先排序**，这在临床编程中节省大量 `PROC SORT
 ```sas
 data ae_trt;
   merge ae(in=a)
-        dm(keep=usubjid arm actarm
-           rename=(actarm=trt01a));
+        sdtm.dm(keep=usubjid arm actarm
+                rename=(actarm=trt01a));
   by usubjid;
   if a;
+run;
+
+proc freq data=ae_trt;
+  tables trt01a / nocum nopercent;
 run;
 ```
 
@@ -113,6 +121,10 @@ data lb_wt;
   merge lb(in=a) weight(in=b);
   by usubjid visitnum;
   if a and b;
+run;
+
+proc print data=lb_wt(obs=6) noobs;
+  var usubjid visitnum lbtestcd lbstresn weight;
 run;
 ```
 
@@ -160,6 +172,10 @@ data dm_supp;
   by usubjid;
   if a;
 run;
+
+proc print data=dm_supp(obs=6) noobs;
+  var usubjid arm itt safety efficacy complt24;
+run;
 ```
 
 ```{r}
@@ -194,6 +210,16 @@ data orphan_ae  /* 应为 0 条 */
   by usubjid;
   if a and not b then output orphan_ae;
   if b and not a then output no_ae;
+run;
+
+proc sql;
+  select 'orphan_ae' as dataset, count(*) as n from orphan_ae
+  union all
+  select 'no_ae', count(*) from no_ae;
+quit;
+
+proc freq data=no_ae;
+  tables arm / nocum nopercent;
 run;
 ```
 

@@ -46,32 +46,77 @@ dir.create(out_dir, showWarnings = FALSE)
 
 ::: {.sas-r}
 ```sas
-options orientation=landscape nodate nonumber
-        papersize=letter;
+/* 准备一张迷你 demographics 汇总表 (对应 R 的 tbl_dm) */
+proc sql;
+  create table t_dm as
+  select arm as trt, count(distinct usubjid) as n
+  from adam.adsl
+  where saffl = 'Y'
+  group by arm;
+quit;
+
+options orientation=landscape nodate nonumber papersize=letter ps=60;
+
+/* 导出过程不进入页面显示 (HTML 抓取的那次运行里才打开 HTML5) */
+%let _h5 = %sysfunc(fileref(_sp_html));
+%if &_h5 = 0 %then %do;
+  ods html5 exclude all;
+%end;
 
 /* 1. 文本 */
 ods listing file="&outdir./t_dm.txt";
-proc report data=t_dm nowd; /* ... */ run;
+proc report data=t_dm nowd;
+  column trt n;
+  define trt / display 'Planned Arm';
+  define n   / display 'N';
+run;
 ods listing close;
 
 /* 2. Word / RTF */
-ods rtf file="&outdir./t_dm.rtf" style=csr_rtf
-        bodytitle;
-proc report data=t_dm nowd; /* ... */ run;
+ods rtf file="&outdir./t_dm.rtf" style=journal bodytitle;
+proc report data=t_dm nowd;
+  column trt n;
+  define trt / display 'Planned Arm';
+  define n   / display 'N';
+run;
 ods rtf close;
 
 /* 3. PDF */
 ods pdf file="&outdir./t_dm.pdf" style=journal;
-proc report data=t_dm nowd; /* ... */ run;
+proc report data=t_dm nowd;
+  column trt n;
+  define trt / display 'Planned Arm';
+  define n   / display 'N';
+run;
 ods pdf close;
 
-/* 4. 图形 */
-ods listing gpath="&outdir." image_dpi=300;
-ods graphics on / imagename='f_age' imagefmt=png
-                  width=10in height=7in;
+/* 4. 图形 (PNG 写入 &outdir) */
+ods listing gpath="&outdir.";
+ods graphics / imagename='f_age' imagefmt=png width=10in height=7in;
 proc sgplot data=adam.adsl;
+  where saffl = 'Y';
   vbox age / category=arm;
 run;
+
+%if &_h5 = 0 %then %do;
+  ods html5 exclude none;
+%end;
+
+/* 5. 检查产出文件 (对应 R 的 list.files) */
+data out_files;
+  length fname $20;
+  if fileexist("&outdir./f_age.png") then do; fname = 'f_age.png'; output; end;
+  if fileexist("&outdir./t_dm.pdf")  then do; fname = 't_dm.pdf';  output; end;
+  if fileexist("&outdir./t_dm.rtf")  then do; fname = 't_dm.rtf';  output; end;
+  if fileexist("&outdir./t_dm.txt")  then do; fname = 't_dm.txt';  output; end;
+run;
+
+title 'Output files';
+proc print data=out_files label noobs;
+  var fname;
+  label fname = 'File';
+run;
+title;
 ```
 
 ```{r}
@@ -108,18 +153,58 @@ list.files(out_dir)
 - `export_as_docx()` 已从 rtables 移到单独的 **rtables.officer** 包（rtables 0.6.11 起）；原教程的 `export_as_docx(tbl, file =, title =)` 中也没有 `title` 参数 —— 标题来自表格本身的 `main_title`，`titles_as_header = TRUE`（默认）会把标题作为表格的表头行写入 Word。
 - `export_as_pdf()` 会返回分页信息（列表），用 `invisible()` 避免打印。
 - 原教程写入 `output/tables/...`，目录不存在时会报错；先 `dir.create(..., recursive = TRUE)`。本页写入 `tempdir()`。
+- SAS 端 Word 输出走 ODS RTF（.rtf 可直接用 Word 打开），不能直接生成 .docx，因此 SAS 文件清单是 4 个文件（比 R 少 `t_dm.docx`）。
+- ODS 的 RTF / PDF / LISTING 导出过程用 `ods html5 exclude all;` 在页面上隐藏，最后用 `fileexist()` 检查生成的文件夹（对应 R 的 `list.files()`）。
 :::
 
 ## 20.2 批量 TFL 产出主控脚本
 
 SAS 项目中常见的做法是一个 `run_all.sas`，依次 `%include` 每个 TFL 程序，然后检查 LOG。R 中对应的是一个 `tfl_master.R`，依次 `source()` 每个程序，并用 `tryCatch()` 捕获错误，保证一个程序出错不会中断整个批次。
 
-::: {.sas-r}
+::: {.sas-r sas-run="true"}
 ```sas
-/* run_all.sas —— TFL 主控程序 */
-%let root = /project/study01;
-libname adam "&root./data/adam" access=readonly;
-%let outdir = &root./output;
+/* run_all.sas —— TFL 主控程序 (在本机练习目录建一套迷你项目) */
+%let root = &outdir./run_all;
+options dlcreatedir;
+/* DLDCREATEDIR 每次只建一层目录, 逐层创建 */
+libname _mk0 "&root.";
+libname _mk1 "&root./logs";
+libname _mk2 "&root./output";
+libname _mk3 "&root./programs";
+libname _mk4 "&root./programs/tlf";
+libname _mk0 clear; libname _mk1 clear; libname _mk2 clear;
+libname _mk3 clear; libname _mk4 clear;
+
+/* 演示用 TFL 程序 1: 人口学 N 表 */
+data _null_;
+  file "&root./programs/tlf/t_dm.sas";
+  put 'proc sql noprint;';
+  put '  create table t_dm as';
+  put '  select arm, count(distinct usubjid) as n';
+  put '  from adam.adsl where saffl = "Y" group by arm;';
+  put 'quit;';
+  put 'proc print data=t_dm label noobs;';
+  put '  label n = "N";';
+  put 'run;';
+run;
+
+/* 演示用 TFL 程序 2: AE 概览 */
+data _null_;
+  file "&root./programs/tlf/t_ae_overview.sas";
+  put 'proc sql noprint;';
+  put '  create table t_ae as';
+  put '  select count(distinct usubjid) as n_subj_teae';
+  put '  from adam.adae where saffl = "Y" and trtemfl = "Y";';
+  put 'quit;';
+  put 'proc print data=t_ae label noobs;';
+  put '  label n_subj_teae = "Subjects with any TEAE";';
+  put 'run;';
+run;
+
+/* 主控: 依次运行, 每个程序独占日志, 汇总运行状态 */
+proc sql;
+  create table run_log (program char(20), status char(8), seconds num);
+quit;
 
 %macro run_tfl(pgm);
   %put NOTE: ===== Running &pgm. =====;
@@ -127,16 +212,22 @@ libname adam "&root./data/adam" access=readonly;
   proc printto log="&root./logs/&pgm..log" new; run;
   %include "&root./programs/tlf/&pgm..sas" / source2;
   proc printto; run;
-  %put NOTE: &pgm. finished in
-       %sysevalf(%sysfunc(datetime()) - &_t0.) seconds;
+  %let _secs = %sysevalf(%sysfunc(datetime()) - &_t0.);
+  %let _secs = %sysfunc(round(&_secs., 0.01));
+  %put NOTE: &pgm. finished in &_secs. seconds;
+  proc sql;
+    insert into run_log values ("&pgm.", "OK", &_secs.);
+  quit;
 %mend run_tfl;
 
-%run_tfl(t_dm);          /* T14.1.1 Demographics   */
-%run_tfl(t_ae_overview); /* T14.3.1 AE Overview    */
-%run_tfl(t_ae_soc_pt);   /* T14.3.2 AE by SOC/PT   */
-%run_tfl(t_vs_chg);      /* T14.2.1 VS Change      */
-%run_tfl(f_km_os);       /* F14.2.1 KM Plot        */
-%run_tfl(l_ae);          /* L16.2.7 AE Listing     */
+%run_tfl(t_dm);
+%run_tfl(t_ae_overview);
+
+title 'run_all.sas - TFL run log';
+proc print data=run_log label noobs;
+  label seconds = 'Seconds';
+run;
+title;
 
 /* 之后 grep 所有 .log 中的 ERROR / WARNING / uninitialized */
 ```
@@ -233,11 +324,26 @@ chevron 把 TLG Catalog 中的标准表格（`dmt01` 人口学、`aet01` AE 概�
 ```sas
 /* SAS 标准宏通常也要求输入数据满足"宏规范" */
 data adsl_std;
-  set adam.adsl;
+  set adam.adsl(rename=(sex=sex_std));
   where saffl = 'Y';
+
+  /* ADAM 库未附带格式目录, SEX 为原始 M/F;
+     转成与 R 端一致的 Male/Female */
+  length sex $6;
+  if sex_std = 'F' then sex = 'Female';
+  else if sex_std = 'M' then sex = 'Male';
+  else sex = sex_std;
+
   aage = age;
+  label aage = 'Age (yr)';
+  label agegr1 = ' ';  /* 与 R 一致: 行标题用变量名 */
+  label sex = ' ';
+  label race = ' ';
+
   if missing(dthfl) then dthfl = 'N';
   if eosstt = 'DISCONTINUED' then dcsreas = 'OTHER';
+  else dcsreas = '';
+  drop sex_std;
 run;
 
 data adae_std;
@@ -282,6 +388,169 @@ adam_db <- list(adsl = adsl_c, adae = adae_c)
 
 ::: {.sas-r}
 ```sas
+/* %t_dm —— 标准人口学宏的迷你实现 (对应 chevron 的 dmt01)
+   连续变量: n / Mean (SD) / Median / Min - Max
+   分类变量: n / n (%) , 百分比按 R 端 0.5 取偶舍入 */
+%macro t_dm(inds=, trtvar=, vars=, title=, outfile=);
+
+  /* 三个治疗组 + All Patients 列 */
+  %let vlist = %sysfunc(translate(%str(&vars), %str(,), %str( )));
+  proc sql;
+    create table _dm_all as
+    select usubjid, &trtvar as trt, &vlist from &inds;
+    insert into _dm_all
+    select usubjid, 'All Patients', &vlist from &inds;
+  quit;
+
+  proc format;
+    value $tshf
+      'Placebo'              = 'PLACEBO'
+      'Xanomeline High Dose' = 'XAN_HIGH'
+      'Xanomeline Low Dose'  = 'XAN_LOW'
+      'All Patients'         = 'TOTAL'
+      other                  = 'OTHER';
+  run;
+
+  /* 类别顺序: SEX / AGEGR1 用显式顺序, 其余按字母 */
+  proc format;
+    value $catord
+      'Male' = 1 'Female' = 2
+      '>64'  = 1 '18-64'  = 2
+      other  = 99;
+  run;
+
+  %local i v vn dsid ty vl vlab;
+  %do i = 1 %to %sysfunc(countw(&vars));
+    %let v = %scan(&vars, &i);
+    %let dsid = %sysfunc(open(&inds));
+    %let vn   = %sysfunc(varnum(&dsid, &v));
+    %let ty   = %sysfunc(vartype(&dsid, &vn));
+    %let vl   = %sysfunc(varlabel(&dsid, &vn));
+    %let dsid = %sysfunc(close(&dsid));
+    %if %length(&vl) > 1 %then %let vlab = &vl;
+    %else %let vlab = %upcase(&v);
+
+    %if &ty = N %then %do;
+      proc means data=_dm_all nway noprint;
+        class trt;
+        var &v;
+        output out=_m_&i n=n mean=mean std=sd median=med min=mn max=mx;
+      run;
+      data _r_&i;
+        set _m_&i;
+        length label $60 tsh $12 value $30;
+        tsh = put(trt, $tshf.);
+        label = "  &vlab"; ord = &i; sub = 0; value = ''; output;
+        label = '    n'; ord = &i; sub = 1;
+        value = strip(put(n, 3.)); output;
+        label = '    Mean (SD)'; ord = &i; sub = 2;
+        value = strip(put(mean, 5.1)) || ' (' || strip(put(sd, 5.1)) || ')'; output;
+        label = '    Median'; ord = &i; sub = 3;
+        value = strip(put(med, 5.1)); output;
+        label = '    Min - Max'; ord = &i; sub = 4;
+        value = strip(put(mn, 3.)) || ' - ' || strip(put(mx, 3.)); output;
+        keep label tsh value ord sub;
+      run;
+    %end;
+    %else %do;
+      proc freq data=_dm_all noprint;
+        tables trt*&v / out=_f_&i;
+      run;
+      data _f_&i;
+        set _f_&i(rename=(count=cnt percent=pct));
+      run;
+      proc sql;
+        create table _n_&i as
+        select trt, sum(cnt) as n
+        from _f_&i group by trt;
+
+        create table _c_&i as
+        select &v as cat,
+               min(input(put(&v, $catord.), 8.)) as corder
+        from _dm_all group by &v;
+      quit;
+      proc sort data=_c_&i; by corder cat; run;
+      data _c_&i;
+        set _c_&i;
+        rank = _n_;
+      run;
+
+      proc sql;
+        /* 完整 组×类别 网格, 保证零计数显示为 0 (与 R 一致) */
+        create table _j_&i as
+        select t.trt, c.cat, c.rank, n.n,
+               coalesce(f.cnt, 0) as cnt
+        from (select distinct trt from _dm_all) t
+             cross join _c_&i c
+             left join _n_&i n on t.trt = n.trt
+             left join _f_&i f on t.trt = f.trt and f.&v = c.cat;
+      quit;
+      proc sort data=_j_&i; by trt rank; run;
+
+      data _r_&i;
+        set _j_&i;
+        by trt;
+        length label $60 tsh $12 value $30;
+        tsh = put(trt, $tshf.);
+        if first.trt then do;
+          label = "  &vlab"; ord = &i; sub = 0; value = ''; output;
+          label = '    n'; ord = &i; sub = 1;
+          value = strip(put(n, 3.)); output;
+        end;
+        label = '    ' || trim(cat); ord = &i; sub = 2 + rank;
+        if cnt = 0 then value = '0';
+        else do;
+          x  = cnt / n * 100 * 10;
+          rx = round(x);
+          if abs(x - int(x) - 0.5) < 1e-9 and mod(int(x), 2) = 0
+            then rx = int(x);
+          value = strip(put(cnt, 3.)) || ' ('
+               || strip(put(rx / 10, 5.1)) || '%)';
+        end;
+        output;
+        keep label tsh value ord sub;
+      run;
+    %end;
+  %end;
+
+  data _dm_rows;
+    set %do i = 1 %to %sysfunc(countw(&vars)); _r_&i %end;;
+  run;
+
+  proc sort data=_dm_rows; by ord sub tsh; run;
+  proc transpose data=_dm_rows out=_dm_w(drop=_name_);
+    by ord sub label;
+    id tsh;
+    var value;
+  run;
+
+  proc sql noprint;
+    select count(distinct usubjid) into :tn_p trimmed
+    from &inds where &trtvar = 'Placebo';
+    select count(distinct usubjid) into :tn_h trimmed
+    from &inds where &trtvar = 'Xanomeline High Dose';
+    select count(distinct usubjid) into :tn_l trimmed
+    from &inds where &trtvar = 'Xanomeline Low Dose';
+    select count(distinct usubjid) into :tn_t trimmed
+    from &inds;
+  quit;
+
+  options ps=60 ls=160;
+  title1 "&title";
+  ods rtf file="&outfile" style=journal bodytitle;
+  proc report data=_dm_w nowd headline split='|';
+    column ord label PLACEBO XAN_HIGH XAN_LOW TOTAL;
+    define ord      / order noprint;
+    define label    / display ' ' width=40;
+    define PLACEBO  / display "Placebo|(N=&tn_p)";
+    define XAN_HIGH / display "Xanomeline High Dose|(N=&tn_h)";
+    define XAN_LOW  / display "Xanomeline Low Dose|(N=&tn_l)";
+    define TOTAL    / display "All Patients|(N=&tn_t)";
+  run;
+  ods rtf close;
+  title;
+%mend t_dm;
+
 %t_dm(inds=adsl_std, trtvar=actarm,
       vars=aage agegr1 sex race,
       title=%str(Table 14.1.1 Demographics),

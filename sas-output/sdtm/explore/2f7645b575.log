@@ -1,0 +1,66 @@
+SAS 系统
+
+539        
+540        ods graphics / reset=index imagename="2f7645b575";
+541        /* 逐变量统计缺失数：字符缺失 = 空格，数值缺失 = . */
+542        data dm_miss(keep=var n_miss pos);
+543          set sdtm.dm end=_eof;
+544          array c _character_;
+545          array n _numeric_;
+546          array mc[50] _temporary_;
+547          array mn[50] _temporary_;
+548          do i = 1 to dim(c);
+549            if c{i} = '' then mc{i} + 1;
+550          end;
+551          do i = 1 to dim(n);
+552            if n{i} = . then mn{i} + 1;
+553          end;
+554          if _eof then do;
+555            do i = 1 to dim(c);
+556              var = vname(c{i}); n_miss = mc{i}; pos = i; output;
+557            end;
+558            do i = 1 to dim(n);
+559              var = vname(n{i}); n_miss = mn{i}; pos = dim(c) + i; output;
+560            end;
+561          end;
+562        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM_MISS 有 28 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+563        
+564        proc sort data=dm_miss; by descending n_miss pos; run;
+
+NOTE: 从数据集 WORK.DM_MISS. 读取了 28 个观测
+NOTE: 数据集 WORK.DM_MISS 有 28 个观测和 3 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+565        
+566        proc print data=dm_miss noobs;
+567          var var n_miss;
+568          where n_miss > 0;
+569        run;
+
+NOTE: 从数据集 WORK.DM_MISS. 读取了 10 个观测
+      WHERE n_miss>0;
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+570        
+571        quit;run;
+572        
+573        
+574        
+SAS 系统
+
+575        

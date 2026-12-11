@@ -1,0 +1,15 @@
+SAS 系统
+
+   Number of
+    Physical  Number of
+Observations  Variables
+-----------------------
+        1191        103
+
+SAS 系统
+
+TRT01A                  MILD    MODERATE    SEVERE
+
+Placebo                  36        24          5
+Xanomeline High Dose     20        40          8
+Xanomeline Low Dose      21        47         16

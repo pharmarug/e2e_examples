@@ -1,0 +1,60 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="cc97598cde";
+171        /* 每个域的受试者数（R 侧 nsubj 列） */
+172        proc sql;
+173          create table subj_cnt as
+174          select 'DM' as memname, 1 as ord, count(distinct usubjid) as nsubj from sdtm.dm
+175          union all select 'AE', 2, count(distinct usubjid) from sdtm.ae
+176          union all select 'EX', 3, count(distinct usubjid) from sdtm.ex
+177          union all select 'LB', 4, count(distinct usubjid) from sdtm.lb
+178          union all select 'VS', 5, count(distinct usubjid) from sdtm.vs
+179          union all select 'DS', 6, count(distinct usubjid) from sdtm.ds
+180          union all select 'MH', 7, count(distinct usubjid) from sdtm.mh
+181          union all select 'CM', 8, count(distinct usubjid) from sdtm.cm
+182          order by ord;
+NOTE: 表 WORK.SUBJ_CNT 创建完成，有 8 行，3 列。
+
+183        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.11 秒
+      CPU 时间          0.12 秒
+      
+
+184        
+185        /* 行数 / 变量数来自数据字典，再并入受试者数 */
+186        proc sql;
+187          create table domain_meta as
+188          select d.memname, d.nobs, d.nvar, c.nsubj
+189          from dictionary.tables d, subj_cnt c
+190          where d.libname = 'SDTM' and d.memname = c.memname
+191          order by c.ord;
+NOTE: 指定的查询涉及按其 SELECT 子句中没出现的一项排序。
+NOTE: 表 WORK.DOMAIN_META 创建完成，有 8 行，4 列。
+
+192        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+193        
+194        proc print data=domain_meta noobs;
+195        run;
+
+NOTE: 从数据集 WORK.DOMAIN_META. 读取了 8 个观测
+NOTE: PROCEDURE PRINT 已打印第 1 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+196        
+197        quit;run;
+198        
+199        
+200        
+SAS 系统
+
+201        

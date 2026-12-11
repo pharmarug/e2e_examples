@@ -1,0 +1,16 @@
+SAS 系统
+
+FREQ 过程
+
+TREATMENT EMERGENT FLAG
+
+AETRTEM      频数
+-------------------
+N                65
+Y              1126
+
+SAS 系统
+
+Member Name                       Column Name                       Column Label
+------------------------------------------------------------------------------------------------------------------------------------
+AE_FULL                           AETRTEM                           TREATMENT EMERGENT FLAG

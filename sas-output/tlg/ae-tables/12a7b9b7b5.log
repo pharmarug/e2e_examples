@@ -1,0 +1,142 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="12a7b9b7b5";
+171        /*---- 分母: Big N ----*/
+172        proc sql noprint;
+173          create table bign as
+174          select trt01a, count(distinct usubjid) as bign
+175          from adam.adsl
+176          where saffl = 'Y'
+177          group by trt01a;
+NOTE: 表 WORK.BIGN 创建完成，有 3 行，2 列。
+
+178        
+179          /* 各宏变量用于列标题 (N=xx) */
+180          select bign into :n1-:n3
+181          from bign order by trt01a;
+NOTE: 指定的查询涉及按其 SELECT 子句中没出现的一项排序。
+182        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+183        
+184        /*---- 分子: 每类 AE 的受试者数 ----*/
+185        %macro cnt(ord=, label=, cond=);
+186          proc sql;
+187            create table c&ord as
+188            select &ord as ord, "&label" as label length=60,
+189                   b.trt01a, coalesce(a.n, 0) as n, b.bign
+190            from bign b
+191            left join
+192              (select trt01a, count(distinct usubjid) as n
+193               from adam.adae
+194               where saffl = 'Y' and trtemfl = 'Y' and &cond
+195               group by trt01a) a
+196            on a.trt01a = b.trt01a;
+197          quit;
+198        %mend cnt;
+199        
+200        %cnt(ord=1, label=%str(Any TEAE),              cond=1);
+NOTE: 表 WORK.C1 创建完成，有 3 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+201        %cnt(ord=2, label=%str(Any serious TEAE),      cond=aeser='Y');
+NOTE: 表 WORK.C2 创建完成，有 3 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+202        %cnt(ord=3, label=%str(TEAE leading to death), cond=aesdth='Y');
+NOTE: 表 WORK.C3 创建完成，有 3 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+203        
+204        data overview;
+205          set c1-c3;
+206          length value $20 tsh $8;
+207          if trt01a = 'Placebo' then tsh = 'PLACEBO';
+208          else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+209          else tsh = 'XAN_LOW';
+210          if n = 0 then value = '0';
+211          else value = strip(put(n, 3.)) || ' (' ||
+212                       strip(put(n / bign * 100, 5.1)) || '%)';
+213        run;
+
+NOTE: 从数据集 WORK.C1. 读取了 3 个观测
+NOTE: 从数据集 WORK.C2. 读取了 3 个观测
+NOTE: 从数据集 WORK.C3. 读取了 3 个观测
+NOTE: 数据集 WORK.OVERVIEW 有 9 个观测和 7 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+214        
+215        proc sort data=overview; by ord tsh; run;
+
+NOTE: 从数据集 WORK.OVERVIEW. 读取了 9 个观测
+NOTE: 数据集 WORK.OVERVIEW 有 9 个观测和 7 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+216        
+217        proc transpose data=overview out=t_overview(drop=_name_);
+218          by ord label;
+219          id tsh;
+220          var value;
+221        run;
+
+NOTE: 从数据集 WORK.OVERVIEW. 读取了 9 个观测
+NOTE: 数据集 WORK.T_OVERVIEW 有 3 个观测和 5 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+222        
+223        options ps=60;
+SAS 系统
+
+224        title1 'Table 14.3.1';
+225        title2 'Overall Summary of Adverse Events';
+226        footnote1 'Source: ADAE; Safety Population';
+227        proc report data=t_overview nowd headline split='|';
+228          column ord label PLACEBO XAN_HIGH XAN_LOW;
+229          define ord      / order noprint;
+230          define label    / display ' ' width=40;
+231          define PLACEBO  / display "Placebo|(N=&n1)";
+232          define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+233          define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+234        run;
+
+NOTE: 从数据集 WORK.T_OVERVIEW. 读取了 3 个观测
+NOTE: PROCEDURE REPORT 已打印第 1 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+235        title; footnote;
+236        
+237        quit;run;
+238        
+239        
+240        
+SAS 系统
+
+241        

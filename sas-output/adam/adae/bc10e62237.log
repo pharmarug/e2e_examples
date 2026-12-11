@@ -1,0 +1,117 @@
+SAS 系统
+
+1287       
+1288       ods graphics / reset=index imagename="bc10e62237";
+1289       /* 每个受试者：严重程度降序，开始日期升序，取 FIRST. */
+1290       proc sort data=adae5(where=(trtemfl='Y')) out=te;
+1291         by usubjid descending asevn astdt aeseq;
+1292       run;
+
+NOTE: 从数据集 WORK.ADAE5. 读取了 1122 个观测
+      WHERE trtemfl='Y';
+NOTE: 数据集 WORK.TE 有 1122 个观测和 56 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1293       
+1294       data aocc(keep=usubjid aeseq aoccifl);
+1295         set te;
+1296         by usubjid descending asevn astdt aeseq;
+1297         if first.usubjid then do;
+1298           aoccifl = 'Y';
+1299           output;
+1300         end;
+1301       run;
+
+NOTE: 从数据集 WORK.TE. 读取了 1122 个观测
+NOTE: 数据集 WORK.AOCC 有 217 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1302       
+1303       /* 每个受试者 x SOC x PT */
+1304       proc sort data=te;
+1305         by usubjid aebodsys aedecod descending asevn astdt aeseq;
+1306       run;
+
+NOTE: 从数据集 WORK.TE. 读取了 1122 个观测
+NOTE: 数据集 WORK.TE 有 1122 个观测和 56 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1307       
+1308       data aoccp(keep=usubjid aeseq aoccpifl);
+1309         set te;
+1310         by usubjid aebodsys aedecod descending asevn astdt aeseq;
+1311         if first.aedecod then do;
+1312           aoccpifl = 'Y';
+1313           output;
+1314         end;
+1315       run;
+
+NOTE: 从数据集 WORK.TE. 读取了 1122 个观测
+NOTE: 数据集 WORK.AOCCP 有 779 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1316       
+1317       proc sql;
+1318         create table adae as
+1319         select a.*, b.aoccifl, c.aoccpifl
+1320         from adae5 a
+1321              left join aocc  b on a.usubjid = b.usubjid
+1322                               and a.aeseq = b.aeseq
+1323              left join aoccp c on a.usubjid = c.usubjid
+1324                               and a.aeseq = c.aeseq
+1325         order by usubjid, aeseq;
+NOTE: 表 WORK.ADAE 创建完成，有 1191 行，58 列。
+
+1326       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.09 秒
+      CPU 时间          0.09 秒
+      
+
+1327       
+1328       /* 按与 R 侧 flag 推导相同的排序展示，便于逐行比对 */
+1329       proc sort data=adae;
+1330         by usubjid aebodsys aedecod descending asevn astdt aeseq;
+1331       run;
+
+NOTE: 从数据集 WORK.ADAE. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE 有 1191 个观测和 58 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1332       
+1333       proc print data=adae noobs;
+1334         where usubjid = '01-701-1015';
+1335         var usubjid aedecod astdt asev trtemfl aoccifl aoccpifl;
+1336       run;
+
+NOTE: 从数据集 WORK.ADAE. 读取了 3 个观测
+      WHERE usubjid='01-701-1015';
+NOTE: PROCEDURE PRINT 已打印第 13 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1337       
+1338       quit;run;
+1339       
+1340       
+1341       
+SAS 系统
+
+1342       

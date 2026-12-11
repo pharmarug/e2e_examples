@@ -1,0 +1,121 @@
+Listing 16.2.7.1
+Listing of Severe, Serious or Fatal TEAEs
+
+                                                                                S
+                                                                                e
+                                                                                r
+                                                                                i
+                                                                                o
+                                                                                u
+  Treatment             Subject ID    Preferred Term                  Severity  s  Start Date  End Date    Outcome
+  -----------------------------------------------------------------------------------------------------------------------------
+
+  Placebo               01-704-1445   COMPLETED SUICIDE               SEVERE    N  2014-10-31  2014-10-31  FATAL
+
+                        01-709-1259   BENIGN PROSTATIC HYPERPLASIA    SEVERE    N  2013-03-17  2013-03-30  RECOVERED/RESOLVED
+
+                        01-710-1083   MYOCARDIAL INFARCTION           SEVERE    N  2013-08-02  2013-08-02  FATAL
+
+                        01-710-1271   MYOCARDIAL INFARCTION           SEVERE    N  2012-11-21  2012-11-21  RECOVERED/RESOLVED
+
+                        01-710-1368   HIP FRACTURE                    SEVERE    N  2013-12-25  2014-04-24  NOT RECOVERED/NOT
+                                                                                                           RESOLVED
+                                      HIP FRACTURE                    SEVERE    N  2013-12-25  2014-04-24  RECOVERED/RESOLVED
+
+  Xanomeline High Dose  01-704-1008   TRANSIENT ISCHAEMIC ATTACK      SEVERE    N  2013-02-21  2013-02-21  RECOVERED/RESOLVED
+
+                        01-706-1049   SYNCOPE                         SEVERE    N  2013-06-18  2013-06-18  RECOVERED/RESOLVED
+
+                        01-708-1178   ATRIAL FIBRILLATION             SEVERE    N  2014-03-24  2014-03-26  RECOVERED/RESOLVED
+                                      DIZZINESS                       SEVERE    N  2014-03-24  2014-03-26  RECOVERED/RESOLVED
+
+                        01-710-1070   HIP FRACTURE                    SEVERE    N  2013-01-22  2013-01-25  RECOVERED/RESOLVED
+                                      GASTROINTESTINAL HAEMORRHAGE    SEVERE    N  2013-02-05  2013-02-10  RECOVERED/RESOLVED
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Source: ADAE
+Program: l_ae.sas  Run: 2026-12-11
+
+Listing 16.2.7.1
+Listing of Severe, Serious or Fatal TEAEs
+
+
+
+
+
+
+                                      Causalit
+  Treatment             Subject ID    y
+  --------------------------------------------
+
+  Placebo               01-704-1445   NONE
+
+                        01-709-1259   NONE
+
+                        01-710-1083   POSSIBLE
+
+                        01-710-1271   POSSIBLE
+
+                        01-710-1368   NONE
+
+                                      NONE
+
+  Xanomeline High Dose  01-704-1008   NONE
+
+                        01-706-1049   PROBABLE
+
+                        01-708-1178   POSSIBLE
+                                      POSSIBLE
+
+                        01-710-1070   NONE
+                                      NONE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Source: ADAE
+Program: l_ae.sas  Run: 2026-12-11

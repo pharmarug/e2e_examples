@@ -1,0 +1,40 @@
+SAS 系统
+
+346        
+347        ods graphics / reset=index imagename="05d29963fa";
+348        data ae_trt;
+349          merge ae(in=a)
+350                sdtm.dm(keep=usubjid arm actarm
+351                        rename=(actarm=trt01a));
+352          by usubjid;
+353          if a;
+354        run;
+
+NOTE: 从数据集 WORK.AE. 读取了 1191 个观测
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.AE_TRT 有 1191 个观测和 37 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+355        
+356        proc freq data=ae_trt;
+357          tables trt01a / nocum nopercent;
+358        run;
+
+NOTE: 从数据集 WORK.AE_TRT. 读取了 1191 个观测
+NOTE: PROCEDURE FREQ 已打印第 3 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+359        
+360        quit;run;
+361        
+362        
+363        
+SAS 系统
+
+364        

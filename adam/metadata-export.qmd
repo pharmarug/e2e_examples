@@ -31,9 +31,9 @@ metacore 将 define.xml 或 Excel 规格书转化为一个 R 中的元数据对�
 | `derivations` | 推导方法文字说明 | Methods / Comments 页 |
 | `codelist` | 受控术语 / 编码字典 | Codelists 页 |
 
-metacore 自带 CDISC pilot 研究的 ADaM define.xml，可以直接读取：
+metacore 自带 CDISC pilot 研究的 ADaM define.xml，可以直接读取（本站没有 SAS 侧的项目 Excel 规格书，因此 SAS 代码仅作展示）：
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* SAS：规格书通常是 Excel，用 PROC IMPORT 读入各个 sheet */
 proc import datafile="/project/specs/adam_spec.xlsx"
@@ -95,9 +95,9 @@ dim(adsl)
 
 ### 2.1 从编码字典生成数值变量
 
-`create_var_from_codelist()` 根据规格书中的 code/decode 对生成新变量——SAS 中通常是从 Codelists sheet 生成 `PROC FORMAT CNTLIN=` 的格式再 `INPUT()`。
+`create_var_from_codelist()` 根据规格书中的 code/decode 对生成新变量——SAS 中通常是从 Codelists sheet 生成 `PROC FORMAT CNTLIN=` 的格式再 `INPUT()`（同样依赖项目 Excel 规格书，SAS 代码仅作展示）。
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* 由规格书的编码表生成 informat */
 data cntlin;
@@ -130,7 +130,7 @@ adsl_cl %>% count(TRT01PN, TRT01P)
 
 ### 2.2 检查受控术语
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 proc sql;
   title "SEX values not in codelist";
@@ -158,7 +158,7 @@ bad
 
 ### 2.3 排列顺序、设置标签、检查变量
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* 由规格书生成 ATTRIB 语句，实现「排序 + 标签 + 长度」 */
 data _null_;
@@ -224,7 +224,7 @@ FDA / PMDA 电子提交要求 SAS Transport V5 格式：变量名 ≤ 8 字符�
 
 ### 3.1 用 metacore 规格书驱动 xportr（推荐）
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* 1) ATTRIB 设置长度 / 标签 / 格式（见上一节 CALL EXECUTE） */
 /* 2) 数据集标签 */
@@ -305,6 +305,13 @@ libname xptout xport "%sysfunc(pathname(work))/adsl2.xpt";
 proc copy in=work out=xptout memtype=data;
   select adsl_xpt;
 run;
+libname xptout clear;
+
+/* 读回检查：数据集标签、变量标签 / 长度 */
+libname xptin xport "%sysfunc(pathname(work))/adsl2.xpt";
+proc contents data=xptin.adsl_xpt varnum;
+run;
+libname xptin clear;
 ```
 
 ```{r}
@@ -372,7 +379,7 @@ SDTM 域 → ADSL → ADAE / ADVS / ADLB / ADTTE
 
 下面的代码依赖项目目录中的 `programs/adam/*.R` 文件，在本网站中无法运行，所以设为 `eval: false`。
 
-::: {.sas-r}
+::: {.sas-r sas-eval="false"}
 ```sas
 /* run_adam.sas —— ADaM 主控程序 */
 %let root = /project/study01;

@@ -54,6 +54,10 @@ proc sql;
          on v.vstestcd = p.vstestcd
   order by usubjid, paramn, vsdtc;
 quit;
+
+proc freq data=advs1;
+  tables paramn*paramcd*param / list missing nocum nopercent;
+run;
 ```
 
 ```{r}
@@ -105,6 +109,10 @@ data advs2;
     ady = adt - trtsdt + (adt >= trtsdt);
   format adt date9.;
 run;
+
+proc print data=advs2(obs=3) noobs;
+  var usubjid visit vsdtc adt trtsdt ady;
+run;
 ```
 
 ```{r}
@@ -132,8 +140,19 @@ data advs3;
   end;
   else if prxmatch('/^WEEK \d+$/', strip(visit)) then do;
     avisitn = input(scan(visit, 2, ' '), best.);
-    avisit  = cats('Week ', avisitn);
+    avisit  = catx(' ', 'Week', avisitn);
   end;
+run;
+
+proc sql;
+  create table v3_cnt as
+  select visitnum, visit, avisitn, avisit, count(*) as n
+  from advs3
+  group by visitnum, visit, avisitn, avisit
+  order by visitnum, visit, avisitn, avisit;
+quit;
+
+proc print data=v3_cnt(obs=8) noobs;
 run;
 ```
 
@@ -203,6 +222,17 @@ data advs4;
   by usubjid paramcd atptn;
   if a;
 run;
+
+data advs4_sel;
+  set advs4;
+  where usubjid = '01-701-1015' and paramcd = 'SYSBP' and atptn = 815;
+run;
+
+proc sort data=advs4_sel; by adt vsseq; run;
+
+proc print data=advs4_sel(obs=5) noobs;
+  var usubjid paramcd atpt visit adt aval ablfl base;
+run;
 ```
 
 ```{r}
@@ -249,6 +279,19 @@ data advs5;
     chg = aval - base;
     if base ne 0 then pchg = chg / base * 100;
   end;
+  format pchg 10.6;
+run;
+
+data advs5_sel;
+  set advs5;
+  where usubjid = '01-701-1015' and paramcd = 'SYSBP'
+        and atptn = 815 and avisitn > 0;
+run;
+
+proc sort data=advs5_sel; by adt; run;
+
+proc print data=advs5_sel(obs=5) noobs;
+  var avisit adt aval ablfl base chg pchg;
 run;
 ```
 
@@ -295,11 +338,20 @@ run;
 
 proc sort data=advs5; by usubjid paramcd avisitn atptn vsseq; run;
 
-data adam.advs;
+/* ADAM 库在运行环境是只读的，成品放 WORK */
+data advs6;
   merge advs5(in=a) anl;
   by usubjid paramcd avisitn atptn vsseq;
   if a;
 run;
+
+proc sql;
+  select 'FALSE' as avisit_present, 'NA' as anl01fl, count(*) as n
+    from advs6 where missing(avisit)
+  union all
+  select 'TRUE', 'Y', count(*)
+    from advs6 where not missing(avisit) and anl01fl = 'Y';
+quit;
 ```
 
 ```{r}

@@ -1,0 +1,225 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="caac7c570b";
+171        data advs_f;
+172          set adam.advs;
+173          where saffl = 'Y' and paramcd in ('SYSBP' 'DIABP')
+174                and atpt = 'AFTER LYING DOWN FOR 5 MINUTES'
+175                and missing(dtype)
+176                and avisit in ('Week 12' 'Week 24')
+177                and not missing(chg);
+178        run;
+
+NOTE: 从数据集 ADAM.ADVS. 读取了 574 个观测
+      WHERE (saffl='Y') and paramcd in ('DIABP', 'SYSBP') and (atpt='AFTER LYING DOWN FOR 5 MINUTES') and MISSING(dtype) and avisit 
+      in ('Week 12', 'Week 24') and (not MISSING(chg));
+NOTE: 数据集 WORK.ADVS_F 有 574 个观测和 105 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.11 秒
+      CPU 时间          0.07 秒
+      
+
+179        
+180        /* 列标题用 ADSL 大 N */
+181        proc sql noprint;
+182          select count(distinct usubjid) into :n1 trimmed
+183          from adam.adsl where saffl = 'Y' and trt01a = 'Placebo';
+184          select count(distinct usubjid) into :n2 trimmed
+185          from adam.adsl where saffl = 'Y' and trt01a = 'Xanomeline High Dose';
+186          select count(distinct usubjid) into :n3 trimmed
+187          from adam.adsl where saffl = 'Y' and trt01a = 'Xanomeline Low Dose';
+188        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+189        
+190        proc sort data=advs_f;
+191          by paramcd param avisitn avisit;
+192        run;
+
+NOTE: 从数据集 WORK.ADVS_F. 读取了 574 个观测
+NOTE: 数据集 WORK.ADVS_F 有 574 个观测和 105 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+193        
+194        proc means data=advs_f nway noprint;
+195          by paramcd param avisit;
+196          class trt01a;
+197          var chg;
+198          output out=chg_s n=n mean=mean std=sd
+199                 median=median min=min max=max;
+200        run;
+
+NOTE: 从数据集 WORK.ADVS_F. 读取了 574 个观测
+NOTE: 数据集 WORK.CHG_S 有 12 个观测和 12 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+201        
+202        /* 每个统计量一行 (与 R 的行列布局一致) */
+203        data chg_c;
+204          set chg_s;
+205          length stat $12 tsh $8 value $30;
+206          if trt01a = 'Placebo' then tsh = 'PLACEBO';
+207          else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+208          else tsh = 'XAN_LOW';
+209          av = avisit;
+210          ord = 1; stat = 'n';
+211          value = strip(put(n, 3.));                                    output;
+212          ord = 2; stat = 'Mean (SD)';
+213          value = strip(put(mean, 6.1)) || ' (' || strip(put(sd, 6.1)) || ')'; output;
+214          ord = 3; stat = 'Median';
+215          value = strip(put(median, 6.1));                              output;
+216          ord = 4; stat = 'Min, Max';
+217          value = strip(put(min, 6.1)) || ' - ' || strip(put(max, 6.1)); output;
+218          keep paramcd param avisit av ord stat tsh value;
+219        run;
+
+NOTE: 从数据集 WORK.CHG_S. 读取了 12 个观测
+NOTE: 数据集 WORK.CHG_C 有 48 个观测和 8 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+220        
+221        /* 参数 / 访视标题行 (各列留空) */
+222        proc sort data=chg_s out=lst nodupkey; by paramcd param avisit; run;
+
+NOTE: 从数据集 WORK.CHG_S. 读取了 12 个观测
+NOTE: 8 observations with duplicate key values were deleted.
+NOTE: 数据集 WORK.LST 有 4 个观测和 12 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+223        data hdr;
+224          set lst;
+225          by paramcd;
+226          length av $16 label $40 stat $12 tsh $8 value $30;
+227          value = '';
+228          if first.paramcd then do;
+229            av = ''; ord = 0; stat = ''; label = param;
+230            do tsh = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW'; output; end;
+231          end;
+232          av = avisit; ord = 0; stat = ''; label = '  ' || avisit;
+233          do tsh = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW'; output; end;
+234          keep paramcd param av ord label tsh value;
+235        run;
+
+NOTE: 从数据集 WORK.LST. 读取了 4 个观测
+NOTE: 数据集 WORK.HDR 有 18 个观测和 7 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+236        
+237        data rows;
+238          set hdr chg_c(rename=(stat=st));
+239          if not missing(st) then label = '    ' || st;  /* hdr 行沿用已有 label */
+240          av2 = av;   /* 避免 av 为空导致的排序问题 */
+241          keep paramcd param av ord label tsh value;
+242        run;
+
+NOTE: 从数据集 WORK.HDR. 读取了 18 个观测
+NOTE: 从数据集 WORK.CHG_C. 读取了 48 个观测
+NOTE: 数据集 WORK.ROWS 有 66 个观测和 7 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+243        
+244        /* 输出顺序: 参数 → 访视 → 统计量 */
+245        proc sort data=rows; by paramcd av ord tsh; run;
+
+NOTE: 从数据集 WORK.ROWS. 读取了 66 个观测
+NOTE: 数据集 WORK.ROWS 有 66 个观测和 7 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+246        data rows2;
+247          set rows;
+248          by paramcd av;
+249          retain p_ord a_ord;
+250          if _n_ = 1 then do; p_ord = 0; a_ord = 0; end;
+251          if first.paramcd then do; p_ord = p_ord + 1; a_ord = 0; end;
+252          if av ne '' and first.av then a_ord = a_ord + 1;
+253          keep p_ord a_ord ord label tsh value;
+254        run;
+
+NOTE: 从数据集 WORK.ROWS. 读取了 66 个观测
+NOTE: 数据集 WORK.ROWS2 有 66 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+255        
+256        proc sort data=rows2; by p_ord a_ord ord label tsh; run;
+
+NOTE: 从数据集 WORK.ROWS2. 读取了 66 个观测
+NOTE: 数据集 WORK.ROWS2 有 66 个观测和 6 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+257        proc transpose data=rows2 out=chg_w(drop=_name_);
+258          by p_ord a_ord ord label;
+259          id tsh;
+260          var value;
+261        run;
+
+NOTE: 从数据集 WORK.ROWS2. 读取了 66 个观测
+NOTE: 数据集 WORK.CHG_W 有 22 个观测和 7 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+262        
+263        options ps=60;
+SAS 系统
+
+264        title1 'Table 14.2.1';
+265        title2 'Summary of Vital Signs - Change from Baseline';
+266        proc report data=chg_w nowd headline split='|';
+267          column p_ord a_ord ord label PLACEBO XAN_HIGH XAN_LOW;
+268          define p_ord / order noprint;
+269          define a_ord / order noprint;
+270          define ord   / order noprint;
+271          define label / display ' ' width=34;
+272          define PLACEBO  / display "Placebo|(N=&n1)";
+273          define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+274          define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+275        run;
+
+NOTE: 从数据集 WORK.CHG_W. 读取了 22 个观测
+NOTE: PROCEDURE REPORT 已打印第 1 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+276        title;
+277        
+278        quit;run;
+279        
+280        
+281        
+SAS 系统
+
+282        

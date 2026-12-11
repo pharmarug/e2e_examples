@@ -37,7 +37,13 @@ adtte_os %>% count(ARM, is_event)
 
 ::: {.sas-r}
 ```sas
-proc lifetest data=adtte_os method=km;
+/* 对应上面 R 块: 取 OS 记录 (本页 adam 库把 tern 合成数据放在最前) */
+data adtte_os;
+  set adam.adtte;
+  where paramcd = 'OS';
+run;
+
+proc lifetest data=adtte_os method=km plots=none;
   time aval * cnsr(1);
   strata arm;
 run;
@@ -58,24 +64,25 @@ survdiff(Surv(AVAL, is_event) ~ ARM, data = adtte_os)  # Log-rank
 ::: {.sas-r}
 ```sas
 ods graphics on / width=9in height=6in;
-ods rtf file="&outdir./f_km_os.rtf";
+options orientation=landscape;
 
 title1 'Figure 14.2.1';
 title2 'Kaplan-Meier Plot of Overall Survival';
+
+/* 自动 KM 图 (含风险集表 / log-rank p), 同时收集绘图数据;
+   统计表只对 HTML5 隐藏 (R 端同样只展示图), 图形照常输出 */
+ods output Survivalplot = km_plot;
+%let _h5 = %sysfunc(fileref(_sp_html));
+%if &_h5 = 0 %then %do; ods html5 exclude all; %end;
 proc lifetest data=adtte_os method=km
      plots=survival(atrisk=0 to 4000 by 1000 test);
   time aval * cnsr(1);
   strata arm / test=logrank;
 run;
+%if &_h5 = 0 %then %do; ods html5 exclude none; %end;
 
 /* 更精细的控制: 输出绘图数据再用 SGPLOT */
-ods output Survivalplot = km_plot;
-proc lifetest data=adtte_os plots=survival(atrisk
-              =0 to 4000 by 1000);
-  time aval * cnsr(1);
-  strata arm;
-run;
-
+ods rtf file="&outdir./f_km_os.rtf";
 proc sgplot data=km_plot;
   step x=time y=survival / group=stratum name='s';
   scatter x=time y=censored / group=stratum
@@ -87,8 +94,8 @@ proc sgplot data=km_plot;
         values=(0 to 1 by 0.25);
   keylegend 's' / location=inside position=topright;
 run;
-
 ods rtf close;
+title;
 ```
 
 ```{r}
@@ -125,7 +132,8 @@ km_plot
 - `is_event` 必须是逻辑型变量（`CNSR == 0`），而不是原教程 `Surv(AVAL, 1 - CNSR)` 中的数值表达式；
 - `xticks` 可以是刻度向量，也可以是单个数字（刻度间隔）；
 - Log-rank / HR 注释通过 `annot_coxph = TRUE` 打开，参考组用 `ref_group_coxph` 指定；
-- 新版 `g_km()` 直接返回 ggplot 对象（旧版的 `draw`、`newpage`、`gp`、`vp` 参数已弃用），可以直接 `ggsave()`。
+- 新版 `g_km()` 直接返回 ggplot 对象（旧版的 `draw`、`newpage`、`gp`、`vp` 参数已弃用），可以直接 `ggsave()`；
+- SAS 端 `PROC LIFETEST` 的中位数置信区间默认用 LOGLOG 变换，而 R `survfit()` 默认用 log 变换：中位数与事件数两边一致，中位数 CI 会有少许差异。
 :::
 
 ### survminer::ggsurvplot（可选）
@@ -161,10 +169,16 @@ tern 的 Forest Plot 分三步：`extract_survival_subgroups()` 计算各亚组�
 
 ::: {.sas-r}
 ```sas
+/* R 端只比较 A: Drug X vs B: Placebo (参考组), SAS 端同样先取两臂 */
+data adtte_f;
+  set adtte_os;
+  where arm in ('A: Drug X', 'B: Placebo');
+run;
+
 %macro sub_hr(var=);
-  proc sort data=adtte_os; by &var; run;
+  proc sort data=adtte_f; by &var; run;
   ods output HazardRatios = hr_&var;
-  proc phreg data=adtte_os;
+  proc phreg data=adtte_f;
     by &var;
     class arm(ref='B: Placebo') / param=ref;
     model aval * cnsr(1) = arm / ties=efron rl;
@@ -173,10 +187,27 @@ tern 的 Forest Plot 分三步：`extract_survival_subgroups()` 计算各亚组�
   data hr_&var;
     length subgrp $40 level $20;
     set hr_&var;
-    subgrp = "&var";
+    where find(description, 'A: Drug X') > 0;   /* 只留 A vs B 行 */
+    subgrp = upcase("&var");
     level  = vvalue(&var);
   run;
 %mend sub_hr;
+
+/* 总体 (All Patients) 行 */
+ods output HazardRatios = hr_all;
+proc phreg data=adtte_f;
+  class arm(ref='B: Placebo') / param=ref;
+  model aval * cnsr(1) = arm / ties=efron rl;
+  hazardratio arm / diff=ref;
+run;
+data hr_all;
+  length subgrp $40 level $20;
+  set hr_all;
+  where find(description, 'A: Drug X') > 0;
+  subgrp = 'All Patients';
+  level  = '';
+run;
+
 %sub_hr(var=sex);
 %sub_hr(var=bmrkr2);
 %sub_hr(var=strata1);
@@ -186,6 +217,16 @@ data forest;
   ord + 1;
 run;
 
+title 'Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)';
+proc print data=forest label noobs;
+  var subgrp level hazardratio waldlower waldupper;
+  label hazardratio = 'HR'
+        waldlower  = '95% CI Low'
+        waldupper  = '95% CI High';
+run;
+title;
+
+ods graphics / width=10in height=6in;
 proc sgplot data=forest noautolegend;
   highlow y=ord low=waldlower high=waldupper;
   scatter y=ord x=hazardratio
@@ -247,12 +288,18 @@ g_forest(tbl_sub, font_size = 10)
 
 ::: {.sas-r}
 ```sas
+ods graphics / width=7in height=4in;
+
+data adtr;
+  set adam.adtr;
+  where paramcd = 'SDIAM';
+run;
+
 proc sql;
   create table best as
   select usubjid, arm, min(pchg) as best_pchg
-  from adam.adtr
-  where paramcd = 'SDIAM' and avisitn > 0
-        and not missing(pchg)
+  from adtr
+  where avisitn > 0 and not missing(pchg)
   group by usubjid, arm
   order by best_pchg desc;
 quit;
@@ -262,12 +309,14 @@ data best;
   ord = _n_;
 run;
 
+title 'Best Percentage Change from Baseline in Target Lesions';
 proc sgplot data=best;
   vbarparm category=ord response=best_pchg / group=arm;
   refline -30 20 / axis=y lineattrs=(pattern=dash color=red);
   xaxis display=(novalues noticks) label='Subject';
   yaxis label='Best % Change from Baseline';
 run;
+title;
 ```
 
 ```{r}
@@ -301,11 +350,14 @@ tern 也提供了 `g_waterfall(height, id, col_var)` 的快捷函数。
 
 ::: {.sas-r}
 ```sas
+ods graphics / width=7in height=4in;
+
 proc sort data=adam.adtr out=spider;
   where paramcd = 'SDIAM';
   by usubjid avisitn;
 run;
 
+title 'Spider Plot of Tumor Size Change Over Time';
 proc sgplot data=spider;
   series x=avisitn y=pchg / group=usubjid
          grouplc=arm groupmc=arm markers
@@ -314,6 +366,7 @@ proc sgplot data=spider;
   xaxis label='Visit' values=(0 to 4 by 1);
   yaxis label='Change from Baseline (%)';
 run;
+title;
 ```
 
 ```{r}
@@ -338,15 +391,23 @@ adtr %>%
 
 ::: {.sas-r}
 ```sas
-proc sgplot data=adam.adlb;
+ods graphics / width=8in height=4in;
+
+data alt;
+  set adam.adlb;
   where saffl = 'Y' and paramcd = 'ALT' and missing(dtype)
         and avisit in ('Baseline' 'Week 2' 'Week 4' 'Week 8'
                        'Week 12' 'Week 24');
+run;
+
+title 'Alanine Aminotransferase by Visit';
+proc sgplot data=alt;
   vbox aval / category=avisit group=trt01a
               groupdisplay=cluster;
   xaxis label='Visit' discreteorder=data;
   yaxis label='ALT (U/L)';
 run;
+title;
 ```
 
 ```{r}
@@ -374,11 +435,44 @@ p_box
 
 ::: {.sas-r}
 ```sas
+/* 保存高分辨率图片: 对应 R 的 ggsave() */
 ods listing gpath="&outdir." image_dpi=300;
 ods graphics on / reset imagename='f_km_os'
                   imagefmt=png width=10in height=7in;
-/* ... PROC LIFETEST / SGPLOT ... */
+proc sgplot data=km_plot;
+  step x=time y=survival / group=stratum;
+  xaxis label='Time (Days)';
+  yaxis label='Overall Survival Probability';
+run;
+
+/* 第二张图存为 PDF (对应 ggsave 的 .pdf) */
+options orientation=landscape;
+ods pdf file="&outdir./f_alt_box.pdf";
+proc sgplot data=alt;
+  vbox aval / category=avisit group=trt01a
+              groupdisplay=cluster;
+  xaxis label='Visit' discreteorder=data;
+  yaxis label='ALT (U/L)';
+run;
+ods pdf close;
+
 ods graphics off;
+
+/* 对应 R 的 file.exists() */
+data chk;
+  length file $20;
+  file = 'f_km_os.png';
+  ok   = fileexist("&outdir./f_km_os.png");
+  output;
+  file = 'f_alt_box.pdf';
+  ok   = fileexist("&outdir./f_alt_box.pdf");
+  output;
+run;
+
+proc print data=chk label noobs;
+  var file ok;
+  label ok = 'exists';
+run;
 ```
 
 ```{r}

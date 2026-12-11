@@ -1,0 +1,468 @@
+SAS 系统
+
+996        
+997        ods graphics / reset=index imagename="95f0dfe21c";
+998        /* %t_dm —— 标准人口学宏的迷你实现 (对应 chevron 的 dmt01)
+999           连续变量: n / Mean (SD) / Median / Min - Max
+1000          分类变量: n / n (%) , 百分比按 R 端 0.5 取偶舍入 */
+1001       %macro t_dm(inds=, trtvar=, vars=, title=, outfile=);
+1002       
+1003         /* 三个治疗组 + All Patients 列 */
+1004         %let vlist = %sysfunc(translate(%str(&vars), %str(,), %str( )));
+1005         proc sql;
+1006           create table _dm_all as
+1007           select usubjid, &trtvar as trt, &vlist from &inds;
+1008           insert into _dm_all
+1009           select usubjid, 'All Patients', &vlist from &inds;
+1010         quit;
+1011       
+1012         proc format;
+1013           value $tshf
+1014             'Placebo'              = 'PLACEBO'
+1015             'Xanomeline High Dose' = 'XAN_HIGH'
+1016             'Xanomeline Low Dose'  = 'XAN_LOW'
+1017             'All Patients'         = 'TOTAL'
+1018             other                  = 'OTHER';
+1019         run;
+1020       
+1021         /* 类别顺序: SEX / AGEGR1 用显式顺序, 其余按字母 */
+1022         proc format;
+1023           value $catord
+1024             'Male' = 1 'Female' = 2
+1025             '>64'  = 1 '18-64'  = 2
+1026             other  = 99;
+1027         run;
+1028       
+1029         %local i v vn dsid ty vl vlab;
+1030         %do i = 1 %to %sysfunc(countw(&vars));
+1031           %let v = %scan(&vars, &i);
+1032           %let dsid = %sysfunc(open(&inds));
+1033           %let vn   = %sysfunc(varnum(&dsid, &v));
+1034           %let ty   = %sysfunc(vartype(&dsid, &vn));
+1035           %let vl   = %sysfunc(varlabel(&dsid, &vn));
+1036           %let dsid = %sysfunc(close(&dsid));
+1037           %if %length(&vl) > 1 %then %let vlab = &vl;
+1038           %else %let vlab = %upcase(&v);
+1039       
+1040           %if &ty = N %then %do;
+1041             proc means data=_dm_all nway noprint;
+1042               class trt;
+1043               var &v;
+1044               output out=_m_&i n=n mean=mean std=sd median=med min=mn max=mx;
+1045             run;
+1046             data _r_&i;
+1047               set _m_&i;
+1048               length label $60 tsh $12 value $30;
+1049               tsh = put(trt, $tshf.);
+1050               label = "  &vlab"; ord = &i; sub = 0; value = ''; output;
+1051               label = '    n'; ord = &i; sub = 1;
+1052               value = strip(put(n, 3.)); output;
+1053               label = '    Mean (SD)'; ord = &i; sub = 2;
+SAS 系统
+
+1054               value = strip(put(mean, 5.1)) || ' (' || strip(put(sd, 5.1)) || ')'; output;
+1055               label = '    Median'; ord = &i; sub = 3;
+1056               value = strip(put(med, 5.1)); output;
+1057               label = '    Min - Max'; ord = &i; sub = 4;
+1058               value = strip(put(mn, 3.)) || ' - ' || strip(put(mx, 3.)); output;
+1059               keep label tsh value ord sub;
+1060             run;
+1061           %end;
+1062           %else %do;
+1063             proc freq data=_dm_all noprint;
+1064               tables trt*&v / out=_f_&i;
+1065             run;
+1066             data _f_&i;
+1067               set _f_&i(rename=(count=cnt percent=pct));
+1068             run;
+1069             proc sql;
+1070               create table _n_&i as
+1071               select trt, sum(cnt) as n
+1072               from _f_&i group by trt;
+1073       
+1074               create table _c_&i as
+1075               select &v as cat,
+1076                      min(input(put(&v, $catord.), 8.)) as corder
+1077               from _dm_all group by &v;
+1078             quit;
+1079             proc sort data=_c_&i; by corder cat; run;
+1080             data _c_&i;
+1081               set _c_&i;
+1082               rank = _n_;
+1083             run;
+1084       
+1085             proc sql;
+1086               /* 完整 组×类别 网格, 保证零计数显示为 0 (与 R 一致) */
+1087               create table _j_&i as
+1088               select t.trt, c.cat, c.rank, n.n,
+1089                      coalesce(f.cnt, 0) as cnt
+1090               from (select distinct trt from _dm_all) t
+1091                    cross join _c_&i c
+1092                    left join _n_&i n on t.trt = n.trt
+1093                    left join _f_&i f on t.trt = f.trt and f.&v = c.cat;
+1094             quit;
+1095             proc sort data=_j_&i; by trt rank; run;
+1096       
+1097             data _r_&i;
+1098               set _j_&i;
+1099               by trt;
+1100               length label $60 tsh $12 value $30;
+1101               tsh = put(trt, $tshf.);
+1102               if first.trt then do;
+1103                 label = "  &vlab"; ord = &i; sub = 0; value = ''; output;
+1104                 label = '    n'; ord = &i; sub = 1;
+1105                 value = strip(put(n, 3.)); output;
+1106               end;
+1107               label = '    ' || trim(cat); ord = &i; sub = 2 + rank;
+1108               if cnt = 0 then value = '0';
+1109               else do;
+1110                 x  = cnt / n * 100 * 10;
+1111                 rx = round(x);
+SAS 系统
+
+1112                 if abs(x - int(x) - 0.5) < 1e-9 and mod(int(x), 2) = 0
+1113                   then rx = int(x);
+1114                 value = strip(put(cnt, 3.)) || ' ('
+1115                      || strip(put(rx / 10, 5.1)) || '%)';
+1116               end;
+1117               output;
+1118               keep label tsh value ord sub;
+1119             run;
+1120           %end;
+1121         %end;
+1122       
+1123         data _dm_rows;
+1124           set %do i = 1 %to %sysfunc(countw(&vars)); _r_&i %end;;
+1125         run;
+1126       
+1127         proc sort data=_dm_rows; by ord sub tsh; run;
+1128         proc transpose data=_dm_rows out=_dm_w(drop=_name_);
+1129           by ord sub label;
+1130           id tsh;
+1131           var value;
+1132         run;
+1133       
+1134         proc sql noprint;
+1135           select count(distinct usubjid) into :tn_p trimmed
+1136           from &inds where &trtvar = 'Placebo';
+1137           select count(distinct usubjid) into :tn_h trimmed
+1138           from &inds where &trtvar = 'Xanomeline High Dose';
+1139           select count(distinct usubjid) into :tn_l trimmed
+1140           from &inds where &trtvar = 'Xanomeline Low Dose';
+1141           select count(distinct usubjid) into :tn_t trimmed
+1142           from &inds;
+1143         quit;
+1144       
+1145         options ps=60 ls=160;
+1146         title1 "&title";
+1147         ods rtf file="&outfile" style=journal bodytitle;
+1148         proc report data=_dm_w nowd headline split='|';
+1149           column ord label PLACEBO XAN_HIGH XAN_LOW TOTAL;
+1150           define ord      / order noprint;
+1151           define label    / display ' ' width=40;
+1152           define PLACEBO  / display "Placebo|(N=&tn_p)";
+1153           define XAN_HIGH / display "Xanomeline High Dose|(N=&tn_h)";
+1154           define XAN_LOW  / display "Xanomeline Low Dose|(N=&tn_l)";
+1155           define TOTAL    / display "All Patients|(N=&tn_t)";
+1156         run;
+1157         ods rtf close;
+1158         title;
+1159       %mend t_dm;
+1160       
+1161       %t_dm(inds=adsl_std, trtvar=actarm,
+1162             vars=aage agegr1 sex race,
+1163             title=%str(Table 14.1.1 Demographics),
+1164             outfile=&outdir./t_dm.rtf);
+NOTE: 表 WORK._DM_ALL 创建完成，有 254 行，6 列。
+
+NOTE: 254 行已插入至 WORK._DM_ALL 中。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+SAS 系统
+
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 输出格式 $TSHF 已输出。
+
+NOTE: “PROCEDURE FORMAT”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+NOTE: 输出格式 $CATORD 已输出。
+
+NOTE: “PROCEDURE FORMAT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ALL. 读取了 508 个观测
+NOTE: 数据集 WORK._M_1 有 4 个观测和 9 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._M_1. 读取了 4 个观测
+NOTE: 数据集 WORK._R_1 有 20 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ALL. 读取了 508 个观测
+NOTE: 数据集 WORK._F_2 有 8 个观测和 4 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+
+NOTE: 从数据集 WORK._F_2. 读取了 8 个观测
+NOTE: 数据集 WORK._F_2 有 8 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+NOTE: 表 WORK._N_2 创建完成，有 4 行，2 列。
+
+NOTE: 表 WORK._C_2 创建完成，有 2 行，2 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+SAS 系统
+
+
+
+NOTE: 从数据集 WORK._C_2. 读取了 2 个观测
+NOTE: 数据集 WORK._C_2 有 2 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._C_2. 读取了 2 个观测
+NOTE: 数据集 WORK._C_2 有 2 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 执行该查询涉及到执行无法优化的一个或多个笛卡尔乘积连接。
+NOTE: 表 WORK._J_2 创建完成，有 8 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+
+NOTE: 从数据集 WORK._J_2. 读取了 8 个观测
+NOTE: 数据集 WORK._J_2 有 8 个观测和 5 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._J_2. 读取了 8 个观测
+NOTE: 数据集 WORK._R_2 有 16 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ALL. 读取了 508 个观测
+NOTE: 数据集 WORK._F_3 有 8 个观测和 4 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._F_3. 读取了 8 个观测
+NOTE: 数据集 WORK._F_3 有 8 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 表 WORK._N_3 创建完成，有 4 行，2 列。
+SAS 系统
+
+
+NOTE: 表 WORK._C_3 创建完成，有 2 行，2 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+
+NOTE: 从数据集 WORK._C_3. 读取了 2 个观测
+NOTE: 数据集 WORK._C_3 有 2 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._C_3. 读取了 2 个观测
+NOTE: 数据集 WORK._C_3 有 2 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 执行该查询涉及到执行无法优化的一个或多个笛卡尔乘积连接。
+NOTE: 表 WORK._J_3 创建完成，有 8 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.06 秒
+      
+
+
+NOTE: 从数据集 WORK._J_3. 读取了 8 个观测
+NOTE: 数据集 WORK._J_3 有 8 个观测和 5 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._J_3. 读取了 8 个观测
+NOTE: 数据集 WORK._R_3 有 16 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ALL. 读取了 508 个观测
+NOTE: 数据集 WORK._F_4 有 10 个观测和 4 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+
+NOTE: 从数据集 WORK._F_4. 读取了 10 个观测
+SAS 系统
+
+NOTE: 数据集 WORK._F_4 有 10 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 表 WORK._N_4 创建完成，有 4 行，2 列。
+
+NOTE: 表 WORK._C_4 创建完成，有 3 行，2 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+
+NOTE: 从数据集 WORK._C_4. 读取了 3 个观测
+NOTE: 数据集 WORK._C_4 有 3 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._C_4. 读取了 3 个观测
+NOTE: 数据集 WORK._C_4 有 3 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 执行该查询涉及到执行无法优化的一个或多个笛卡尔乘积连接。
+NOTE: 表 WORK._J_4 创建完成，有 12 行，5 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+
+NOTE: 从数据集 WORK._J_4. 读取了 12 个观测
+NOTE: 数据集 WORK._J_4 有 12 个观测和 5 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+
+NOTE: 从数据集 WORK._J_4. 读取了 12 个观测
+NOTE: 数据集 WORK._R_4 有 20 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._R_1. 读取了 20 个观测
+NOTE: 从数据集 WORK._R_2. 读取了 16 个观测
+SAS 系统
+
+NOTE: 从数据集 WORK._R_3. 读取了 16 个观测
+NOTE: 从数据集 WORK._R_4. 读取了 20 个观测
+NOTE: 数据集 WORK._DM_ROWS 有 72 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ROWS. 读取了 72 个观测
+NOTE: 数据集 WORK._DM_ROWS 有 72 个观测和 5 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+
+NOTE: 从数据集 WORK._DM_ROWS. 读取了 72 个观测
+NOTE: 数据集 WORK._DM_W 有 18 个观测和 7 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/export-chevron/t_dm.rtf
+
+NOTE: 从数据集 WORK._DM_W. 读取了 18 个观测
+NOTE: PROCEDURE REPORT 已打印第 15-16 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+1165       
+1166       quit;run;
+1167       
+1168       
+1169       
+SAS 系统
+
+1170       

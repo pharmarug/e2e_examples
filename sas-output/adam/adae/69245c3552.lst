@@ -1,0 +1,9 @@
+SAS 系统
+
+FREQ 过程
+
+asevn    asev          频数
+-----------------------------
+    1    MILD             770
+    2    MODERATE         378
+    3    SEVERE            43

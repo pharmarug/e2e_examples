@@ -1,0 +1,10 @@
+SAS 系统
+
+FREQ 过程
+
+paramcd    cnsr    evntdesc                频数
+-------------------------------------------------
+OS            0    DEATH                        3
+OS            1    LAST KNOWN ALIVE           251
+TTAE          0    FIRST TEAE                 217
+TTAE          1    END OF TEAE WINDOW          37

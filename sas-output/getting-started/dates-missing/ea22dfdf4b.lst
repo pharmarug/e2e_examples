@@ -1,0 +1,10 @@
+SAS 系统
+
+观测    VISITNUM           VISIT             n    n_miss    pct_miss
+
+  1        3.5      AMBUL ECG PLACEMENT      5       1        20.0%
+  2        9.3      UNSCHEDULED 9.3          5       1        20.0%
+  3        4.1      UNSCHEDULED 4.1        104       6         5.8%
+  4        9.2      UNSCHEDULED 9.2         76       4         5.3%
+  5        6.0      AMBUL ECG REMOVAL       52       2         3.8%
+  6        5.1      UNSCHEDULED 5.1         87       3         3.4%

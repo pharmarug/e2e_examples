@@ -1,0 +1,21 @@
+SAS 系统
+
+FREQ 过程
+
+ARMCD       ARM                       频数
+--------------------------------------------
+Pbo         Placebo                       86
+Scrnfail    Screen Failure                52
+Xan_Hi      Xanomeline High Dose          84
+Xan_Lo      Xanomeline Low Dose           84
+
+SAS 系统
+
+FREQ 过程
+
+  Serious Event
+
+AESER      频数
+-----------------
+N            1188
+Y               3

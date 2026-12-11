@@ -1,0 +1,75 @@
+SAS 系统
+
+718        
+719        ods graphics / reset=index imagename="a5708fd230";
+720        proc sql;
+721          create table trtdt as
+722          select usubjid,
+723                 min(exstdt) as trtsdt format=date9.
+724                             label='Date of First Exposure to Treatment',
+725                 max(exendt) as trtedt format=date9.
+726                             label='Date of Last Exposure to Treatment'
+727          from ex_ext
+728          group by usubjid;
+NOTE: 表 WORK.TRTDT 创建完成，有 254 行，3 列。
+
+729        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+730        
+731        proc sort data=trtdt; by usubjid; run;
+
+NOTE: 输入数据集已排序，故未进行排序。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+732        proc sort data=adsl_trt; by usubjid; run;
+
+NOTE: 从数据集 WORK.ADSL_TRT. 读取了 254 个观测
+NOTE: 数据集 WORK.ADSL_TRT 有 254 个观测和 22 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+733        
+734        data adsl_dt;
+735          merge adsl_trt(in=a) trtdt;
+736          by usubjid;
+737          if a;
+738          if nmiss(trtsdt, trtedt) = 0 then trtdurd = trtedt - trtsdt + 1;
+739        run;
+
+NOTE: 从数据集 WORK.ADSL_TRT. 读取了 254 个观测
+NOTE: 从数据集 WORK.TRTDT. 读取了 254 个观测
+NOTE: 数据集 WORK.ADSL_DT 有 254 个观测和 25 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+740        
+741        proc print data=adsl_dt(obs=6) noobs;
+742          var usubjid trt01a trtsdt trtedt trtdurd;
+743        run;
+
+NOTE: 从数据集 WORK.ADSL_DT. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+744        
+745        quit;run;
+746        
+747        
+748        
+SAS 系统
+
+749        

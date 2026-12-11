@@ -1,0 +1,43 @@
+SAS 系统
+
+1112       
+1113       ods graphics / reset=index imagename="69245c3552";
+1114       data adae5;
+1115         set adae4;
+1116         length asev $8;
+1117         asev = aesev;
+1118         select (aesev);
+1119           when ('MILD')     asevn = 1;
+1120           when ('MODERATE') asevn = 2;
+1121           when ('SEVERE')   asevn = 3;
+1122           otherwise         asevn = .;
+1123         end;
+1124       run;
+
+NOTE: 从数据集 WORK.ADAE4. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE5 有 1191 个观测和 56 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1125       
+1126       proc freq data=adae5;
+1127         tables asevn*asev / list missing nocum nopercent;
+1128       run;
+
+NOTE: 从数据集 WORK.ADAE5. 读取了 1191 个观测
+NOTE: PROCEDURE FREQ 已打印第 11 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.08 秒
+      CPU 时间          0.04 秒
+      
+
+1129       
+1130       quit;run;
+1131       
+1132       
+1133       
+SAS 系统
+
+1134       

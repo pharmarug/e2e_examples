@@ -1,0 +1,15 @@
+SAS 系统
+
+FREQ 过程
+
+agegr1n    agegr1      频数
+-----------------------------
+      1    <65             33
+      2    >=65           221
+
+
+racen    RACE                                  频数
+-----------------------------------------------------
+    1    WHITE                                    230
+    2    BLACK OR AFRICAN AMERICAN                 23
+    3    AMERICAN INDIAN OR ALASKA NATIVE           1

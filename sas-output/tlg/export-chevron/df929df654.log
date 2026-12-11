@@ -1,0 +1,62 @@
+SAS 系统
+
+767        
+768        ods graphics / reset=index imagename="df929df654";
+769        /* SAS 标准宏通常也要求输入数据满足"宏规范" */
+770        data adsl_std;
+771          set adam.adsl(rename=(sex=sex_std));
+772          where saffl = 'Y';
+773        
+774          /* ADAM 库未附带格式目录, SEX 为原始 M/F;
+775             转成与 R 端一致的 Male/Female */
+776          length sex $6;
+777          if sex_std = 'F' then sex = 'Female';
+778          else if sex_std = 'M' then sex = 'Male';
+779          else sex = sex_std;
+780        
+781          aage = age;
+782          label aage = 'Age (yr)';
+783          label agegr1 = ' ';  /* 与 R 一致: 行标题用变量名 */
+784          label sex = ' ';
+785          label race = ' ';
+786        
+787          if missing(dthfl) then dthfl = 'N';
+788          if eosstt = 'DISCONTINUED' then dcsreas = 'OTHER';
+789          else dcsreas = '';
+790          drop sex_std;
+791        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.ADSL_STD 有 254 个观测和 59 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+792        
+793        data adae_std;
+794          set adam.adae;
+795          where saffl = 'Y';
+796          anl01fl = ifc(trtemfl = 'Y', 'Y', 'N');
+797          if arel in ('POSSIBLE' 'PROBABLE') then arel = 'Y';
+798          else arel = 'N';
+799          if missing(aeacn) then aeacn = 'DOSE NOT CHANGED';
+800        run;
+
+NOTE: 从数据集 ADAM.ADAE. 读取了 1191 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.ADAE_STD 有 1191 个观测和 108 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+801        
+802        quit;run;
+803        
+804        
+805        
+SAS 系统
+
+806        

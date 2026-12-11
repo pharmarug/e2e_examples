@@ -1,0 +1,60 @@
+SAS 系统
+
+dataset           n
+-------------------
+ours            254
+reference       254
+
+SAS 系统
+
+COMPARE 过程
+比较 WORK.REF_ADSL 与 WORK.ADSL
+(METHOD=RELATIVE(1), CRITERION=0)
+
+数据集汇总
+
+数据集                 创建时间          修改时间  变量数  观测数  标签
+
+WORK.REF_ADSL  11DEC26:17:05:45  11DEC26:17:05:45    57     254  Subject Level Analysis
+WORK.ADSL      11DEC26:17:05:44  11DEC26:17:05:44    33     254
+
+
+变量汇总
+
+共同的变量数: 28。
+在“WORK.REF_ADSL”中但不在“WORK.ADSL”中的变量数: 29。
+在“WORK.ADSL”中但不在“WORK.REF_ADSL”中的变量数: 5。
+具有不同属性的变量数: 8。
+ID 变量数: 1。
+VAR 语句变量数: 6。
+
+
+具有不同属性的共同变量列表
+
+变量      数据集         类型  长度  输出格式  标签
+
+SAFFL     WORK.REF_ADSL  Char       1            Safety Population Flag
+          WORK.ADSL      Char       1
+LSTALVDT  WORK.REF_ADSL  Num        8  DATE9.    Date Last Known Alive
+          WORK.ADSL      Num        8  DATE9.
+TRTDURD   WORK.REF_ADSL  Num        8            Total Treatment Duration (Days)
+          WORK.ADSL      Num        8
+DTHDT     WORK.REF_ADSL  Num        8  DATE9.    Date of Death
+          WORK.ADSL      Num        8  DATE9.
+
+
+ 观测汇总
+
+观测                  基准    比较  ID
+
+第一个观测              1        1  USUBJID=01-701-1015
+最后一个观测          254      254  USUBJID=01-718-1427
+
+共同的观测数: 254。
+从“WORK.REF_ADSL”中读取的总观测数: 254。
+从“WORK.ADSL”中读取的总观测数: 254。
+
+部分比较变量不等的观测数: 0。
+所有比较变量都相等的观测数: 254。
+
+NOTE: 未找到不等值。所有比较的值都完全相等。

@@ -1,0 +1,714 @@
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数         142
+使用的观测数         142
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+     142         101          41       28.87
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       801.165       798.295
+AIC            801.165       800.295
+SBC            801.165       802.910
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   2.8699          1        0.0903
+评分                     2.8655          1        0.0905
+Wald                     2.8383          1        0.0920
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        2.8383       0.0920
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.34129    0.20257     2.8383    0.0920    0.711    0.478    1.057 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.711       0.478       1.057
+
+Sex=F
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          78
+使用的观测数          78
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      78          55          23       29.49
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       370.849       366.414
+AIC            370.849       368.414
+SBC            370.849       370.422
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   4.4342          1        0.0352
+评分                     4.4888          1        0.0341
+Wald                     4.3712          1        0.0366
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        4.3712       0.0366
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.58064    0.27772     4.3712    0.0366    0.560    0.325    0.964 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.560       0.325       0.964
+
+Sex=M
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          64
+使用的观测数          64
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      64          46          18       28.13
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       294.442       294.345
+AIC            294.442       296.345
+SBC            294.442       298.174
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   0.0969          1        0.7555
+评分                     0.0967          1        0.7558
+Wald                     0.0966          1        0.7559
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        0.0966       0.7559
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.09399    0.30237     0.0966    0.7559    0.910    0.503    1.646 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.910       0.503       1.646
+
+Continuous Level Biomarker 2=HIGH
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          43
+使用的观测数          43
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      43          34           9       20.93
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       200.571       199.296
+AIC            200.571       201.296
+SBC            200.571       202.823
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   1.2750          1        0.2588
+评分                     1.2536          1        0.2629
+Wald                     1.2373          1        0.2660
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        1.2373       0.2660
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.40609    0.36508     1.2373    0.2660    0.666    0.326    1.363 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.666       0.326       1.363
+
+Continuous Level Biomarker 2=LOW
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          50
+使用的观测数          50
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      50          36          14       28.00
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       209.376       208.759
+AIC            209.376       210.759
+SBC            209.376       212.343
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   0.6173          1        0.4320
+评分                     0.6165          1        0.4324
+Wald                     0.6128          1        0.4337
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        0.6128       0.4337
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.27211    0.34760     0.6128    0.4337    0.762    0.385    1.506 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.762       0.385       1.506
+
+Continuous Level Biomarker 2=MEDIUM
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          49
+使用的观测数          49
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      49          31          18       36.73
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       182.357       181.860
+AIC            182.357       183.860
+SBC            182.357       185.294
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   0.4969          1        0.4809
+评分                     0.5021          1        0.4786
+Wald                     0.4994          1        0.4798
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        0.4994       0.4798
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.26771    0.37885     0.4994    0.4798    0.765    0.364    1.608 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.765       0.364       1.608
+
+Stratification Factor 1=A
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          50
+使用的观测数          50
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      50          34          16       32.00
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       201.762       200.242
+AIC            201.762       202.242
+SBC            201.762       203.768
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   1.5205          1        0.2175
+评分                     1.5009          1        0.2205
+Wald                     1.4771          1        0.2242
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        1.4771       0.2242
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.44706    0.36783     1.4771    0.2242    0.640    0.311    1.315 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.640       0.311       1.315
+
+Stratification Factor 1=B
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          56
+使用的观测数          56
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      56          41          15       26.79
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       245.994       245.405
+AIC            245.994       247.405
+SBC            245.994       249.118
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   0.5893          1        0.4427
+评分                     0.5864          1        0.4438
+Wald                     0.5835          1        0.4449
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        0.5835       0.4449
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.24620    0.32229     0.5835    0.4449    0.782    0.416    1.470 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.782       0.416       1.470
+
+Stratification Factor 1=C
+
+PHREG 过程
+
+                        模型信息
+
+数据集                   WORK.ADTTE_F
+因变量                   AVAL             Analysis Value
+删失变量                 CNSR             Censor
+删失值                   1
+结值处理                 EFRON
+
+
+读取的观测数          36
+使用的观测数          36
+
+
+          分类水平信息
+
+分类     值             设计变量
+
+ARM      A: Drug X             1
+         B: Placebo            0
+
+
+            事件和删失值个数汇总
+
+                                        删失
+    合计        事件        删失      百分比
+
+      36          26          10       27.78
+
+
+                            收敛状态
+
+满足收敛准则 (GCONV=1E-8)。
+
+
+           模型拟合统计量
+
+                    无            带
+准则            协变量        协变量
+
+-2 LOG L       142.087       139.848
+AIC            142.087       141.848
+SBC            142.087       143.106
+
+
+                 检验全局原假设: BETA=0
+
+检验                       卡方     自由度     Pr > 卡方
+
+似然比                   2.2391          1        0.1346
+评分                     2.3408          1        0.1260
+Wald                     2.2720          1        0.1317
+
+
+                3 型检验
+
+效应    自由度     Wald 卡方    Pr > 卡方
+
+ARM          1        2.2720       0.1317
+
+
+                                                        最大似然估计分析
+
+                             参数       标准                          危险
+参数            自由度       估计       误差       卡方 Pr > 卡方       率  95% 危险率置信限 标签
+
+ARM  A: Drug X       1   -0.62450    0.41431     2.2720    0.1317    0.536    0.238    1.206 Description of Planned Arm A: Drug X
+
+
+           “Description of Planned Arm”的“”危险比
+
+说明                              点估计       95% Wald 置信限
+
+ARM A: Drug X vs B: Placebo        0.536       0.238       1.206
+
+Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)
+
+                                        95% CI      95% CI
+subgrp          level           HR         Low        High
+
+All Patients                 0.711       0.478       1.057
+SEX             F            0.560       0.325       0.964
+SEX             M            0.910       0.503       1.646
+BMRKR2          HIGH         0.666       0.326       1.363
+BMRKR2          LOW          0.762       0.385       1.506
+BMRKR2          MEDIUM       0.765       0.364       1.608
+STRATA1         A            0.640       0.311       1.315
+STRATA1         B            0.782       0.416       1.470
+STRATA1         C            0.536       0.238       1.206

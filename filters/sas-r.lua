@@ -100,6 +100,27 @@ local function json_decode(s)
   return quarto.json.decode(s)
 end
 
+-- skip reason for a block key, from sas-run/manifest.json (blocks the
+-- runner deliberately does not execute, e.g. %include of project programs)
+local skip_map
+local function skip_reason(key)
+  if skip_map == nil then
+    skip_map = {}
+    local man = read_file((quarto.project.directory or ".") .. "/sas-run/manifest.json")
+    if man then
+      local ok, data = pcall(json_decode, man)
+      if ok and type(data) == "table" then
+        for _, r in ipairs(data) do
+          if r.key and r.skip ~= nil and r.skip ~= pandoc.json.null then
+            skip_map[r.key] = tostring(r.skip)
+          end
+        end
+      end
+    end
+  end
+  return skip_map[key]
+end
+
 -- page path relative to the project, without extension, e.g. "adam/adsl"
 local page_rel, page_depth
 local function page_info()
@@ -124,7 +145,15 @@ local function sas_output(sas_blocks)
   local page, depth = page_info()
   local dir = (quarto.project.directory or ".") .. "/sas-output/" .. page .. "/"
   local meta_s = read_file(dir .. key .. ".json")
-  if not meta_s then return nil end
+  if not meta_s then
+    local why = skip_reason(key)
+    if why then
+      return pandoc.List({ pandoc.Div({ pandoc.Plain({ pandoc.Str(
+        "该块未在站点运行（" .. why .. "），SAS 代码仅供参考") }) },
+        pandoc.Attr("", { "sas-run-meta", "sas-skip-note" })) })
+    end
+    return nil
+  end
   local meta = json_decode(meta_s)
 
   local out = pandoc.List()
@@ -138,6 +167,7 @@ local function sas_output(sas_blocks)
   local html = read_file(dir .. key .. ".html")
   local lst  = read_file(dir .. key .. ".lst")
   local has_html = html ~= nil and html:match("%S") ~= nil
+  local has_img = meta.images ~= nil and #meta.images > 0
   if (has_html or lst) and meta.autoprint and meta.autoprint ~= pandoc.json.null then
     out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str("代码本身无打印输出，以下自动显示 "),
       pandoc.Code(tostring(meta.autoprint)), pandoc.Str(" 的前 6 行（类似 R 的 head()）") }) },
@@ -146,6 +176,9 @@ local function sas_output(sas_blocks)
   if has_html then
     out:insert(pandoc.RawBlock("html",
       '<div class="sas-html-output">' .. html .. "</div>"))
+  elseif has_img then
+    -- graphics-only block: the images below are the output; the listing /
+    -- log only carries procedure notes
   elseif lst then
     out:insert(pandoc.CodeBlock(lst:gsub("\n+$", ""), pandoc.Attr("", { "sas-lst" })))
   elseif meta.status ~= "error" then

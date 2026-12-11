@@ -1,0 +1,42 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="3bbc05cebd";
+171        libname xptout xport "%sysfunc(pathname(work))/dm.xpt";
+NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD45360_HRB1L03886_\Prc2\dm.xpt
+172        
+173        data xptout.dm(label='Demographics');
+174          set sdtm.dm(keep=studyid usubjid age sex race arm);
+175        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 XPTOUT.DM 有 306 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+176        
+177        libname xptin xport "%sysfunc(pathname(work))/dm.xpt";
+NOTE: 已成功分配逻辑库引用名“XPTIN”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD45360_HRB1L03886_\Prc2\dm.xpt
+178        proc contents data=xptin.dm varnum;
+179        run;
+
+NOTE: “PROCEDURE CONTENTS”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+NOTE: PROCEDURE CONTENTS 已打印第 1 页。
+
+180        
+181        quit;run;
+182        
+183        
+184        
+SAS 系统
+
+185        

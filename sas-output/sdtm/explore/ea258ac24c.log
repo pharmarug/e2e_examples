@@ -1,0 +1,97 @@
+SAS 系统
+
+1275       
+1276       ods graphics / reset=index imagename="ea258ac24c";
+1277       /* SUPPAE：IDVAR = AESEQ，按记录合并 */
+1278       data suppae;
+1279         set sdtm.suppae;
+1280         aeseq = input(idvarval, best.);
+1281       run;
+
+NOTE: 从数据集 SDTM.SUPPAE. 读取了 1191 个观测
+NOTE: 数据集 WORK.SUPPAE 有 1191 个观测和 11 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1282       proc sort data=suppae; by usubjid aeseq; run;
+
+NOTE: 从数据集 WORK.SUPPAE. 读取了 1191 个观测
+NOTE: 数据集 WORK.SUPPAE 有 1191 个观测和 11 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1283       proc transpose data=suppae out=suppae_t(drop=_name_ _label_);
+1284         by usubjid aeseq;
+1285         id qnam;
+1286         idlabel qlabel;
+1287         var qval;
+1288       run;
+
+NOTE: 从数据集 WORK.SUPPAE. 读取了 1191 个观测
+NOTE: 数据集 WORK.SUPPAE_T 有 1191 个观测和 3 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1289       
+1290       proc sort data=sdtm.ae out=ae; by usubjid aeseq; run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
+NOTE: 数据集 WORK.AE 有 1191 个观测和 35 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+1291       data ae_full;
+1292         merge ae(in=a) suppae_t;
+1293         by usubjid aeseq;
+1294         if a;
+1295       run;
+
+NOTE: 从数据集 WORK.AE. 读取了 1191 个观测
+NOTE: 从数据集 WORK.SUPPAE_T. 读取了 1191 个观测
+NOTE: 数据集 WORK.AE_FULL 有 1191 个观测和 36 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1296       
+1297       proc freq data=ae_full;
+1298         tables aetrtem / nocum nopercent;
+1299       run;
+
+NOTE: 从数据集 WORK.AE_FULL. 读取了 1191 个观测
+NOTE: PROCEDURE FREQ 已打印第 15 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+1300       
+1301       /* QLABEL 转置后成为变量标签 */
+1302       proc sql;
+1303         select memname, name, label
+1304         from dictionary.columns
+1305         where libname = 'WORK' and memname = 'AE_FULL' and name = 'AETRTEM';
+1306       quit;
+NOTE: PROCEDURE SQL 已打印第 16 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+1307       
+1308       quit;run;
+1309       
+1310       
+1311       
+SAS 系统
+
+1312       

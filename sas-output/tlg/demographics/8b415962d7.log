@@ -1,0 +1,292 @@
+SAS 系统
+
+541        
+542        ods graphics / reset=index imagename="8b415962d7";
+543        /*---- 0. 人群与列总数 (Big N) ----*/
+544        data adsl;
+545          set adam.adsl;
+546          where saffl = 'Y';
+547          length armshort $8;
+548          armshort = ifc(arm = 'Placebo', 'PLACEBO',
+549                      ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH',
+550                      ifc(arm = 'Xanomeline Low Dose', 'XAN_LOW', 'OTHER')));
+551          output;
+552          trt01an = 99; arm = 'Total'; armshort = 'TOTAL'; output;   /* 合计列 */
+553        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.ADSL 有 508 个观测和 59 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+554        
+555        proc sql noprint;
+556          create table bign as
+557          select arm, count(distinct usubjid) as bign
+558          from adsl group by arm;
+NOTE: 表 WORK.BIGN 创建完成，有 4 行，2 列。
+
+559        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+560        
+561        /*---- 1. 连续变量: AGE ----*/
+562        proc means data=adsl nway noprint;
+563          class arm;
+564          var age;
+565          output out=age_s n=n mean=mean std=sd
+566                 median=median min=min max=max;
+567        run;
+
+NOTE: 从数据集 WORK.ADSL. 读取了 508 个观测
+NOTE: 数据集 WORK.AGE_S 有 4 个观测和 9 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+568        
+569        data age_c;
+570          set age_s;
+571          length stat $40 value $30 armshort $8;
+572          armshort = ifc(arm = 'Placebo', 'PLACEBO',
+573                      ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH',
+574                      ifc(arm = 'Xanomeline Low Dose', 'XAN_LOW', 'TOTAL')));
+575          ord = 1;
+576          stat = 'n';         value = put(n, 3.);              sub=1; output;
+577          stat = 'Mean (SD)'; value = strip(put(mean, 5.1)) || ' ('
+578                                || strip(put(sd, 6.2)) || ')'; sub=2; output;
+579          stat = 'Median';    value = strip(put(median, 5.1));  sub=3; output;
+580          stat = 'Min, Max';  value = strip(put(min, 3.)) || ', '
+581                                || strip(put(max, 3.));        sub=4; output;
+582        run;
+
+NOTE: 从数据集 WORK.AGE_S. 读取了 4 个观测
+NOTE: 数据集 WORK.AGE_C 有 16 个观测和 14 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+583        
+584        /*---- 2. 分类变量: SEX / AGEGR1 / RACE ----*/
+585        %macro freq(var=, ord=);
+586          proc freq data=adsl noprint;
+587            tables arm*&var / out=f_&var(drop=percent);
+588          run;
+589          proc sql;
+590            create table c_&var as
+591            select case when a.arm = 'Placebo' then 'PLACEBO'
+592                        when a.arm = 'Xanomeline High Dose' then 'XAN_HIGH'
+593                        when a.arm = 'Xanomeline Low Dose'  then 'XAN_LOW'
+594                        else 'TOTAL' end as armshort,
+595                   a.&var as stat length=40,
+596                   case when a.count = 0 then '0'
+597                        else put(a.count, 3.) || ' (' ||
+598                             strip(put(a.count / b.bign * 100, 5.1)) || '%)'
+599                   end as value length=30,
+600                   &ord as ord
+601            from f_&var a left join bign b on a.arm = b.arm;
+602          quit;
+603        %mend freq;
+604        %freq(var=agegr1, ord=2);
+
+NOTE: 从数据集 WORK.ADSL. 读取了 508 个观测
+NOTE: 数据集 WORK.F_AGEGR1 有 8 个观测和 3 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+NOTE: 表 WORK.C_AGEGR1 创建完成，有 8 行，4 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.06 秒
+      
+
+605        data c_agegr1;          /* 行序与 R 一致：>64 在前 */
+606          set c_agegr1;
+607          if stat = '>64' then sub = 1; else sub = 2;
+608        run;
+
+NOTE: 从数据集 WORK.C_AGEGR1. 读取了 8 个观测
+NOTE: 数据集 WORK.C_AGEGR1 有 8 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+609        %freq(var=sex,    ord=3);
+
+NOTE: 从数据集 WORK.ADSL. 读取了 508 个观测
+NOTE: 数据集 WORK.F_SEX 有 8 个观测和 3 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+NOTE: 表 WORK.C_SEX 创建完成，有 8 行，4 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.09 秒
+      
+
+610        data c_sex;  set c_sex;  sub = 1; run;
+
+NOTE: 从数据集 WORK.C_SEX. 读取了 8 个观测
+NOTE: 数据集 WORK.C_SEX 有 8 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+611        %freq(var=race,   ord=4);
+
+NOTE: 从数据集 WORK.ADSL. 读取了 508 个观测
+NOTE: 数据集 WORK.F_RACE 有 10 个观测和 3 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.07 秒
+      
+
+NOTE: 表 WORK.C_RACE 创建完成，有 10 行，4 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+612        data c_race; set c_race; sub = 1; run;
+
+NOTE: 从数据集 WORK.C_RACE. 读取了 10 个观测
+NOTE: 数据集 WORK.C_RACE 有 10 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+613        
+614        /* 每节的小标题行（各列留空） */
+615        data heads;
+616          length stat $40 value $30 armshort $8;
+617          value = '';
+618          do ord = 1 to 4;
+619            if      ord = 1 then stat = 'Age (years)';
+620            else if ord = 2 then stat = 'Age Group';
+621            else if ord = 3 then stat = 'Sex';
+622            else                 stat = 'Race';
+623            sub = 0;
+624            do armshort = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW', 'TOTAL';
+625              output;
+626            end;
+627          end;
+628        run;
+
+NOTE: 数据集 WORK.HEADS 有 16 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+629        
+630        /*---- 3. 拼接 + 转置 ----*/
+631        data all;
+632          set heads age_c c_agegr1 c_sex c_race;
+633        run;
+
+NOTE: 从数据集 WORK.HEADS. 读取了 16 个观测
+NOTE: 从数据集 WORK.AGE_C. 读取了 16 个观测
+NOTE: 从数据集 WORK.C_AGEGR1. 读取了 8 个观测
+NOTE: 从数据集 WORK.C_SEX. 读取了 8 个观测
+NOTE: 从数据集 WORK.C_RACE. 读取了 10 个观测
+NOTE: 数据集 WORK.ALL 有 58 个观测和 14 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+634        proc sort data=all; by ord sub stat; run;
+
+NOTE: 从数据集 WORK.ALL. 读取了 58 个观测
+NOTE: 数据集 WORK.ALL 有 58 个观测和 14 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+635        proc transpose data=all out=final(drop=_name_);
+636          by ord sub stat;
+637          id armshort;
+638          var value;
+639        run;
+
+NOTE: 从数据集 WORK.ALL. 读取了 58 个观测
+NOTE: 数据集 WORK.FINAL 有 15 个观测和 7 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+640        
+641        /* proc freq 不输出 0 计数，缺失单元格即该组 0 例（标题行除外） */
+642        data final;
+643          set final;
+644          array v PLACEBO XAN_HIGH XAN_LOW TOTAL;
+645          if sub ne 0 then do i = 1 to dim(v);
+646            if missing(v{i}) then v{i} = '0';
+647          end;
+648          drop i;
+649        run;
+
+NOTE: 从数据集 WORK.FINAL. 读取了 15 个观测
+NOTE: 数据集 WORK.FINAL 有 15 个观测和 7 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+650        
+651        /*---- 4. 输出 ----*/
+652        options ps=60;
+SAS 系统
+
+653        title1 'Table 14.1.1';
+654        title2 'Summary of Demographics';
+655        footnote1 'Source: ADSL; Safety Population';
+656        proc report data=final nowd headline split='|';
+657          column ord stat PLACEBO XAN_HIGH XAN_LOW TOTAL;
+658          define ord      / order noprint;
+659          define stat     / display ' ';
+660          define PLACEBO  / display 'Placebo|(N=86)';
+661          define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+662          define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
+663          define TOTAL    / display 'Total|(N=254)';
+664          compute before ord;
+665            line ' ';
+666          endcomp;
+667        run;
+
+NOTE: 从数据集 WORK.FINAL. 读取了 15 个观测
+NOTE: PROCEDURE REPORT 已打印第 5-6 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+668        title; footnote;
+669        
+670        quit;run;
+671        
+672        
+673        
+SAS 系统
+
+674        

@@ -1,0 +1,10 @@
+SAS 系统
+
+FREQ 过程
+
+trt01pn    trt01p                  trt01an    trt01a                    频数
+------------------------------------------------------------------------------
+      0    Placebo                       0    Placebo                       86
+     54    Xanomeline Low Dose          54    Xanomeline Low Dose           84
+     81    Xanomeline High Dose         54    Xanomeline Low Dose           12
+     81    Xanomeline High Dose         81    Xanomeline High Dose          72

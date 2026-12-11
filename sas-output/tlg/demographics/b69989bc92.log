@@ -1,0 +1,77 @@
+SAS 系统
+
+1322       
+1323       ods graphics / reset=index imagename="b69989bc92";
+1324       ods listing file="&outdir./t_dm.txt";
+1325       options ls=200 ps=60 nodate nonumber;
+1326       title1 'Table 14.1.1';
+1327       title2 'Summary of Demographics';
+1328       footnote1 'Source: ADSL; Safety Population';
+1329       proc report data=final nowd headline split='|';
+1330         column ord stat PLACEBO XAN_HIGH XAN_LOW TOTAL;
+1331         define ord      / order noprint;
+1332         define stat     / display ' ';
+1333         define PLACEBO  / display 'Placebo|(N=86)';
+1334         define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
+1335         define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
+1336         define TOTAL    / display 'Total|(N=254)';
+1337       run;
+
+NOTE: 从数据集 WORK.FINAL. 读取了 15 个观测
+NOTE: PROCEDURE REPORT 已打印第 13 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+1338       title; footnote;
+1339       ods listing close;
+1340       
+1341       /* 读回导出文件的前 12 行（类似 R 的 head(readLines())） */
+1342       filename _f "&outdir./t_dm.txt";
+1343       data t_dm_head;
+1344         infile _f lrecl=200 truncover;
+1345         input line $char200.;
+1346         if _n_ > 12 then stop;
+1347       run;
+
+NOTE: INFILE _F 是:
+      文件名=C:\Users\zhangn56\sas2r\out\tlg\demographics\t_dm.txt,
+      RECFM=V,LRECL=200,文件大小（字节）=3284,
+      上次修改时间=2026年12月11日 17时24分22秒,
+      创建时间=2026年12月11日 17时19分38秒
+
+NOTE: 13 records were read from the infile _F.
+      最小记录长度是 0。
+      最大记录长度是 170。
+NOTE: 数据集 WORK.T_DM_HEAD 有 12 个观测和 1 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1348       filename _f clear;
+NOTE: 已取消文件引用名 _F 的分配。
+1349       ods listing;
+1350       
+1351       proc print data=t_dm_head noobs;
+1352         var line;
+1353       run;
+
+SAS 系统
+
+NOTE: 从数据集 WORK.T_DM_HEAD. 读取了 12 个观测
+NOTE: PROCEDURE PRINT 已打印第 14 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1354       
+1355       quit;run;
+1356       
+1357       
+1358       
+SAS 系统
+
+1359       

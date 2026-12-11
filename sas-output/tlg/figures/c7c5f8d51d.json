@@ -1,0 +1,16 @@
+{
+ "page": "tlg/figures",
+ "block": 6,
+ "status": "ok",
+ "errors": [],
+ "warnings": [],
+ "images": [
+  "c7c5f8d51d.png"
+ ],
+ "autoprint": "WORK.ALT",
+ "html": true,
+ "seconds": 1.1,
+ "sas_version": "9.04.01M7P08052020",
+ "sas_cfg": "winlocal",
+ "run_at": "2026-12-11T18:19:35"
+}

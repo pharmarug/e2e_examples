@@ -1,0 +1,13 @@
+SAS 系统
+
+观测   studyid    domain       usubjid        subjid    siteid    brthdtc     age   ageu    sex   race
+
+  1    STUDY001     DM     STUDY001-001-001   001-001    001     1960-05-15    63   YEARS    F    WHITE
+  2    STUDY001     DM     STUDY001-001-002   001-002    001     1975-08-20    48   YEARS    M    BLACK OR AFRICAN AMERICAN
+  3    STUDY001     DM     STUDY001-002-001   002-001    002     1968-11-03    55   YEARS    F    WHITE
+
+观测     arm       armcd      rficdtc       rfstdtc       rfxstdtc       dmdtc       dmdy
+
+  1    Drug A     DRUGA      2024-01-15    2024-01-22    2024-01-23    2024-01-15     -7
+  2    Placebo    PLACEBO    2024-01-20    2024-01-28    2024-01-28    2024-01-20     -8
+  3    Drug A     DRUGA      2024-02-01    2024-02-08    2024-02-09    2024-02-01     -7

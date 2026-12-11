@@ -1,0 +1,179 @@
+SAS 系统
+
+456        
+457        ods graphics / reset=index imagename="1885822ea9";
+458        /* run_all.sas —— TFL 主控程序 (在本机练习目录建一套迷你项目) */
+459        %let root = &outdir./run_all;
+460        options dlcreatedir;
+461        /* DLDCREATEDIR 每次只建一层目录, 逐层创建 */
+462        libname _mk0 "&root.";
+NOTE: 已成功分配逻辑库引用名“_MK0”，如下所示: 
+       引擎:        V9 
+       物理名: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all
+463        libname _mk1 "&root./logs";
+NOTE: 已成功分配逻辑库引用名“_MK1”，如下所示: 
+       引擎:        V9 
+       物理名: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\logs
+464        libname _mk2 "&root./output";
+NOTE: 已成功分配逻辑库引用名“_MK2”，如下所示: 
+       引擎:        V9 
+       物理名: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\output
+465        libname _mk3 "&root./programs";
+NOTE: 已成功分配逻辑库引用名“_MK3”，如下所示: 
+       引擎:        V9 
+       物理名: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\programs
+466        libname _mk4 "&root./programs/tlf";
+NOTE: 已成功分配逻辑库引用名“_MK4”，如下所示: 
+       引擎:        V9 
+       物理名: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\programs\tlf
+467        libname _mk0 clear;
+NOTE: 已取消对逻辑库引用名 _MK0 的分配。
+467      !                     libname _mk1 clear; libname _mk2 clear;
+NOTE: 已取消对逻辑库引用名 _MK1 的分配。
+NOTE: 已取消对逻辑库引用名 _MK2 的分配。
+468        libname _mk3 clear;
+NOTE: 已取消对逻辑库引用名 _MK3 的分配。
+468      !                     libname _mk4 clear;
+NOTE: 已取消对逻辑库引用名 _MK4 的分配。
+469        
+470        /* 演示用 TFL 程序 1: 人口学 N 表 */
+471        data _null_;
+472          file "&root./programs/tlf/t_dm.sas";
+473          put 'proc sql noprint;';
+474          put '  create table t_dm as';
+475          put '  select arm, count(distinct usubjid) as n';
+476          put '  from adam.adsl where saffl = "Y" group by arm;';
+477          put 'quit;';
+478          put 'proc print data=t_dm label noobs;';
+479          put '  label n = "N";';
+480          put 'run;';
+481        run;
+
+NOTE: FILE "C:\Users\zhangn56/sas2r/out/tlg/export-chevron/run_all/programs/tlf/t_dm.sas" 是:
+      文件名=C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\programs\tlf\t_dm.sas,
+      RECFM=V,LRECL=32767,文件大小（字节）=0,
+      上次修改时间=2026年12月11日 18时08分16秒,
+      创建时间=2026年12月11日 18时04分40秒
+
+NOTE: 有 8 条记录写入到 FILE "C:\Users\zhangn56/sas2r/out/tlg/export-chevron/run_all/programs/tlf/t_dm.sas" 中。
+      最小记录长度是 4。
+      最大记录长度是 48。
+SAS 系统
+
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+482        
+483        /* 演示用 TFL 程序 2: AE 概览 */
+484        data _null_;
+485          file "&root./programs/tlf/t_ae_overview.sas";
+486          put 'proc sql noprint;';
+487          put '  create table t_ae as';
+488          put '  select count(distinct usubjid) as n_subj_teae';
+489          put '  from adam.adae where saffl = "Y" and trtemfl = "Y";';
+490          put 'quit;';
+491          put 'proc print data=t_ae label noobs;';
+492          put '  label n_subj_teae = "Subjects with any TEAE";';
+493          put 'run;';
+494        run;
+
+NOTE: FILE "C:\Users\zhangn56/sas2r/out/tlg/export-chevron/run_all/programs/tlf/t_ae_overview.sas" 是:
+      文件名=C:\Users\zhangn56\sas2r\out\tlg\export-chevron\run_all\programs\tlf\t_ae_overview.sas,
+      RECFM=V,LRECL=32767,文件大小（字节）=0,
+      上次修改时间=2026年12月11日 18时08分16秒,
+      创建时间=2026年12月11日 18时04分40秒
+
+NOTE: 有 8 条记录写入到 FILE "C:\Users\zhangn56/sas2r/out/tlg/export-chevron/run_all/programs/tlf/t_ae_overview.sas" 中。
+      最小记录长度是 4。
+      最大记录长度是 53。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+495        
+496        /* 主控: 依次运行, 每个程序独占日志, 汇总运行状态 */
+497        proc sql;
+498          create table run_log (program char(20), status char(8), seconds num);
+NOTE: 表 WORK.RUN_LOG 创建完成，有 0 行，3 列。
+499        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+500        
+501        %macro run_tfl(pgm);
+502          %put NOTE: ===== Running &pgm. =====;
+503          %let _t0 = %sysfunc(datetime());
+504          proc printto log="&root./logs/&pgm..log" new; run;
+505          %include "&root./programs/tlf/&pgm..sas" / source2;
+506          proc printto; run;
+507          %let _secs = %sysevalf(%sysfunc(datetime()) - &_t0.);
+508          %let _secs = %sysfunc(round(&_secs., 0.01));
+509          %put NOTE: &pgm. finished in &_secs. seconds;
+510          proc sql;
+511            insert into run_log values ("&pgm.", "OK", &_secs.);
+512          quit;
+513        %mend run_tfl;
+SAS 系统
+
+514        
+515        %run_tfl(t_dm);
+NOTE: ===== Running t_dm =====
+
+NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+NOTE: t_dm finished in 0.05 seconds
+NOTE: 1 行已插入至 WORK.RUN_LOG 中。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+524        %run_tfl(t_ae_overview);
+NOTE: ===== Running t_ae_overview =====
+
+NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+NOTE: t_ae_overview finished in 0.03 seconds
+NOTE: 1 行已插入至 WORK.RUN_LOG 中。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+533        
+534        title 'run_all.sas - TFL run log';
+535        proc print data=run_log label noobs;
+536          label seconds = 'Seconds';
+537        run;
+
+NOTE: 从数据集 WORK.RUN_LOG. 读取了 2 个观测
+NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+538        title;
+539        
+540        /* 之后 grep 所有 .log 中的 ERROR / WARNING / uninitialized */
+541        
+542        quit;run;
+543        
+544        
+545        
+SAS 系统
+
+546        

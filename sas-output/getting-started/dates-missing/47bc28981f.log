@@ -1,0 +1,75 @@
+SAS 系统
+
+1468       
+1469       ods graphics / reset=index imagename="47bc28981f";
+1470       data base;
+1471         set sdtm.lb(keep=usubjid lbtestcd lbstresn lbblfl);
+1472         where lbblfl = 'Y';
+1473         rename lbstresn = base;
+1474         drop lbblfl;
+1475       run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 9233 个观测
+      WHERE lbblfl='Y';
+NOTE: 数据集 WORK.BASE 有 9233 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1476       
+1477       proc sort data=base nodupkey; by usubjid lbtestcd; run;
+
+NOTE: 从数据集 WORK.BASE. 读取了 9233 个观测
+NOTE: 0 observations with duplicate key values were deleted.
+NOTE: 数据集 WORK.BASE 有 9233 个观测和 3 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1478       proc sort data=sdtm.lb out=lb; by usubjid lbtestcd; run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 59580 个观测
+NOTE: 数据集 WORK.LB 有 59580 个观测和 23 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+1479       
+1480       data lb_bocf;
+1481         merge lb(in=a) base;
+1482         by usubjid lbtestcd;
+1483         if a;
+1484         if missing(lbstresn) then lbstresn = base;   /* BOCF */
+1485       run;
+
+NOTE: 从数据集 WORK.LB. 读取了 59580 个观测
+NOTE: 从数据集 WORK.BASE. 读取了 9233 个观测
+NOTE: 数据集 WORK.LB_BOCF 有 59580 个观测和 24 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1486       
+1487       proc print data=lb_bocf(obs=6) noobs;
+1488         var usubjid lbtestcd visitnum lbblfl base lbstresn;
+1489       run;
+
+NOTE: 从数据集 WORK.LB_BOCF. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 17 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+1490       
+1491       quit;run;
+1492       
+1493       
+1494       
+SAS 系统
+
+1495       

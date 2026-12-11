@@ -1,0 +1,52 @@
+SAS 系统
+
+1667       
+1668       ods graphics / reset=index imagename="5c1219af98";
+1669       proc sort data=adam.adsl(where=(arm ne 'Screen Failure'))
+1670                 out=ref_adsl;
+1671         by usubjid;
+1672       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE arm not = 'Screen Failure';
+NOTE: 数据集 WORK.REF_ADSL 有 254 个观测和 57 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+1673       
+1674       proc sql;
+1675         select 'ours' as dataset, count(*) as n from adsl
+1676         union all select 'reference', count(*) from ref_adsl
+1677         order by dataset;
+1678       quit;
+NOTE: PROCEDURE SQL 已打印第 17 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+1679       
+1680       proc compare base=ref_adsl compare=adsl
+1681                    criterion=0;
+1682         id usubjid;
+1683         var trtsdt trtedt trtdurd saffl dthdt lstalvdt;
+1684       run;
+
+NOTE: 从数据集 WORK.REF_ADSL. 读取了 254 个观测
+NOTE: 从数据集 WORK.ADSL. 读取了 254 个观测
+NOTE: PROCEDURE COMPARE 已打印第 18 页。
+NOTE: “PROCEDURE COMPARE”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1685       
+1686       quit;run;
+1687       
+1688       
+1689       
+SAS 系统
+
+1690       

@@ -1,0 +1,31 @@
+SAS 系统
+
+1275       
+1276       ods graphics / reset=index imagename="63e1c8cff3";
+1277       data adsl_long;
+1278         set adam.adsl(keep=usubjid trt01p trt01a);
+1279         length trt_type $8 trt_value $40;
+1280         array trt{*} trt01a trt01p;
+1281         do i = 1 to dim(trt);
+1282           trt_type  = vname(trt{i});
+1283           trt_value = trt{i};
+1284           output;
+1285         end;
+1286         keep usubjid trt_type trt_value;
+1287       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL_LONG 有 612 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1288       
+1289       quit;run;
+1290       
+1291       
+1292       
+SAS 系统
+
+1293       

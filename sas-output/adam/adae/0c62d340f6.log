@@ -1,0 +1,90 @@
+SAS 系统
+
+1528       
+1529       ods graphics / reset=index imagename="0c62d340f6";
+1530       proc sort data=adam.adsl(drop=trtsdt trtedt dthdt eosdt trt01p
+1531                                     trt01a saffl age sex race)
+1532                 out=adsl_rest;
+1533         by studyid usubjid;
+1534       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL_REST 有 306 个观测和 47 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1535       
+1536       /* ADAM 库在运行环境是只读的，成品放 WORK */
+1537       data adae_full;
+1538         merge adae(in=a) adsl_rest;
+1539         by studyid usubjid;
+1540         if a;
+1541       run;
+
+NOTE: 从数据集 WORK.ADAE. 读取了 1191 个观测
+NOTE: 从数据集 WORK.ADSL_REST. 读取了 306 个观测
+NOTE: 数据集 WORK.ADAE_FULL 有 1191 个观测和 103 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+1542       
+1543       proc sql;
+1544         select nobs, nvar
+1545         from dictionary.tables
+1546         where libname = 'WORK' and memname = 'ADAE_FULL';
+1547       quit;
+NOTE: PROCEDURE SQL 已打印第 15 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1548       
+1549       /* TEAE 发生例数（受试者数），按实际治疗分组 —— 对应 R 的 pivot_wider */
+1550       proc sql;
+1551         create table teae_cnt as
+1552         select trt01a,
+1553                count(distinct case when asev = 'MILD'     then usubjid end) as MILD,
+1554                count(distinct case when asev = 'MODERATE' then usubjid end) as MODERATE,
+1555                count(distinct case when asev = 'SEVERE'   then usubjid end) as SEVERE
+1556         from adae_full
+1557         where saffl = 'Y' and aoccifl = 'Y'
+1558         group by trt01a
+1559         order by trt01a;
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE 
+      expression.
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE 
+      expression.
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE 
+      expression.
+NOTE: 表 WORK.TEAE_CNT 创建完成，有 3 行，4 列。
+
+1560       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+1561       
+1562       proc print data=teae_cnt noobs;
+1563       run;
+
+NOTE: 从数据集 WORK.TEAE_CNT. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 16 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1564       
+1565       quit;run;
+1566       
+1567       
+1568       
+SAS 系统
+
+1569       
