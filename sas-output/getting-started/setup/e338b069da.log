@@ -1,0 +1,53 @@
+SAS 系统
+
+1014       
+1015       ods graphics / reset=index imagename="e338b069da";
+1016       /*============================================================
+1017         Program : adsl.sas
+1018         Purpose : Create ADSL (Subject-Level Analysis Dataset)
+1019         Input   : sdtm.dm, sdtm.ex, sdtm.ds
+1020         Output  : adam.adsl (adsl.xpt)
+1021         Author  : Your Name
+1022         Date    : 2024-03-15
+1023         Version : 1.0
+1024       ============================================================*/
+1025       
+1026       data adsl;
+1027         set sdtm.dm;
+1028         /* Derive treatment variables per SAP Section 3.1 */
+1029         length trt01p trt01a $40 agegr1 $5;
+1030         trt01p = arm;
+1031         trt01a = actarm;
+1032       
+1033         /* Derive age group per SAP Section 3.2 */
+1034         if . < age < 65 then agegr1 = '<65';
+1035         else if age >= 65 then agegr1 = '>=65';
+1036       run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL 有 306 个观测和 31 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+1037       
+1038       proc freq data=adsl;
+1039         tables trt01p*agegr1 / nocum nopercent list;
+1040       run;
+
+NOTE: 从数据集 WORK.ADSL. 读取了 306 个观测
+NOTE: PROCEDURE FREQ 已打印第 15 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
+      
+
+1041       
+1042       quit;run;
+1043       
+1044       
+1045       
+SAS 系统
+
+1046       

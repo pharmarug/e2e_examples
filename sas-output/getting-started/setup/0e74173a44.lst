@@ -1,0 +1,71 @@
+SAS 系统
+
+CONTENTS PROCEDURE
+
+数据集名      SDTM.DM                                     观测        306
+成员类型      DATA                                        变量        28
+引擎          V9                                          索引        0
+创建时间      2026-12-11 11:28:21                         观测长度    272
+上次修改时间  2026-12-11 11:28:21                         删除的观测  0
+保护                                                      已压缩      NO
+数据集类型                                                已排序      NO
+标签          Demographics
+数据表示法    WINDOWS_64
+编码          euc-cn  Simplified Chinese (EUC)
+
+
+                       引擎/主机相关信息
+
+数据集页面大小    65536
+数据集页数        2
+首数据页          1
+每页最大观测数    240
+首数据页的观测数  224
+数据集修复数      0
+ExtendObsCounter  YES
+文件名            C:\Users\zhangn56\sas2r\data\sdtm\dm.sas7bdat
+创建版本          9.0401M7
+创建主机          X64_10PRO
+所有者名          HENGRUI\zhangn56
+文件大小          192KB
+文件大小（字节）  196608
+
+
+                         按创建时间排序的变量
+
+ #    变量        类型    长度    标签
+
+ 1    STUDYID     字符      12    Study Identifier
+ 2    DOMAIN      字符       2    Domain Abbreviation
+ 3    USUBJID     字符      11    Unique Subject Identifier
+ 4    SUBJID      字符       4    Subject Identifier for the Study
+ 5    RFSTDTC     字符      10    Subject Reference Start Date/Time
+ 6    RFENDTC     字符      10    Subject Reference End Date/Time
+ 7    RFXSTDTC    字符      10    Date/Time of First Study Treatment
+ 8    RFXENDTC    字符      10    Date/Time of Last Study Treatment
+ 9    RFICDTC     字符       1    Date/Time of Informed Consent
+10    RFPENDTC    字符      16    Date/Time of End of Participation
+11    DTHDTC      字符      10    Date/Time of Death
+12    DTHFL       字符       1    Subject Death Flag
+13    SITEID      字符       3    Study Site Identifier
+14    BRTHDTC     字符      10    Date/Time of Birth
+15    AGE         数值       8    Age
+16    AGEU        字符       5    Age Units
+17    SEX         字符       1    Sex
+18    RACE        字符      32    Race
+19    ETHNIC      字符      22    Ethnicity
+20    ARMCD       字符       8    Planned Arm Code
+21    ARM         字符      20    Description of Planned Arm
+22    ACTARMCD    字符       8    Actual Arm Code
+23    ACTARM      字符      20    Description of Actual Arm
+24    COUNTRY     字符       3    Country
+25    DMDTC       字符      10    Date/Time of Collection
+26    DMDY        数值       8    Study Day of Collection
+27    ARMNRS      字符      14    Reason Arm and/or Actual Arm is Null
+28    ACTARMUD    字符       1    Description of Unplanned Actual Arm
+
+SAS 系统
+
+    nobs
+--------
+     306

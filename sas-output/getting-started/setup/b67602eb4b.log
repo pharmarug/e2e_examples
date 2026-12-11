@@ -1,0 +1,47 @@
+SAS 系统
+
+847        
+848        ods graphics / reset=index imagename="b67602eb4b";
+849        proc freq data=sdtm.dm;
+850          tables arm / nocum nopercent;                  /* 单向频数 */
+851          tables sex*arm / nocum nopercent norow nocol;  /* 交叉表   */
+852        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: PROCEDURE FREQ 已打印第 11 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+853        
+854        proc freq data=sdtm.dm noprint;
+855          tables arm*sex / out=cnt(drop=percent) list;
+856        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.CNT 有 8 个观测和 3 个变量。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+857        
+858        proc print data=cnt;
+859        run;
+
+NOTE: 从数据集 WORK.CNT. 读取了 8 个观测
+NOTE: PROCEDURE PRINT 已打印第 12 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+860        
+861        quit;run;
+862        
+863        
+864        
+SAS 系统
+
+865        

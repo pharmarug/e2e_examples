@@ -148,6 +148,28 @@ local function sas_output(sas_blocks)
       '<div class="sas-html-output">' .. html .. "</div>"))
   elseif lst then
     out:insert(pandoc.CodeBlock(lst:gsub("\n+$", ""), pandoc.Attr("", { "sas-lst" })))
+  elseif meta.status ~= "error" then
+    -- no table / listing output (options, libname, ...): show the SAS log,
+    -- without the echoed source lines the log prefixes with line numbers
+    local log = read_file(dir .. key .. ".log")
+    if log then
+      local msgs = {}
+      for line in (log .. "\n"):gmatch("([^\n]*)\n") do
+        local t = line:gsub("%c", ""):gsub("%s+$", "")
+        if not line:match("^%s*%d+%s") and t ~= "SAS 系统"
+            and t ~= "The SAS System" then
+          msgs[#msgs + 1] = t
+        end
+      end
+      local text = table.concat(msgs, "\n"):gsub("\n\n\n+", "\n\n"):gsub("^%s*\n+", "")
+      if text:match("%S") then
+        out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str(
+          "该块无表格 / 列表输出，以下为 SAS 运行日志（Log）") }) },
+          pandoc.Attr("", { "sas-run-meta", "sas-autoprint" })))
+        out:insert(pandoc.CodeBlock(text:gsub("\n+$", ""),
+          pandoc.Attr("", { "sas-lst" })))
+      end
+    end
   end
   local up = string.rep("../", depth)
   for _, img in ipairs(meta.images or {}) do

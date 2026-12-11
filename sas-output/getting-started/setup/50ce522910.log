@@ -1,0 +1,34 @@
+SAS 系统
+
+1209       
+1210       ods graphics / reset=index imagename="50ce522910";
+1211       /* 在日志中记录 SAS 版本与已安装产品 */
+1212       %put NOTE: SAS version &sysvlong on &sysscpl;
+NOTE: SAS version 9.04.01M7P080520 on X64_10PRO
+1213       proc product_status;
+1214       run;
+
+For Base SAS 软件 ...
+   Custom version information: 9.4_M7
+   Image version information: 9.04.01M7P080520
+For SAS/STAT ...
+   Custom version information: 15.2
+For SAS/GRAPH ...
+   Custom version information: 9.4_M7
+For High Performance Suite ...
+   Custom version information: 2.2_M8
+For SAS/ACCESS Interface to PC Files ...
+   Custom version information: 9.4_M7
+NOTE: “PROCEDURE PRODUCT_STATUS”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+1215       
+1216       quit;run;
+1217       
+1218       
+1219       
+SAS 系统
+
+1220       

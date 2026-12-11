@@ -443,14 +443,14 @@
   "page": "getting-started/setup",
   "block": 1,
   "line": 86,
-  "key": "9431be2ec6",
-  "file": "sas-run/programs/getting-started/setup/01_9431be2ec6.sas",
+  "key": "002bb7c669",
+  "file": "sas-run/programs/getting-started/setup/01_002bb7c669.sas",
   "skip": null
  },
  {
   "page": "getting-started/setup",
   "block": 2,
-  "line": 136,
+  "line": 138,
   "key": "0e74173a44",
   "file": "sas-run/programs/getting-started/setup/02_0e74173a44.sas",
   "skip": null
@@ -458,7 +458,7 @@
  {
   "page": "getting-started/setup",
   "block": 3,
-  "line": 156,
+  "line": 158,
   "key": "fab88548b6",
   "file": "sas-run/programs/getting-started/setup/03_fab88548b6.sas",
   "skip": null
@@ -466,7 +466,7 @@
  {
   "page": "getting-started/setup",
   "block": 4,
-  "line": 174,
+  "line": 176,
   "key": "22d36e0995",
   "file": "sas-run/programs/getting-started/setup/04_22d36e0995.sas",
   "skip": null
@@ -474,23 +474,23 @@
  {
   "page": "getting-started/setup",
   "block": 5,
-  "line": 201,
-  "key": "d29d8bb3a1",
-  "file": "sas-run/programs/getting-started/setup/05_d29d8bb3a1.sas",
+  "line": 203,
+  "key": "b67602eb4b",
+  "file": "sas-run/programs/getting-started/setup/05_b67602eb4b.sas",
   "skip": null
  },
  {
   "page": "getting-started/setup",
   "block": 6,
-  "line": 235,
-  "key": "6f11e7d417",
-  "file": "sas-run/programs/getting-started/setup/06_6f11e7d417.sas",
+  "line": 240,
+  "key": "e338b069da",
+  "file": "sas-run/programs/getting-started/setup/06_e338b069da.sas",
   "skip": null
  },
  {
   "page": "getting-started/setup",
   "block": 7,
-  "line": 308,
+  "line": 317,
   "key": "50ce522910",
   "file": "sas-run/programs/getting-started/setup/07_50ce522910.sas",
   "skip": null
@@ -499,8 +499,8 @@
   "page": "index",
   "block": 1,
   "line": 65,
-  "key": "43bab3a9a8",
-  "file": "sas-run/programs/index/01_43bab3a9a8.sas",
+  "key": "14e2da3b13",
+  "file": "sas-run/programs/index/01_14e2da3b13.sas",
   "skip": null
  },
  {

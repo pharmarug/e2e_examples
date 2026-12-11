@@ -5,3 +5,5 @@
 /* [sas-run] ADAM 库已由运行器定义 */
 
 options mautosource sasautos=("&root/macros" sasautos);
+
+%put &root/data/sdtm;

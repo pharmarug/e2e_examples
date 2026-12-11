@@ -1,0 +1,14 @@
+SAS 系统
+
+  USUBJID      ARM                     AGE    SEX    RACE
+
+01-701-1015    Placebo                  63     F     WHITE
+01-701-1023    Placebo                  64     M     WHITE
+01-701-1028    Xanomeline High Dose     71     M     WHITE
+01-701-1033    Xanomeline Low Dose      74     M     WHITE
+01-701-1034    Xanomeline High Dose     77     F     WHITE
+01-701-1047    Placebo                  85     F     WHITE
+01-701-1057    Screen Failure           59     F     WHITE
+01-701-1097    Xanomeline Low Dose      68     M     WHITE
+01-701-1111    Xanomeline Low Dose      81     F     WHITE
+01-701-1115    Xanomeline Low Dose      84     M     WHITE

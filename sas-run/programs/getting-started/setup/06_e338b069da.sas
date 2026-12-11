@@ -19,3 +19,7 @@ data adsl;
   if . < age < 65 then agegr1 = '<65';
   else if age >= 65 then agegr1 = '>=65';
 run;
+
+proc freq data=adsl;
+  tables trt01p*agegr1 / nocum nopercent list;
+run;

@@ -191,6 +191,7 @@ class Runner:
                 continue
             code = (ROOT / b["file"]).read_text(encoding="utf-8")
             t0 = time.time()
+            self.submit("%let _prev=&syslast;")
             log, lst = self.submit(
                 f'ods graphics / reset=index imagename="{key}";\n{code}\n{RECOVER}')
             secs = round(time.time() - t0, 1)
@@ -199,7 +200,8 @@ class Runner:
 
             autoprint = None
             if status != "error" and not lst.strip():
-                autoprint, lst = self.autoprint()
+                prev = (self.sas.symget("_prev") or "").strip()
+                autoprint, lst = self.autoprint(prev)
 
             html = ""
             if status != "error":
@@ -239,12 +241,13 @@ class Runner:
             if f.name[:10] not in keys:
                 f.unlink()
 
-    def autoprint(self):
+    def autoprint(self, prev: str):
         """Block printed nothing: show the first rows of the data set it
-        created last (like R's head()).  Returns (dataset, listing)."""
+        created last (like R's head()).  Only when this block actually
+        created a data set, i.e. &syslast changed from before the block."""
         self.submit("%let _last=&syslast;")
         last = (self.sas.symget("_last") or "").strip()
-        if not last or last.upper() == "_NULL_":
+        if not last or last.upper() == "_NULL_" or last.upper() == prev.upper():
             return None, ""
         _, lst = self.submit(f"proc print data={last}(obs=6) width=min; run;")
         return last, lst

@@ -65,7 +65,7 @@ dm <- pharmaversesdtm::dm
 ::: {.sas-r}
 ```sas
 proc freq data=sdtm.dm;
-  tables arm / nocum;
+  tables arm / nocum nopercent;
 run;
 ```
 
