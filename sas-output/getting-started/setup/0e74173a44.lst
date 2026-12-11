@@ -1,5 +1,3 @@
-SAS 系统
-
 CONTENTS PROCEDURE
 
 数据集名      SDTM.DM                                     观测        306
@@ -63,8 +61,6 @@ ExtendObsCounter  YES
 26    DMDY        数值       8    Study Day of Collection
 27    ARMNRS      字符      14    Reason Arm and/or Actual Arm is Null
 28    ACTARMUD    字符       1    Description of Unplanned Actual Arm
-
-SAS 系统
 
     nobs
 --------

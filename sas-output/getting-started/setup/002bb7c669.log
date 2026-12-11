@@ -1,22 +1,22 @@
 SAS 系统
 
-169        
-170        ods graphics / reset=index imagename="002bb7c669";
-171        /* autoexec.sas / setup.sas */
-172        %let root = /study_abc123;
-173        /* [sas-run] RAW 库已由运行器定义 */
-174        /* [sas-run] SDTM 库已由运行器定义 */
-175        /* [sas-run] ADAM 库已由运行器定义 */
-176        
-177        options mautosource sasautos=("&root/macros" sasautos);
-178        
-179        %put &root/data/sdtm;
+2720       
+2721       ods graphics / reset=index imagename="002bb7c669";
+2722       /* autoexec.sas / setup.sas */
+2723       %let root = /study_abc123;
+2724       /* [sas-run] RAW 库已由运行器定义 */
+2725       /* [sas-run] SDTM 库已由运行器定义 */
+2726       /* [sas-run] ADAM 库已由运行器定义 */
+2727       
+2728       options mautosource sasautos=("&root/macros" sasautos);
+2729       
+2730       %put &root/data/sdtm;
 /study_abc123/data/sdtm
-180        
-181        quit;run;
-182        
-183        
-184        
+2731       
+2732       quit;run;
+2733       
+2734       
+2735       
 SAS 系统
 
-185        
+2736       

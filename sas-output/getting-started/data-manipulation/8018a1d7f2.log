@@ -1,47 +1,47 @@
 SAS 系统
 
-663        
-664        ods graphics / reset=index imagename="8018a1d7f2";
-665        proc sort data=sdtm.ae out=ae_sorted;
-666          by usubjid aestdtc;
-667        run;
+2335       
+2336       ods graphics / reset=index imagename="8018a1d7f2";
+2337       proc sort data=sdtm.ae out=ae_sorted;
+2338         by usubjid aestdtc;
+2339       run;
 
 NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
 NOTE: 数据集 WORK.AE_SORTED 有 1191 个观测和 35 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.02 秒
+      实际时间          0.00 秒
       CPU 时间          0.01 秒
       
 
-668        
-669        proc sort data=sdtm.ae out=ae_sorted2;
-670          by usubjid descending aesev;
-671        run;
+2340       
+2341       proc sort data=sdtm.ae out=ae_sorted2;
+2342         by usubjid descending aesev;
+2343       run;
 
 NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
 NOTE: 数据集 WORK.AE_SORTED2 有 1191 个观测和 35 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.02 秒
+      实际时间          0.00 秒
       CPU 时间          0.00 秒
       
 
-672        
-673        proc print data=ae_sorted2(obs=6) noobs;
-674          var usubjid aesev aedecod;
-675        run;
+2344       
+2345       proc print data=ae_sorted2(obs=6) noobs;
+2346         var usubjid aesev aedecod;
+2347       run;
 
 NOTE: 从数据集 WORK.AE_SORTED2. 读取了 6 个观测
-NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: PROCEDURE PRINT 已打印第 25 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
-676        
-677        quit;run;
-678        
-679        
-680        
+2348       
+2349       quit;run;
+2350       
+2351       
+2352       
 SAS 系统
 
-681        
+2353       

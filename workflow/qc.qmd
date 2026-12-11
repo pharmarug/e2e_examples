@@ -446,6 +446,13 @@ proc datasets lib=work nolist;
   index create paramcd;
 quit;
 
+/* R 端先打印 nrow(adlb), 这里对应输出总行数 */
+proc sql;
+  title "adlb 行数 (nrow(adlb))";
+  select count(*) as rows from work.adlb;
+  title;
+quit;
+
 proc means data=work.adlb nway noprint;
   where paramcd = 'ALT' and ablfl = 'Y';
   class trt01a;

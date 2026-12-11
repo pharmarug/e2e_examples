@@ -1,32 +1,32 @@
 SAS 系统
 
-376        
-377        ods graphics / reset=index imagename="0e74173a44";
-378        proc contents data=sdtm.dm varnum;
-379        run;
+2928       
+2929       ods graphics / reset=index imagename="0e74173a44";
+2930       proc contents data=sdtm.dm varnum;
+2931       run;
 
 NOTE: “PROCEDURE CONTENTS”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
-NOTE: PROCEDURE CONTENTS 已打印第 1 页。
+NOTE: PROCEDURE CONTENTS 已打印第 29 页。
 
-380        
-381        /* 只要行列数 */
-382        proc sql;
-383          select count(*) as nobs from sdtm.dm;
-384        quit;
-NOTE: PROCEDURE SQL 已打印第 2 页。
+2932       
+2933       /* 只要行列数 */
+2934       proc sql;
+2935         select count(*) as nobs from sdtm.dm;
+2936       quit;
+NOTE: PROCEDURE SQL 已打印第 30 页。
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
-385        
-386        quit;run;
-387        
-388        
-389        
+2937       
+2938       quit;run;
+2939       
+2940       
+2941       
 SAS 系统
 
-390        
+2942       

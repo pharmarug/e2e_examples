@@ -1,84 +1,83 @@
 SAS 系统
 
-1890       
-1891       ods graphics / reset=index imagename="c0549b201f";
-1892       /* 保存高分辨率图片: 对应 R 的 ggsave() */
-1893       ods listing gpath="&outdir." image_dpi=300;
-1894       ods graphics on / reset imagename='f_km_os'
-1895                         imagefmt=png width=10in height=7in;
-1896       proc sgplot data=km_plot;
-1897         step x=time y=survival / group=stratum;
-1898         xaxis label='Time (Days)';
-1899         yaxis label='Overall Survival Probability';
-1900       run;
+1914       
+1915       ods graphics / reset=index imagename="c0549b201f";
+1916       /* 保存高分辨率图片: 对应 R 的 ggsave() */
+1917       ods listing gpath="&outdir." image_dpi=300;
+1918       ods graphics on / reset imagename='f_km_os'
+1919                         imagefmt=png width=10in height=7in;
+1920       proc sgplot data=km_plot;
+1921         step x=time y=survival / group=stratum;
+1922         xaxis label='Time (Days)';
+1923         yaxis label='Overall Survival Probability';
+1924       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          1.86 秒
-      CPU 时间          0.76 秒
+      实际时间          0.22 秒
+      CPU 时间          0.14 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\f_km_os.png 的图像输出。
 NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
 
-1901       
-1902       /* 第二张图存为 PDF (对应 ggsave 的 .pdf) */
-1903       options orientation=landscape;
-1904       ods pdf file="&outdir./f_alt_box.pdf";
+1925       
+1926       /* 第二张图存为 PDF (对应 ggsave 的 .pdf) */
+1927       options orientation=landscape;
+1928       ods pdf file="&outdir./f_alt_box.pdf";
 NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\zhangn56\sas2r\out\tlg\figures\f_alt_box.pdf”，打印机为“PDF”。
-NOTE: 该 SAS 会话使用的是 WORK 中的注册表，结束会话时将不会保存任何更改。
-1905       proc sgplot data=alt;
-1906         vbox aval / category=avisit group=trt01a
-1907                     groupdisplay=cluster;
-1908         xaxis label='Visit' discreteorder=data;
-1909         yaxis label='ALT (U/L)';
-1910       run;
+1929       proc sgplot data=alt;
+1930         vbox aval / category=avisit group=trt01a
+1931                     groupdisplay=cluster;
+1932         xaxis label='Visit' discreteorder=data;
+1933         yaxis label='ALT (U/L)';
+1934       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          2.04 秒
-      CPU 时间          1.23 秒
+      实际时间          0.44 秒
+      CPU 时间          0.28 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\f_km_os1.png 的图像输出。
 NOTE: 从数据集 WORK.ALT. 读取了 1185 个观测
 
-1911       ods pdf close;
+1935       ods pdf close;
 NOTE: ODS PDF 打印了 1 页，位置: C:\Users\zhangn56\sas2r\out\tlg\figures\f_alt_box.pdf。
-1912       
-1913       ods graphics off;
-1914       
-1915       /* 对应 R 的 file.exists() */
-1916       data chk;
-1917         length file $20;
-1918         file = 'f_km_os.png';
-1919         ok   = fileexist("&outdir./f_km_os.png");
-1920         output;
-1921         file = 'f_alt_box.pdf';
-1922         ok   = fileexist("&outdir./f_alt_box.pdf");
-1923         output;
-1924       run;
+1936       
+1937       ods graphics off;
+1938       
+1939       /* 对应 R 的 file.exists() */
+1940       data chk;
+1941         length file $20;
+1942         file = 'f_km_os.png';
+1943         ok   = fileexist("&outdir./f_km_os.png");
+1944         output;
+1945         file = 'f_alt_box.pdf';
+1946         ok   = fileexist("&outdir./f_alt_box.pdf");
+1947         output;
+1948       run;
 
 NOTE: 数据集 WORK.CHK 有 2 个观测和 2 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.01 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
-1925       
-1926       proc print data=chk label noobs;
-1927         var file ok;
-1928         label ok = 'exists';
-1929       run;
+1949       
+1950       proc print data=chk label noobs;
+1951         var file ok;
+1952         label ok = 'exists';
+1953       run;
 
 NOTE: 从数据集 WORK.CHK. 读取了 2 个观测
 NOTE: PROCEDURE PRINT 已打印第 43 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
       实际时间          0.00 秒
-      CPU 时间          0.01 秒
+      CPU 时间          0.00 秒
       
 
-1930       
-1931       quit;run;
-1932       
-1933       
-1934       
+1954       
+1955       quit;run;
+1956       
+1957       
+1958       
 SAS 系统
 
-1935       
+1959       

@@ -6,7 +6,7 @@
 1004       %put NOTE: SAS &sysvlong on &sysscpl, user &sysuserid;
 NOTE: SAS 9.04.01M7P080520 on X64_10PRO, user zhangn56
 1005       %put NOTE: Run at &sysdate9 &systime;
-NOTE: Run at 11DEC2026 19:04
+NOTE: Run at 11DEC2026 19:16
 1006       
 1007       /* 关键环境信息做成小表 (对应 R 端的包版本表) */
 1008       data sesinfo;
@@ -19,8 +19,8 @@ NOTE: Run at 11DEC2026 19:04
 
 NOTE: 数据集 WORK.SESINFO 有 4 个观测和 2 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.00 秒
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
       
 
 1015       

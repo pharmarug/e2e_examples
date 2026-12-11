@@ -20,7 +20,7 @@ NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
 NOTE: INFILE "C:\Users\zhangn56/sas2r/out/workflow/qc/adsl.log" 是:
       文件名=C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.log,
       RECFM=V,LRECL=300,文件大小（字节）=1294,
-      上次修改时间=2026年12月11日 19时04分14秒,
+      上次修改时间=2026年12月11日 19时16分14秒,
       创建时间=2026年12月11日 18时23分41秒
 
 NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
@@ -30,7 +30,7 @@ NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
 
 762        
 763        %put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL development;
-NOTE: [2026-12-11T19:04:14] Starting ADSL development
+NOTE: [2026-12-11T19:16:14] Starting ADSL development
 764        proc sql noprint;
 765          select count(*) into :ndm     trimmed from sdtm.dm;
 766          select count(*) into :nadsl   trimmed from adam.adsl;
@@ -39,7 +39,7 @@ NOTE: [2026-12-11T19:04:14] Starting ADSL development
 769        quit;
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
       实际时间          0.00 秒
-      CPU 时间          0.00 秒
+      CPU 时间          0.01 秒
 
 
 770        %put NOTE: Input: DM(&ndm obs);

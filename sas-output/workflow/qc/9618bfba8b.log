@@ -1,34 +1,34 @@
 SAS 系统
 
-1565       
-1566       ods graphics / reset=index imagename="9618bfba8b";
-1567       /* "R 产出"的 XPT 读回 SAS, 再 PROC COMPARE
-1568          (此处用上一步导出的同名 XPT 演示; 实际中读 R 端写出的文件) */
-1569       libname r_out xport "&outdir./adsl.xpt";
+1579       
+1580       ods graphics / reset=index imagename="9618bfba8b";
+1581       /* "R 产出"的 XPT 读回 SAS, 再 PROC COMPARE
+1582          (此处用上一步导出的同名 XPT 演示; 实际中读 R 端写出的文件) */
+1583       libname r_out xport "&outdir./adsl.xpt";
 NOTE: 已成功分配逻辑库引用名“R_OUT”，如下所示: 
        引擎:        XPORT 
        物理名: C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.xpt
-1570       proc compare base=adam.adsl(keep=usubjid age sex trt01a saffl)
-1571                    compare=r_out.adsl
-1572                    criterion=1e-8 listall;
-1573         id usubjid;
-1574       run;
+1584       proc compare base=adam.adsl(keep=usubjid age sex trt01a saffl)
+1585                    compare=r_out.adsl
+1586                    criterion=1e-8 listall;
+1587         id usubjid;
+1588       run;
 
 NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
 NOTE: 从数据集 R_OUT.ADSL. 读取了 306 个观测
-NOTE: PROCEDURE COMPARE 已打印第 15 页。
+NOTE: PROCEDURE COMPARE 已打印第 17 页。
 NOTE: “PROCEDURE COMPARE”所用时间（总处理时间）:
       实际时间          0.00 秒
-      CPU 时间          0.01 秒
+      CPU 时间          0.00 秒
       
 
-1575       libname r_out clear;
+1589       libname r_out clear;
 NOTE: 已取消对逻辑库引用名 R_OUT 的分配。
-1576       
-1577       quit;run;
-1578       
-1579       
-1580       
+1590       
+1591       quit;run;
+1592       
+1593       
+1594       
 SAS 系统
 
-1581       
+1595       

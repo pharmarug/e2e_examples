@@ -84,12 +84,16 @@ class Runner:
     def clean_html(self, html: str) -> str:
         """Turn an ODS HTML5 page into an embeddable fragment: keep <style>
         blocks (scoped to .sas-html-output, see scope_css) and the contents
-        of <body>."""
+        of <body>.  <img> tags are dropped: the fragments keep only tables,
+        and graphics are appended separately from the fetched text-run PNGs
+        (ODS numbers image files per session run, so the fragment's src
+        points at a name that does not exist locally)."""
         styles = "\n".join("<style>" + scope_css(c) + "</style>"
                            for c in re.findall(r"<style[^>]*>(.*?)</style>",
                                                html, re.S | re.I))
         m = re.search(r"<body[^>]*>(.*)</body>", html, re.S | re.I)
-        return (styles + "\n" + (m.group(1) if m else html)).strip()
+        body = re.sub(r"<img[^>]*>", "", m.group(1) if m else html)
+        return (styles + "\n" + body).strip()
 
     def submit_html(self, code: str, remote_dir: str, key: str):
         """Run code with ODS HTML5 into a UTF-8 file on the SAS side and pull
@@ -207,9 +211,10 @@ class Runner:
             if status != "error":
                 hcode = code if autoprint is None else \
                     f"proc print data={autoprint}(obs=6) width=min; run;"
-                # same image names as the text run above: keep the index from
-                # running on, so the rerun overwrites instead of adding PNGs
-                hcode = f'ods graphics / reset=index imagename="{key}";\n' + hcode
+                # images from the html rerun go under "{key}h": the fragment's
+                # <img> tags are stripped (see clean_html) and these copies are
+                # thrown away, so the text-run PNGs stay the single source
+                hcode = f'ods graphics / reset=index imagename="{key}h";\n' + hcode
                 html, _ = self.submit_html(hcode, remote_out, key)
                 if "<table" not in html.lower():
                     html = ""    # e.g. graphics-only; images are fetched below
@@ -259,11 +264,16 @@ class Runner:
         files = self.sas.dirlist(remote_dir) or []
         got = []
         for name in sorted(files):
-            if name.startswith(key) and name.lower().endswith(".png"):
-                self.sas.download(str(local_dir / name), f"{remote_dir}/{name}")
+            if not (name.startswith(key) and name.lower().endswith(".png")):
+                continue
+            if name.startswith(f"{key}h"):    # html-rerun copy, see run_page
                 self.submit(f'%let _rc=%sysfunc(filename(_f,{remote_dir}/{name}));'
                             f'%let _rc=%sysfunc(fdelete(&_f));')
-                got.append(name)
+                continue
+            self.sas.download(str(local_dir / name), f"{remote_dir}/{name}")
+            self.submit(f'%let _rc=%sysfunc(filename(_f,{remote_dir}/{name}));'
+                        f'%let _rc=%sysfunc(fdelete(&_f));')
+            got.append(name)
         return got
 
 

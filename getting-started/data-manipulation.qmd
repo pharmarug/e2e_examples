@@ -166,7 +166,7 @@ data sysbp;
   if a;
 run;
 
-proc means data=sysbp n mean std min max maxdec=1;
+proc means data=sysbp n mean std min max maxdec=5;
   class arm;
   var vsstresn;
 run;

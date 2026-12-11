@@ -12,8 +12,8 @@ NOTE: 从数据集 ADAM.ADTTE. 读取了 200 个观测
       WHERE paramcd='OS';
 NOTE: 数据集 WORK.ADTTE_OS 有 200 个观测和 27 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.03 秒
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
       
 
 176        
@@ -26,8 +26,8 @@ NOTE: The LOGLOG transform is used to compute the confidence limits for the quar
       using this transform, specify CONFTYPE=LINEAR in the PROC LIFETEST statement.
 NOTE: PROCEDURE LIFETEST 已打印第 1-4 页。
 NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
-      实际时间          0.09 秒
-      CPU 时间          0.07 秒
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
       
 
 181        

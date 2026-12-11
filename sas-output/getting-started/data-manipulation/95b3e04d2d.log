@@ -1,0 +1,59 @@
+SAS 系统
+
+2503       
+2504       ods graphics / reset=index imagename="95b3e04d2d";
+2505       proc sort data=sdtm.vs out=vs_s; by usubjid; run;
+
+NOTE: 从数据集 SDTM.VS. 读取了 29643 个观测
+NOTE: 数据集 WORK.VS_S 有 29643 个观测和 24 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+2506       proc sort data=sdtm.dm out=dm_s(keep=usubjid arm); by usubjid; run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM_S 有 306 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+2507       
+2508       data sysbp;
+2509         merge vs_s(in=a where=(vstestcd='SYSBP')) dm_s;
+2510         by usubjid;
+2511         if a;
+2512       run;
+
+NOTE: 从数据集 WORK.VS_S. 读取了 8208 个观测
+      WHERE vstestcd='SYSBP';
+NOTE: 从数据集 WORK.DM_S. 读取了 306 个观测
+NOTE: 数据集 WORK.SYSBP 有 8208 个观测和 25 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+2513       
+2514       proc means data=sysbp n mean std min max maxdec=5;
+2515         class arm;
+2516         var vsstresn;
+2517       run;
+
+NOTE: 从数据集 WORK.SYSBP. 读取了 8208 个观测
+NOTE: PROCEDURE MEANS 已打印第 27 页。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+2518       
+2519       quit;run;
+2520       
+2521       
+2522       
+SAS 系统
+
+2523       

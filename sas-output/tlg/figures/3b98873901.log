@@ -24,8 +24,8 @@ NOTE: The LOGLOG transform is used to compute the confidence limits for the quar
 NOTE: 数据集 WORK.KM_PLOT 有 217 个观测和 8 个变量。
 NOTE: PROCEDURE LIFETEST 已打印第 9-12 页。
 NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
-      实际时间          2.42 秒
-      CPU 时间          0.34 秒
+      实际时间          2.39 秒
+      CPU 时间          0.17 秒
       
 
 353        %if &_h5 = 0 %then %do; ods html5 exclude none; %end;
@@ -46,8 +46,8 @@ NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/f
 367        run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          1.49 秒
-      CPU 时间          0.65 秒
+      实际时间          0.71 秒
+      CPU 时间          0.29 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\3b988739011.png 的图像输出。
 NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
