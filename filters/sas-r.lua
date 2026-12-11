@@ -155,20 +155,8 @@ local function sas_output(sas_blocks)
       "", pandoc.Attr("", { "sas-img" })) }))
   end
   if #out == 0 then
-    out:insert(pandoc.Para({ pandoc.Emph({ pandoc.Str("（无 listing 输出，见 log）") }) }))
+    out:insert(pandoc.Para({ pandoc.Emph({ pandoc.Str("（无输出）") }) }))
   end
-  local log = read_file(dir .. key .. ".log")
-  if log then
-    out:insert(pandoc.RawBlock("html", '<details class="sas-log"><summary>SAS log'
-      .. (meta.status == "warning" and " ⚠ 含 WARNING" or "") .. "</summary>"))
-    out:insert(pandoc.CodeBlock(log:gsub("\n+$", ""), pandoc.Attr("", { "sas-log-text" })))
-    out:insert(pandoc.RawBlock("html", "</details>"))
-  end
-  local cfg = meta.sas_cfg
-  if cfg == nil or cfg == pandoc.json.null then cfg = "" else cfg = " · " .. tostring(cfg) end
-  out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str(
-    "SAS " .. (meta.sas_version or "") .. cfg .. " · "
-    .. (meta.run_at or ""):sub(1, 10)) }) }, pandoc.Attr("", { "sas-run-meta" })))
   return out
 end
 
