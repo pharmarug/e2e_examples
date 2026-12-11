@@ -1,57 +1,57 @@
 SAS 系统
 
-678        
-679        ods graphics / reset=index imagename="bc52ed8d37";
-680        /* R 侧写到 tempdir()，这里同样写到 WORK 目录 */
-681        libname xptout xport "%sysfunc(pathname(work))/adsl.xpt";
+693        
+694        ods graphics / reset=index imagename="bc52ed8d37";
+695        /* R 侧写到 tempdir()，这里同样写到 WORK 目录 */
+696        libname xptout xport "%sysfunc(pathname(work))/adsl.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD45360_HRB1L03886_\Prc2\adsl.xpt
-682        
-683        data xptout.adsl(label='Subject-Level Analysis Dataset');
-684          retain studyid usubjid subjid siteid arm trt01p trt01a
-685                 age agegr1 sex race trtsdt;
-686          attrib
-687            studyid length=$12 label='Study Identifier'
-688            usubjid length=$20 label='Unique Subject Identifier'
-689            subjid  length=$8  label='Subject Identifier for the Study'
-690            siteid  length=$4  label='Study Site Identifier'
-691            arm     length=$40 label='Description of Planned Arm'
-692            trt01p  length=$40 label='Planned Treatment for Period 01'
-693            trt01a  length=$40 label='Actual Treatment for Period 01'
-694            age     length=8   label='Age'
-695            agegr1  length=$10 label='Pooled Age Group 1'
-696            sex     length=$1  label='Sex'
-697            race    length=$60 label='Race'
-698            trtsdt  length=8   label='Date of First Exposure to Treatment'
-699                               format=date9.;
-700          set adam.adsl;
-701          keep studyid--trtsdt;
-702        run;
+       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\adsl.xpt
+697        
+698        data xptout.adsl(label='Subject-Level Analysis Dataset');
+699          retain studyid usubjid subjid siteid arm trt01p trt01a
+700                 age agegr1 sex race trtsdt;
+701          attrib
+702            studyid length=$12 label='Study Identifier'
+703            usubjid length=$20 label='Unique Subject Identifier'
+704            subjid  length=$8  label='Subject Identifier for the Study'
+705            siteid  length=$4  label='Study Site Identifier'
+706            arm     length=$40 label='Description of Planned Arm'
+707            trt01p  length=$40 label='Planned Treatment for Period 01'
+708            trt01a  length=$40 label='Actual Treatment for Period 01'
+709            age     length=8   label='Age'
+710            agegr1  length=$10 label='Pooled Age Group 1'
+711            sex     length=$1  label='Sex'
+712            race    length=$60 label='Race'
+713            trtsdt  length=8   label='Date of First Exposure to Treatment'
+714                               format=date9.;
+715          set adam.adsl;
+716          keep studyid--trtsdt;
+717        run;
 
 NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
 NOTE: 数据集 XPTOUT.ADSL 有 306 个观测和 12 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
-703        
-704        /* 读回检查：数据集标签、变量标签 / 格式 */
-705        proc contents data=xptout.adsl varnum;
-706        run;
+718        
+719        /* 读回检查：数据集标签、变量标签 / 格式 */
+720        proc contents data=xptout.adsl varnum;
+721        run;
 
 NOTE: “PROCEDURE CONTENTS”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
-NOTE: PROCEDURE CONTENTS 已打印第 9 页。
+NOTE: PROCEDURE CONTENTS 已打印第 11 页。
 
-707        
-708        quit;run;
-709        
-710        
-711        
+722        
+723        quit;run;
+724        
+725        
+726        
 SAS 系统
 
-712        
+727        
