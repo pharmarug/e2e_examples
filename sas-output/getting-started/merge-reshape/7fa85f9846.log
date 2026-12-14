@@ -1,39 +1,39 @@
 SAS 系统
 
-1483       
-1484       ods graphics / reset=index imagename="7fa85f9846";
-1485       data endpoints;
-1486         input USUBJID $ PFS OS;  /* _NAME_ 保留变量名大小写 */
-1487         datalines;
+3534       
+3535       ods graphics / reset=index imagename="7fa85f9846";
+3536       data endpoints;
+3537         input USUBJID $ PFS OS;  /* _NAME_ 保留变量名大小写 */
+3538         datalines;
 
 NOTE: 数据集 WORK.ENDPOINTS 有 2 个观测和 3 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.16 秒
-      CPU 时间          0.03 秒
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
       
 
-1490       ;
-1491       run;
-1492       
-1493       proc transpose data=endpoints
-1494                      out=endpoints_long(rename=(col1=aval))
-1495                      name=paramcd;
-1496         by usubjid;
-1497         var PFS OS;
-1498       run;
+3541       ;
+3542       run;
+3543       
+3544       proc transpose data=endpoints
+3545                      out=endpoints_long(rename=(col1=aval))
+3546                      name=paramcd;
+3547         by usubjid;
+3548         var PFS OS;
+3549       run;
 
 NOTE: 从数据集 WORK.ENDPOINTS. 读取了 2 个观测
 NOTE: 数据集 WORK.ENDPOINTS_LONG 有 4 个观测和 3 个变量。
 NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
-      实际时间          0.11 秒
-      CPU 时间          0.03 秒
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
       
 
-1499       
-1500       quit;run;
-1501       
-1502       
-1503       
+3550       
+3551       quit;run;
+3552       
+3553       
+3554       
 SAS 系统
 
-1504       
+3555       

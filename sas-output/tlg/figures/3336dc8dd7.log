@@ -26,8 +26,8 @@ NOTE: The LOGLOG transform is used to compute the confidence limits for the quar
       using this transform, specify CONFTYPE=LINEAR in the PROC LIFETEST statement.
 NOTE: PROCEDURE LIFETEST 已打印第 1-4 页。
 NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
-      实际时间          0.06 秒
-      CPU 时间          0.06 秒
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
       
 
 181        

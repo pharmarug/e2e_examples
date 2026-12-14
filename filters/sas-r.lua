@@ -169,8 +169,13 @@ local function sas_output(sas_blocks)
   local has_html = html ~= nil and html:match("%S") ~= nil
   local has_img = meta.images ~= nil and #meta.images > 0
   if (has_html or lst) and meta.autoprint and meta.autoprint ~= pandoc.json.null then
+    -- rows actually shown = min(nobs, 6), see run_oda.py autoprint()
+    local n = 6
+    if type(meta.autoprint_n) == "number" then
+      n = math.floor(meta.autoprint_n + 0.5)
+    end
     out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str("代码本身无打印输出，以下自动显示 "),
-      pandoc.Code(tostring(meta.autoprint)), pandoc.Str(" 的前 6 行（类似 R 的 head()）") }) },
+      pandoc.Code(tostring(meta.autoprint)), pandoc.Str(" 的前 " .. n .. " 行（类似 R 的 head()）") }) },
       pandoc.Attr("", { "sas-run-meta", "sas-autoprint" })))
   end
   if has_html then

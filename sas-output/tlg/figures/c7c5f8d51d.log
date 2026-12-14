@@ -1,47 +1,47 @@
 SAS 系统
 
-1632       
-1633       ods graphics / reset=index imagename="c7c5f8d51d";
-1634       ods graphics / width=8in height=4in;
-1635       
-1636       data alt;
-1637         set adam.adlb;
-1638         where saffl = 'Y' and paramcd = 'ALT' and missing(dtype)
-1639               and avisit in ('Baseline' 'Week 2' 'Week 4' 'Week 8'
-1640                              'Week 12' 'Week 24');
-1641       run;
+1684       
+1685       ods graphics / reset=index imagename="c7c5f8d51d";
+1686       ods graphics / width=8in height=4in;
+1687       
+1688       data alt;
+1689         set adam.adlb;
+1690         where saffl = 'Y' and paramcd = 'ALT' and missing(dtype)
+1691               and avisit in ('Baseline' 'Week 2' 'Week 4' 'Week 8'
+1692                              'Week 12' 'Week 24');
+1693       run;
 
 NOTE: 从数据集 ADAM.ADLB. 读取了 1185 个观测
       WHERE (saffl='Y') and (paramcd='ALT') and MISSING(dtype) and avisit in ('Baseline', 'Week 12', 'Week 2', 'Week 24', 'Week 4', 
       'Week 8');
 NOTE: 数据集 WORK.ALT 有 1185 个观测和 115 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.04 秒
-      CPU 时间          0.04 秒
+      实际时间          0.12 秒
+      CPU 时间          0.03 秒
       
 
-1642       
-1643       title 'Alanine Aminotransferase by Visit';
-1644       proc sgplot data=alt;
-1645         vbox aval / category=avisit group=trt01a
-1646                     groupdisplay=cluster;
-1647         xaxis label='Visit' discreteorder=data;
-1648         yaxis label='ALT (U/L)';
-1649       run;
+1694       
+1695       title 'Alanine Aminotransferase by Visit';
+1696       proc sgplot data=alt;
+1697         vbox aval / category=avisit group=trt01a
+1698                     groupdisplay=cluster;
+1699         xaxis label='Visit' discreteorder=data;
+1700         yaxis label='ALT (U/L)';
+1701       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          0.19 秒
-      CPU 时间          0.06 秒
+      实际时间          0.17 秒
+      CPU 时间          0.04 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\c7c5f8d51d.png 的图像输出。
 NOTE: 从数据集 WORK.ALT. 读取了 1185 个观测
 
-1650       title;
-1651       
-1652       quit;run;
-1653       
-1654       
-1655       
+1702       title;
+1703       
+1704       quit;run;
+1705       
+1706       
+1707       
 SAS 系统
 
-1656       
+1708       

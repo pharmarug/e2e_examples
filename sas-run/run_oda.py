@@ -104,7 +104,10 @@ class Runner:
         remote = f"{remote_dir}/{key}_run.html"
         log, _ = self.submit(
             f'filename _sp_html "{remote}" encoding=\'utf-8\';\n'
-            "ods html5 file=_sp_html style=htmlblue;\n"
+            # bitmap_mode=inline embeds graphs as base64 in the HTML; without
+            # it ODS HTML5 writes {key}h*.png sidecars into the SAS session
+            # CWD (our repo root) instead of next to the HTML file.
+            "ods html5 file=_sp_html style=htmlblue options(bitmap_mode='inline');\n"
             f"{code}\n"
             "ods html5 close;\n"
             "filename _sp_html clear;")
@@ -202,10 +205,10 @@ class Runner:
             errs, warns = log_messages(log)
             status = "error" if errs else "warning" if warns else "ok"
 
-            autoprint = None
+            autoprint, autoprint_n = None, None
             if status != "error" and not lst.strip():
                 prev = (self.sas.symget("_prev") or "").strip()
-                autoprint, lst = self.autoprint(prev)
+                autoprint, lst, autoprint_n = self.autoprint(prev)
 
             html = ""
             if status != "error":
@@ -233,7 +236,8 @@ class Runner:
             images = self.fetch_images(remote_out, key, outdir_local)
             meta = {"page": page, "block": b["block"], "status": status,
                     "errors": errs, "warnings": warns, "images": images,
-                    "autoprint": autoprint, "html": bool(html.strip()),
+                    "autoprint": autoprint, "autoprint_n": autoprint_n,
+                    "html": bool(html.strip()),
                     "seconds": secs, "sas_version": self.sas.sasver,
                     "sas_cfg": self.cfg,
                     "run_at": dt.datetime.now().isoformat(timespec="seconds")}
@@ -252,13 +256,24 @@ class Runner:
     def autoprint(self, prev: str):
         """Block printed nothing: show the first rows of the data set it
         created last (like R's head()).  Only when this block actually
-        created a data set, i.e. &syslast changed from before the block."""
+        created a data set, i.e. &syslast changed from before the block.
+        Returns (dataset, listing, rows shown = min(nobs, 6)); the site
+        quotes the actual row count so small data sets do not get a
+        "first 6 rows" caption that is wrong."""
         self.submit("%let _last=&syslast;")
         last = (self.sas.symget("_last") or "").strip()
         if not last or last.upper() == "_NULL_" or last.upper() == prev.upper():
-            return None, ""
+            return None, "", None
+        n = 6
+        member = last.split(".")[-1]
+        self.submit(f"proc sql noprint; select nobs into :_an from "
+                    f"dictionary.tables where libname='WORK' "
+                    f"and memname='{member.upper()}'; quit;")
+        nobs = str(self.sas.symget("_an") or "").strip()
+        if nobs.isdigit():
+            n = min(int(nobs), 6)
         _, lst = self.submit(f"proc print data={last}(obs=6) width=min; run;")
-        return last, lst
+        return last, lst, n
 
     def fetch_images(self, remote_dir: str, key: str, local_dir: pathlib.Path):
         files = self.sas.dirlist(remote_dir) or []

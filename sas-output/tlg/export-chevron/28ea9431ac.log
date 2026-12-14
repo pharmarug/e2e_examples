@@ -1,56 +1,75 @@
 SAS 系统
 
-169        
-170        ods graphics / reset=index imagename="28ea9431ac";
-171        /* 准备一张迷你 demographics 汇总表 (对应 R 的 tbl_dm) */
-172        proc sql;
-173          create table t_dm as
-174          select arm as trt, count(distinct usubjid) as n
-175          from adam.adsl
-176          where saffl = 'Y'
-177          group by arm;
+3817       
+3818       ods graphics / reset=index imagename="28ea9431ac";
+3819       /* 准备一张迷你 demographics 汇总表 (对应 R 的 tbl_dm) */
+3820       proc sql;
+3821         create table t_dm as
+3822         select arm as trt, count(distinct usubjid) as n
+3823         from adam.adsl
+3824         where saffl = 'Y'
+3825         group by arm;
 NOTE: 表 WORK.T_DM 创建完成，有 3 行，2 列。
 
-178        quit;
+3826       quit;
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
-      实际时间          0.05 秒
-      CPU 时间          0.06 秒
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
       
 
-179        
-180        options orientation=landscape nodate nonumber papersize=letter ps=60;
-181        
-182        /* 导出过程不进入页面显示 (HTML 抓取的那次运行里才打开 HTML5) */
-183        %let _h5 = %sysfunc(fileref(_sp_html));
-184        %if &_h5 = 0 %then %do;
-185          ods html5 exclude all;
-186        %end;
-187        
-188        /* 1. 文本 */
-189        ods listing file="&outdir./t_dm.txt";
-190        proc report data=t_dm nowd;
-191          column trt n;
-192          define trt / display 'Planned Arm';
-193          define n   / display 'N';
-194        run;
+3827       
+3828       options orientation=landscape nodate nonumber papersize=letter ps=60;
+3829       
+3830       /* 导出过程不进入页面显示 (HTML 抓取的那次运行里才打开 HTML5) */
+3831       %let _h5 = %sysfunc(fileref(_sp_html));
+3832       %if &_h5 = 0 %then %do;
+3833         ods html5 exclude all;
+3834       %end;
+3835       
+3836       /* 1. 文本 */
+3837       ods listing file="&outdir./t_dm.txt";
+3838       proc report data=t_dm nowd;
+3839         column trt n;
+3840         define trt / display 'Planned Arm';
+3841         define n   / display 'N';
+3842       run;
 
 NOTE: 从数据集 WORK.T_DM. 读取了 3 个观测
-NOTE: PROCEDURE REPORT 已打印第 1 页。
+NOTE: PROCEDURE REPORT 已打印第 37 页。
 NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.03 秒
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
       
 
-195        ods listing close;
-196        
-197        /* 2. Word / RTF */
-198        ods rtf file="&outdir./t_dm.rtf" style=journal bodytitle;
+3843       ods listing close;
+3844       
+3845       /* 2. Word / RTF */
+3846       ods rtf file="&outdir./t_dm.rtf" style=journal bodytitle;
 NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/export-chevron/t_dm.rtf
-199        proc report data=t_dm nowd;
-200          column trt n;
-201          define trt / display 'Planned Arm';
-202          define n   / display 'N';
-203        run;
+3847       proc report data=t_dm nowd;
+3848         column trt n;
+3849         define trt / display 'Planned Arm';
+3850         define n   / display 'N';
+3851       run;
+
+NOTE: 从数据集 WORK.T_DM. 读取了 3 个观测
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+SAS 系统
+
+3852       ods rtf close;
+3853       
+3854       /* 3. PDF */
+3855       ods pdf file="&outdir./t_dm.pdf" style=journal;
+NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\zhangn56\sas2r\out\tlg\export-chevron\t_dm.pdf”，打印机为“PDF”。
+3856       proc report data=t_dm nowd;
+3857         column trt n;
+3858         define trt / display 'Planned Arm';
+3859         define n   / display 'N';
+3860       run;
 
 NOTE: 从数据集 WORK.T_DM. 读取了 3 个观测
 NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
@@ -58,87 +77,67 @@ NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
       CPU 时间          0.01 秒
       
 
-SAS 系统
-
-204        ods rtf close;
-205        
-206        /* 3. PDF */
-207        ods pdf file="&outdir./t_dm.pdf" style=journal;
-NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\zhangn56\sas2r\out\tlg\export-chevron\t_dm.pdf”，打印机为“PDF”。
-NOTE: 该 SAS 会话使用的是 WORK 中的注册表，结束会话时将不会保存任何更改。
-208        proc report data=t_dm nowd;
-209          column trt n;
-210          define trt / display 'Planned Arm';
-211          define n   / display 'N';
-212        run;
-
-NOTE: 从数据集 WORK.T_DM. 读取了 3 个观测
-NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.01 秒
-      
-
-213        ods pdf close;
+3861       ods pdf close;
 NOTE: ODS PDF 打印了 1 页，位置: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\t_dm.pdf。
-214        
-215        /* 4. 图形 (PNG 写入 &outdir) */
-216        ods listing gpath="&outdir.";
-217        ods graphics / imagename='f_age' imagefmt=png width=10in height=7in;
-218        proc sgplot data=adam.adsl;
-219          where saffl = 'Y';
-220          vbox age / category=arm;
-221        run;
+3862       
+3863       /* 4. 图形 (PNG 写入 &outdir) */
+3864       ods listing gpath="&outdir.";
+3865       ods graphics / imagename='f_age' imagefmt=png width=10in height=7in;
+3866       proc sgplot data=adam.adsl;
+3867         where saffl = 'Y';
+3868         vbox age / category=arm;
+3869       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          1.86 秒
-      CPU 时间          0.28 秒
+      实际时间          5.12 秒
+      CPU 时间          0.17 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\export-chevron\f_age.png 的图像输出。
 NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
       WHERE saffl='Y';
 
-222        
-223        %if &_h5 = 0 %then %do;
-224          ods html5 exclude none;
-225        %end;
-226        
-227        /* 5. 检查产出文件 (对应 R 的 list.files) */
-228        data out_files;
-229          length fname $20;
-230          if fileexist("&outdir./f_age.png") then do; fname = 'f_age.png'; output; end;
-231          if fileexist("&outdir./t_dm.pdf")  then do; fname = 't_dm.pdf';  output; end;
-232          if fileexist("&outdir./t_dm.rtf")  then do; fname = 't_dm.rtf';  output; end;
-233          if fileexist("&outdir./t_dm.txt")  then do; fname = 't_dm.txt';  output; end;
-234        run;
+3870       
+3871       %if &_h5 = 0 %then %do;
+3872         ods html5 exclude none;
+3873       %end;
+3874       
+3875       /* 5. 检查产出文件 (对应 R 的 list.files) */
+3876       data out_files;
+3877         length fname $20;
+3878         if fileexist("&outdir./f_age.png") then do; fname = 'f_age.png'; output; end;
+3879         if fileexist("&outdir./t_dm.pdf")  then do; fname = 't_dm.pdf';  output; end;
+3880         if fileexist("&outdir./t_dm.rtf")  then do; fname = 't_dm.rtf';  output; end;
+3881         if fileexist("&outdir./t_dm.txt")  then do; fname = 't_dm.txt';  output; end;
+3882       run;
 
 NOTE: 数据集 WORK.OUT_FILES 有 4 个观测和 1 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.04 秒
+      实际时间          0.01 秒
       CPU 时间          0.01 秒
       
 
-235        
+3883       
+3884       title 'Output files';
 SAS 系统
 
-236        title 'Output files';
-237        proc print data=out_files label noobs;
-238          var fname;
-239          label fname = 'File';
-240        run;
+3885       proc print data=out_files label noobs;
+3886         var fname;
+3887         label fname = 'File';
+3888       run;
 
 NOTE: 从数据集 WORK.OUT_FILES. 读取了 4 个观测
-NOTE: PROCEDURE PRINT 已打印第 2 页。
+NOTE: PROCEDURE PRINT 已打印第 38 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.03 秒
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
       
 
-241        title;
-242        
-243        quit;run;
-244        
-245        
-246        
+3889       title;
+3890       
+3891       quit;run;
+3892       
+3893       
+3894       
 SAS 系统
 
-247        
+3895       

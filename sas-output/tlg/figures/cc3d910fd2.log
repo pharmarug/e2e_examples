@@ -13,7 +13,7 @@ NOTE: 从数据集 ADAM.ADTR. 读取了 25 个观测
       WHERE paramcd='SDIAM';
 NOTE: 数据集 WORK.ADTR 有 25 个观测和 100 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.00 秒
+      实际时间          0.02 秒
       CPU 时间          0.01 秒
       
 
@@ -29,8 +29,8 @@ NOTE: 表 WORK.BEST 创建完成，有 6 行，3 列。
 
 1072       quit;
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.05 秒
+      CPU 时间          0.09 秒
       
 
 1073       
@@ -42,8 +42,8 @@ NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
 NOTE: 从数据集 WORK.BEST. 读取了 6 个观测
 NOTE: 数据集 WORK.BEST 有 6 个观测和 4 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.00 秒
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
       
 
 1078       
@@ -57,8 +57,8 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
 
 NOTE: 因为未分配任何格式，所以数值类别变量将使用默认值 BEST6。
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          0.08 秒
-      CPU 时间          0.01 秒
+      实际时间          0.17 秒
+      CPU 时间          0.06 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\cc3d910fd2.png 的图像输出。
 NOTE: 从数据集 WORK.BEST. 读取了 6 个观测
