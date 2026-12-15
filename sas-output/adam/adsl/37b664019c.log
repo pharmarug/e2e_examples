@@ -1,55 +1,55 @@
 SAS 系统
 
-344        
-345        ods graphics / reset=index imagename="37b664019c";
-346        proc format;
-347          invalue trtn
-348            'Placebo'              = 0
-349            'Xanomeline Low Dose'  = 54
-350            'Xanomeline High Dose' = 81
-351            other                  = .;
+7215       
+7216       ods graphics / reset=index imagename="37b664019c";
+7217       proc format;
+7218         invalue trtn
+7219           'Placebo'              = 0
+7220           'Xanomeline Low Dose'  = 54
+7221           'Xanomeline High Dose' = 81
+7222           other                  = .;
 NOTE: 输入格式 TRTN 已输出。
-352        run;
+7223       run;
 
 NOTE: “PROCEDURE FORMAT”所用时间（总处理时间）:
-      实际时间          0.09 秒
-      CPU 时间          0.06 秒
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
       
 
-353        
-354        data adsl_trt;
-355          set adsl_base;
-356          length trt01p trt01a $40;
-357          trt01p  = arm;
-358          trt01a  = actarm;
-359          trt01pn = input(trt01p, trtn.);
-360          trt01an = input(trt01a, trtn.);
-361        run;
+7224       
+7225       data adsl_trt;
+7226         set adsl_base;
+7227         length trt01p trt01a $40;
+7228         trt01p  = arm;
+7229         trt01a  = actarm;
+7230         trt01pn = input(trt01p, trtn.);
+7231         trt01an = input(trt01a, trtn.);
+7232       run;
 
 NOTE: 从数据集 WORK.ADSL_BASE. 读取了 254 个观测
 NOTE: 数据集 WORK.ADSL_TRT 有 254 个观测和 22 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
       实际时间          0.03 秒
-      CPU 时间          0.01 秒
+      CPU 时间          0.04 秒
       
 
-362        
-363        proc freq data=adsl_trt;
-364          tables trt01pn*trt01p*trt01an*trt01a / list missing nocum nopercent;
-365        run;
+7233       
+7234       proc freq data=adsl_trt;
+7235         tables trt01pn*trt01p*trt01an*trt01a / list missing nocum nopercent;
+7236       run;
 
 NOTE: 从数据集 WORK.ADSL_TRT. 读取了 254 个观测
-NOTE: PROCEDURE FREQ 已打印第 3 页。
+NOTE: PROCEDURE FREQ 已打印第 73 页。
 NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
-      实际时间          0.09 秒
-      CPU 时间          0.06 秒
+      实际时间          0.08 秒
+      CPU 时间          0.04 秒
       
 
-366        
-367        quit;run;
-368        
-369        
-370        
+7237       
+7238       quit;run;
+7239       
+7240       
+7241       
 SAS 系统
 
-371        
+7242       

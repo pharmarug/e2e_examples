@@ -1,0 +1,42 @@
+SAS 系统
+
+2208       
+2209       ods graphics / reset=index imagename="0e8f3630b9";
+2210       /* 日志写文件 (PROC PRINTTO LOG= 相当于 logger 的 appender_file)；
+2211          NOSOURCE / NOSTIMER 让日志只保留消息行，不夹带源码回显和计时 NOTE */
+2212       options nosource nostimer;
+
+
+2233       
+2234       /* 回显日志内容 (对应 R 的 appender_stdout 把日志打到屏幕) */
+2235       data _null_;
+2236         infile "&outdir./adsl.log" lrecl=300;
+2237         input;
+2238         file print;
+2239         put _infile_;
+2240       run;
+
+NOTE: INFILE "C:\Users\zhangn56/sas2r/out/workflow/qc/adsl.log" 是:
+      文件名=C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.log,
+      RECFM=V,LRECL=300,文件大小（字节）=175,
+      上次修改时间=2026年12月15日 09时51分25秒,
+      创建时间=2026年12月11日 18时23分41秒
+
+NOTE: 已有 5 行写入到文件 PRINT。
+NOTE: 7 records were read from the infile "C:\Users\zhangn56/sas2r/out/workflow/qc/adsl.log".
+      最小记录长度是 0。
+      最大记录长度是 53。
+NOTE: DATA 步已打印第 23 页。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+2241       
+2242       quit;run;
+2243       
+2244       
+2245       
+SAS 系统
+
+2246       

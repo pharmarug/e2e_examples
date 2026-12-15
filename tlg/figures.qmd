@@ -43,10 +43,14 @@ data adtte_os;
   where paramcd = 'OS';
 run;
 
+/* 只保留与 R 的 survfit() / survdiff() 对应的表:
+   中位生存时间 (Quartiles)、删失汇总 (CensoredSummary)、log-rank 检验 (HomTests) */
+ods select Quartiles CensoredSummary HomTests;
 proc lifetest data=adtte_os method=km plots=none;
   time aval * cnsr(1);
   strata arm;
 run;
+ods select all;
 ```
 
 ```{r}
@@ -175,6 +179,9 @@ data adtte_f;
   where arm in ('A: Drug X', 'B: Placebo');
 run;
 
+/* 中间各次 PHREG 的模型信息表不展示，只保留最终的 forest 表与图 */
+ods select none;
+
 %macro sub_hr(var=);
   proc sort data=adtte_f; by &var; run;
   ods output HazardRatios = hr_&var;
@@ -216,6 +223,8 @@ data forest;
   set hr_all hr_sex hr_bmrkr2 hr_strata1;
   ord + 1;
 run;
+
+ods select all;
 
 title 'Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)';
 proc print data=forest label noobs;

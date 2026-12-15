@@ -1,3 +1,5 @@
+SAS 系统
+
 CONTENTS PROCEDURE
 
 数据集名      SDTM.DM                                     观测        306
@@ -10,23 +12,6 @@ CONTENTS PROCEDURE
 标签          Demographics
 数据表示法    WINDOWS_64
 编码          euc-cn  Simplified Chinese (EUC)
-
-
-                       引擎/主机相关信息
-
-数据集页面大小    65536
-数据集页数        2
-首数据页          1
-每页最大观测数    240
-首数据页的观测数  224
-数据集修复数      0
-ExtendObsCounter  YES
-文件名            C:\Users\zhangn56\sas2r\data\sdtm\dm.sas7bdat
-创建版本          9.0401M7
-创建主机          X64_10PRO
-所有者名          HENGRUI\zhangn56
-文件大小          192KB
-文件大小（字节）  196608
 
 
                          按创建时间排序的变量
@@ -61,6 +46,8 @@ ExtendObsCounter  YES
 26    DMDY        数值       8    Study Day of Collection
 27    ARMNRS      字符      14    Reason Arm and/or Actual Arm is Null
 28    ACTARMUD    字符       1    Description of Unplanned Actual Arm
+
+SAS 系统
 
     nobs
 --------

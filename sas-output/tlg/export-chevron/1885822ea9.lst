@@ -15,5 +15,5 @@ run_all.sas - TFL run log
 
 program          status    Seconds
 
-t_dm               OK        0.02
-t_ae_overview      OK        0.02
+t_dm               OK        0.10
+t_ae_overview      OK        0.09

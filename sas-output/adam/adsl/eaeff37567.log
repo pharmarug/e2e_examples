@@ -1,21 +1,21 @@
 SAS 系统
 
-911        
-912        ods graphics / reset=index imagename="eaeff37567";
-913        data adsl_demo;
-914          set adsl_dt;
-915          length agegr1 $5;
-916          if      . < age < 65 then do; agegr1 = '<65';  agegr1n = 1; end;
-917          else if age >= 65    then do; agegr1 = '>=65'; agegr1n = 2; end;
-918        
-919          select (race);
-920            when ('WHITE')                            racen = 1;
-921            when ('BLACK OR AFRICAN AMERICAN')        racen = 2;
-922            when ('AMERICAN INDIAN OR ALASKA NATIVE') racen = 3;
-923            when ('ASIAN')                            racen = 4;
-924            otherwise                                 racen = 99;
-925          end;
-926        run;
+7785       
+7786       ods graphics / reset=index imagename="eaeff37567";
+7787       data adsl_demo;
+7788         set adsl_dt;
+7789         length agegr1 $5;
+7790         if      . < age < 65 then do; agegr1 = '<65';  agegr1n = 1; end;
+7791         else if age >= 65    then do; agegr1 = '>=65'; agegr1n = 2; end;
+7792       
+7793         select (race);
+7794           when ('WHITE')                            racen = 1;
+7795           when ('BLACK OR AFRICAN AMERICAN')        racen = 2;
+7796           when ('AMERICAN INDIAN OR ALASKA NATIVE') racen = 3;
+7797           when ('ASIAN')                            racen = 4;
+7798           otherwise                                 racen = 99;
+7799         end;
+7800       run;
 
 NOTE: 从数据集 WORK.ADSL_DT. 读取了 254 个观测
 NOTE: 数据集 WORK.ADSL_DEMO 有 254 个观测和 28 个变量。
@@ -24,23 +24,23 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
       CPU 时间          0.03 秒
       
 
-927        
-928        proc freq data=adsl_demo;
-929          tables agegr1n*agegr1 racen*race / list missing nocum nopercent;
-930        run;
+7801       
+7802       proc freq data=adsl_demo;
+7803         tables agegr1n*agegr1 racen*race / list missing nocum nopercent;
+7804       run;
 
 NOTE: 从数据集 WORK.ADSL_DEMO. 读取了 254 个观测
-NOTE: PROCEDURE FREQ 已打印第 9 页。
+NOTE: PROCEDURE FREQ 已打印第 79 页。
 NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
-      实际时间          0.08 秒
+      实际时间          0.12 秒
       CPU 时间          0.07 秒
       
 
-931        
-932        quit;run;
-933        
-934        
-935        
+7805       
+7806       quit;run;
+7807       
+7808       
+7809       
 SAS 系统
 
-936        
+7810       

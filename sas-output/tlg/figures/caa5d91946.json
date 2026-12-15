@@ -7,11 +7,11 @@
  "images": [
   "caa5d91946.png"
  ],
- "autoprint": "WORK.SPIDER",
- "autoprint_n": 6,
- "html": true,
- "seconds": 0.3,
+ "autoprint": null,
+ "autoprint_n": null,
+ "html": false,
+ "seconds": 0.7,
  "sas_version": "9.04.01M7P08052020",
  "sas_cfg": "winlocal",
- "run_at": "2026-12-14T14:30:14"
+ "run_at": "2026-12-15T09:52:10"
 }

@@ -1,37 +1,37 @@
 SAS 系统
 
-3240       
-3241       ods graphics / reset=index imagename="e85e4e7975";
-3242       /* 与 R 的 summary() 对齐: Min, Q1, Median, Mean, Q3, Max */
-3243       proc means data=sdtm.dm n min q1 median mean q3 max std maxdec=1;
-3244         var age;
-3245       run;
+743        
+744        ods graphics / reset=index imagename="e85e4e7975";
+745        /* 与 R 的 summary() 对齐: Min, Q1, Median, Mean, Q3, Max */
+746        proc means data=sdtm.dm n min q1 median mean q3 max std maxdec=1;
+747          var age;
+748        run;
 
 NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
-NOTE: PROCEDURE MEANS 已打印第 35 页。
+NOTE: PROCEDURE MEANS 已打印第 7 页。
 NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
-      实际时间          0.01 秒
+      实际时间          0.10 秒
+      CPU 时间          0.07 秒
+      
+
+749        
+750        proc means data=sdtm.dm n mean std maxdec=1;
+751          class arm;
+752          var age;
+753        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: PROCEDURE MEANS 已打印第 8 页。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.03 秒
       CPU 时间          0.01 秒
       
 
-3246       
-3247       proc means data=sdtm.dm n mean std maxdec=1;
-3248         class arm;
-3249         var age;
-3250       run;
-
-NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
-NOTE: PROCEDURE MEANS 已打印第 36 页。
-NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.01 秒
-      
-
-3251       
-3252       quit;run;
-3253       
-3254       
-3255       
+754        
+755        quit;run;
+756        
+757        
+758        
 SAS 系统
 
-3256       
+759        

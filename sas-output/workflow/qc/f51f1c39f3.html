@@ -912,61 +912,164 @@
 </style>
 
 <div style="padding-bottom: 8px; padding-top: 1px">
-<div id="IDX" style="padding-bottom: 8px; padding-top: 1px">
-<table class="table" style="border-spacing: 0" aria-label="数据集 WORK.BEST">
-<caption aria-label="数据集 WORK.BEST"></caption>
-<colgroup><col/></colgroup><colgroup><col/><col/><col/><col/></colgroup>
+<div id="IDX" class="systitleandfootercontainer" style="border-spacing: 1px">
+<p><span class="systemtitle">SAS 系统</span> </p>
+</div>
+<div style="padding-bottom: 8px; padding-top: 1px">
+<pre class="batch" style="border-spacing: 1px">
+COMPARE 过程
+比较 ADAM.ADSL 与 WORK.QC_ADSL
+(METHOD=EXACT)
+
+数据集汇总
+
+数据集                创建时间          修改时间  变量数  观测数  标签
+
+ADAM.ADSL     11DEC26:11:28:09  11DEC26:11:28:09     5     306  Subject Level Analysis
+WORK.QC_ADSL  15DEC26:09:51:22  15DEC26:09:51:22     5     306
+
+
+变量汇总
+
+共同的变量数: 5。
+具有不同属性的变量数: 1。
+ID 变量数: 1。
+</pre>
+</div>
+<div id="IDX1" style="padding-bottom: 8px; padding-top: 1px">
+<pre class="batch" style="border-spacing: 1px">
+
+
+具有不同属性的共同变量列表
+
+变量    数据集        类型  长度  标签
+
+AGEGR1  ADAM.ADSL     Char       5  Pooled Age Group 1
+        WORK.QC_ADSL  Char       5
+</pre>
+</div>
+<div id="IDX2" style="padding-bottom: 8px; padding-top: 1px">
+<pre class="batch" style="border-spacing: 1px">
+
+
+ 观测汇总
+
+观测                  基准    比较  ID
+
+第一个观测              1        1  USUBJID=01-701-1015
+第一个不等            122      122  USUBJID=01-707-1206
+最后一个不等          252      252  USUBJID=01-715-1319
+最后一个观测          306      306  USUBJID=01-718-1427
+
+共同的观测数: 306。
+从“ADAM.ADSL”中读取的总观测数: 306。
+从“WORK.QC_ADSL”中读取的总观测数: 306。
+
+部分比较变量不等的观测数: 4。
+所有比较变量都相等的观测数: 302。
+
+
+值比较汇总
+
+所有观测都相等的变量数: 3。
+部分观测不等的变量数: 1。
+比较不等值总数: 4。
+最大差异: 0。
+
+
+具有不等值的变量
+
+变量      类型  长度   标签                Ndif   MaxDif
+
+AGEGR1    CHAR    5   Pooled Age Group 1     4
+
+</pre>
+</div>
+<div id="IDX3" style="padding-bottom: 8px; padding-top: 1px">
+<pre class="batch" style="border-spacing: 1px">
+
+
+ 变量的值比较结果
+
+_____________________________________________________________
+              ||  Pooled Age Group 1
+              ||  基准值               比较值
+ USUBJID      ||  AGEGR1                agegr1
+ ___________  ||  _____                 _____
+              ||
+ 01-707-1206  ||  &gt;64                   18-64
+ 01-709-1309  ||  &gt;64                   18-64
+ 01-715-1107  ||  &gt;64                   18-64
+ 01-715-1319  ||  &gt;64                   18-64
+_____________________________________________________________
+</pre>
+</div>
+</div>
+<div style="padding-bottom: 8px; padding-top: 1px">
+<hr class="pagebreak"/>
+<div id="IDX4" class="systitleandfootercontainer" style="border-spacing: 1px">
+<p><span class="systemtitle">SAS 系统</span> </p>
+</div>
+<div style="padding-bottom: 8px; padding-top: 1px">
+<table class="table" style="border-spacing: 0" aria-label="数据集 WORK.DIFF">
+<caption aria-label="数据集 WORK.DIFF"></caption>
+<colgroup><col/><col/><col/><col/></colgroup>
 <thead>
 <tr>
-<th class="r header" scope="col">观测</th>
+<th class="header" scope="col">_TYPE_</th>
 <th class="header" scope="col">USUBJID</th>
-<th class="header" scope="col">ARM</th>
-<th class="r header" scope="col">best_pchg</th>
-<th class="r header" scope="col">ord</th>
+<th class="r header" scope="col">AGE</th>
+<th class="header" scope="col">AGEGR1</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th class="r rowheader" scope="row">1</th>
-<td class="data">01-701-1130</td>
-<td class="data">Placebo</td>
-<td class="r data" style="white-space: nowrap">-2.222</td>
-<td class="r data">1</td>
+<td class="data">BASE</td>
+<td class="data">01-707-1206</td>
+<td class="r data">65</td>
+<td class="data">&gt;64</td>
 </tr>
 <tr>
-<th class="r rowheader" scope="row">2</th>
-<td class="data">01-701-1028</td>
-<td class="data">Xanomeline High Dose</td>
-<td class="r data" style="white-space: nowrap">-3.191</td>
-<td class="r data">2</td>
+<td class="data">COMPARE</td>
+<td class="data">01-707-1206</td>
+<td class="r data">65</td>
+<td class="data">18-64</td>
 </tr>
 <tr>
-<th class="r rowheader" scope="row">3</th>
-<td class="data">01-701-1118</td>
-<td class="data">Placebo</td>
-<td class="r data" style="white-space: nowrap">-82.051</td>
-<td class="r data">3</td>
+<td class="data">BASE</td>
+<td class="data">01-709-1309</td>
+<td class="r data">65</td>
+<td class="data">&gt;64</td>
 </tr>
 <tr>
-<th class="r rowheader" scope="row">4</th>
-<td class="data">01-701-1115</td>
-<td class="data">Xanomeline Low Dose</td>
-<td class="r data" style="white-space: nowrap">-88.889</td>
-<td class="r data">4</td>
+<td class="data">COMPARE</td>
+<td class="data">01-709-1309</td>
+<td class="r data">65</td>
+<td class="data">18-64</td>
 </tr>
 <tr>
-<th class="r rowheader" scope="row">5</th>
-<td class="data">01-701-1015</td>
-<td class="data">Placebo</td>
-<td class="r data" style="white-space: nowrap">-92.708</td>
-<td class="r data">5</td>
+<td class="data">BASE</td>
+<td class="data">01-715-1107</td>
+<td class="r data">65</td>
+<td class="data">&gt;64</td>
 </tr>
 <tr>
-<th class="r rowheader" scope="row">6</th>
-<td class="data">01-701-1133</td>
-<td class="data">Xanomeline High Dose</td>
-<td class="r data" style="white-space: nowrap">-100.000</td>
-<td class="r data">6</td>
+<td class="data">COMPARE</td>
+<td class="data">01-715-1107</td>
+<td class="r data">65</td>
+<td class="data">18-64</td>
+</tr>
+<tr>
+<td class="data">BASE</td>
+<td class="data">01-715-1319</td>
+<td class="r data">65</td>
+<td class="data">&gt;64</td>
+</tr>
+<tr>
+<td class="data">COMPARE</td>
+<td class="data">01-715-1319</td>
+<td class="r data">65</td>
+<td class="data">18-64</td>
 </tr>
 </tbody>
 </table>

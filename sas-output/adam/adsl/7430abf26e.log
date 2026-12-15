@@ -1,46 +1,46 @@
 SAS 系统
 
-1279       
-1280       ods graphics / reset=index imagename="7430abf26e";
-1281       data adsl_dth;
-1282         set adsl_pop;
-1283         length _dtc $10 dthdtf $1;
-1284         _dtc = dthdtc;
-1285         if length(_dtc) = 7 then do; _dtc = cats(_dtc, '-01'); dthdtf = 'D'; end;
-1286         else if length(_dtc) = 4 then do;
-1287           _dtc = cats(_dtc, '-01-01'); dthdtf = 'M';
-1288         end;
-1289         if not missing(dthdtc) then dthdt = input(_dtc, yymmdd10.);
-1290         format dthdt date9.;
-1291         drop _dtc;
-1292       run;
+8155       
+8156       ods graphics / reset=index imagename="7430abf26e";
+8157       data adsl_dth;
+8158         set adsl_pop;
+8159         length _dtc $10 dthdtf $1;
+8160         _dtc = dthdtc;
+8161         if length(_dtc) = 7 then do; _dtc = cats(_dtc, '-01'); dthdtf = 'D'; end;
+8162         else if length(_dtc) = 4 then do;
+8163           _dtc = cats(_dtc, '-01-01'); dthdtf = 'M';
+8164         end;
+8165         if not missing(dthdtc) then dthdt = input(_dtc, yymmdd10.);
+8166         format dthdt date9.;
+8167         drop _dtc;
+8168       run;
 
 NOTE: 从数据集 WORK.ADSL_POP. 读取了 254 个观测
 NOTE: 数据集 WORK.ADSL_DTH 有 254 个观测和 32 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.03 秒
+      实际时间          0.05 秒
       CPU 时间          0.03 秒
       
 
-1293       
-1294       proc print data=adsl_dth noobs;
-1295         where dthfl = 'Y';
-1296         var usubjid dthfl dthdtc dthdt trtsdt;
-1297       run;
+8169       
+8170       proc print data=adsl_dth noobs;
+8171         where dthfl = 'Y';
+8172         var usubjid dthfl dthdtc dthdt trtsdt;
+8173       run;
 
 NOTE: 从数据集 WORK.ADSL_DTH. 读取了 3 个观测
       WHERE dthfl='Y';
-NOTE: PROCEDURE PRINT 已打印第 13 页。
+NOTE: PROCEDURE PRINT 已打印第 83 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.01 秒
+      实际时间          0.02 秒
       CPU 时间          0.01 秒
       
 
-1298       
-1299       quit;run;
-1300       
-1301       
-1302       
+8174       
+8175       quit;run;
+8176       
+8177       
+8178       
 SAS 系统
 
-1303       
+8179       

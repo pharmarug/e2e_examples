@@ -1,16 +1,15 @@
 {
  "page": "workflow/qc",
- "block": 4,
- "status": "warning",
+ "block": 2,
+ "status": "ok",
  "errors": [],
- "warnings": [
-  "WARNING: 52 subjects without TRTSDT"
- ],
+ "warnings": [],
  "images": [],
  "autoprint": null,
- "html": false,
+ "autoprint_n": null,
+ "html": true,
  "seconds": 0.2,
  "sas_version": "9.04.01M7P08052020",
  "sas_cfg": "winlocal",
- "run_at": "2026-12-11T19:16:15"
+ "run_at": "2026-12-15T09:51:23"
 }

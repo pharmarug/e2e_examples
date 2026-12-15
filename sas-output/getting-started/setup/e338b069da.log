@@ -1,53 +1,53 @@
 SAS 系统
 
-3572       
-3573       ods graphics / reset=index imagename="e338b069da";
-3574       /*============================================================
-3575         Program : adsl.sas
-3576         Purpose : Create ADSL (Subject-Level Analysis Dataset)
-3577         Input   : sdtm.dm, sdtm.ex, sdtm.ds
-3578         Output  : adam.adsl (adsl.xpt)
-3579         Author  : Your Name
-3580         Date    : 2024-03-15
-3581         Version : 1.0
-3582       ============================================================*/
-3583       
-3584       data adsl;
-3585         set sdtm.dm;
-3586         /* Derive treatment variables per SAP Section 3.1 */
-3587         length trt01p trt01a $40 agegr1 $5;
-3588         trt01p = arm;
-3589         trt01a = actarm;
-3590       
-3591         /* Derive age group per SAP Section 3.2 */
-3592         if . < age < 65 then agegr1 = '<65';
-3593         else if age >= 65 then agegr1 = '>=65';
-3594       run;
+1075       
+1076       ods graphics / reset=index imagename="e338b069da";
+1077       /*============================================================
+1078         Program : adsl.sas
+1079         Purpose : Create ADSL (Subject-Level Analysis Dataset)
+1080         Input   : sdtm.dm, sdtm.ex, sdtm.ds
+1081         Output  : adam.adsl (adsl.xpt)
+1082         Author  : Your Name
+1083         Date    : 2024-03-15
+1084         Version : 1.0
+1085       ============================================================*/
+1086       
+1087       data adsl;
+1088         set sdtm.dm;
+1089         /* Derive treatment variables per SAP Section 3.1 */
+1090         length trt01p trt01a $40 agegr1 $5;
+1091         trt01p = arm;
+1092         trt01a = actarm;
+1093       
+1094         /* Derive age group per SAP Section 3.2 */
+1095         if . < age < 65 then agegr1 = '<65';
+1096         else if age >= 65 then agegr1 = '>=65';
+1097       run;
 
 NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
 NOTE: 数据集 WORK.ADSL 有 306 个观测和 31 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.01 秒
-      
-
-3595       
-3596       proc freq data=adsl;
-3597         tables trt01p*agegr1 / nocum nopercent list;
-3598       run;
-
-NOTE: 从数据集 WORK.ADSL. 读取了 306 个观测
-NOTE: PROCEDURE FREQ 已打印第 43 页。
-NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
       实际时间          0.01 秒
       CPU 时间          0.01 秒
       
 
-3599       
-3600       quit;run;
-3601       
-3602       
-3603       
+1098       
+1099       proc freq data=adsl;
+1100         tables trt01p*agegr1 / nocum nopercent list;
+1101       run;
+
+NOTE: 从数据集 WORK.ADSL. 读取了 306 个观测
+NOTE: PROCEDURE FREQ 已打印第 15 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+1102       
+1103       quit;run;
+1104       
+1105       
+1106       
 SAS 系统
 
-3604       
+1107       

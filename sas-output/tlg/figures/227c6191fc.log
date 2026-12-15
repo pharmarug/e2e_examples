@@ -1,79 +1,81 @@
 SAS 系统
 
-697        
-698        ods graphics / reset=index imagename="41c422de7d";
-699        /* R 端只比较 A: Drug X vs B: Placebo (参考组), SAS 端同样先取两臂 */
-700        data adtte_f;
-701          set adtte_os;
-702          where arm in ('A: Drug X', 'B: Placebo');
-703        run;
+3739       
+3740       ods graphics / reset=index imagename="227c6191fc";
+3741       /* R 端只比较 A: Drug X vs B: Placebo (参考组), SAS 端同样先取两臂 */
+3742       data adtte_f;
+3743         set adtte_os;
+3744         where arm in ('A: Drug X', 'B: Placebo');
+3745       run;
 
 NOTE: 从数据集 WORK.ADTTE_OS. 读取了 142 个观测
       WHERE arm in ('A: Drug X', 'B: Placebo');
 NOTE: 数据集 WORK.ADTTE_F 有 142 个观测和 27 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
       
 
-704        
-705        %macro sub_hr(var=);
-706          proc sort data=adtte_f; by &var; run;
-707          ods output HazardRatios = hr_&var;
-708          proc phreg data=adtte_f;
-709            by &var;
-710            class arm(ref='B: Placebo') / param=ref;
-711            model aval * cnsr(1) = arm / ties=efron rl;
-712            hazardratio arm / diff=ref;
-713          run;
-714          data hr_&var;
-715            length subgrp $40 level $20;
-716            set hr_&var;
-717            where find(description, 'A: Drug X') > 0;   /* 只留 A vs B 行 */
-718            subgrp = upcase("&var");
-719            level  = vvalue(&var);
-720          run;
-721        %mend sub_hr;
-722        
-723        /* 总体 (All Patients) 行 */
-724        ods output HazardRatios = hr_all;
-725        proc phreg data=adtte_f;
-726          class arm(ref='B: Placebo') / param=ref;
-727          model aval * cnsr(1) = arm / ties=efron rl;
-728          hazardratio arm / diff=ref;
-729        run;
+3746       
+3747       /* 中间各次 PHREG 的模型信息表不展示，只保留最终的 forest 表与图 */
+3748       ods select none;
+3749       
+3750       %macro sub_hr(var=);
+3751         proc sort data=adtte_f; by &var; run;
+3752         ods output HazardRatios = hr_&var;
+3753         proc phreg data=adtte_f;
+3754           by &var;
+3755           class arm(ref='B: Placebo') / param=ref;
+3756           model aval * cnsr(1) = arm / ties=efron rl;
+3757           hazardratio arm / diff=ref;
+3758         run;
+3759         data hr_&var;
+3760           length subgrp $40 level $20;
+3761           set hr_&var;
+3762           where find(description, 'A: Drug X') > 0;   /* 只留 A vs B 行 */
+3763           subgrp = upcase("&var");
+3764           level  = vvalue(&var);
+3765         run;
+3766       %mend sub_hr;
+3767       
+3768       /* 总体 (All Patients) 行 */
+3769       ods output HazardRatios = hr_all;
+3770       proc phreg data=adtte_f;
+3771         class arm(ref='B: Placebo') / param=ref;
+3772         model aval * cnsr(1) = arm / ties=efron rl;
+3773         hazardratio arm / diff=ref;
+3774       run;
 
 NOTE: Convergence criterion (GCONV=1E-8) satisfied.
 NOTE: 数据集 WORK.HR_ALL 有 1 个观测和 4 个变量。
-NOTE: PROCEDURE PHREG 已打印第 17 页。
 NOTE: “PROCEDURE PHREG”所用时间（总处理时间）:
-      实际时间          0.08 秒
-      CPU 时间          0.09 秒
+      实际时间          0.20 秒
+      CPU 时间          0.12 秒
       
 
-730        data hr_all;
-731          length subgrp $40 level $20;
-732          set hr_all;
-733          where find(description, 'A: Drug X') > 0;
-734          subgrp = 'All Patients';
-735          level  = '';
-736        run;
+3775       data hr_all;
+3776         length subgrp $40 level $20;
+3777         set hr_all;
+3778         where find(description, 'A: Drug X') > 0;
+3779         subgrp = 'All Patients';
+3780         level  = '';
+3781       run;
 
 NOTE: 从数据集 WORK.HR_ALL. 读取了 1 个观测
       WHERE FIND(description, 'A: Drug X')>0;
 NOTE: 数据集 WORK.HR_ALL 有 1 个观测和 6 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.05 秒
+      CPU 时间          0.03 秒
       
 
-737        
-738        %sub_hr(var=sex);
+3782       
+3783       %sub_hr(var=sex);
 
 NOTE: 从数据集 WORK.ADTTE_F. 读取了 142 个观测
 NOTE: 数据集 WORK.ADTTE_F 有 142 个观测和 27 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.01 秒
+      实际时间          0.04 秒
       CPU 时间          0.01 秒
       
 
@@ -85,10 +87,9 @@ NOTE: Convergence criterion (GCONV=1E-8) satisfied.
 NOTE: 上述消息针对以下 BY 组: 
       Sex=M
 NOTE: 数据集 WORK.HR_SEX 有 2 个观测和 5 个变量。
-NOTE: PROCEDURE PHREG 已打印第 18-19 页。
 NOTE: “PROCEDURE PHREG”所用时间（总处理时间）:
-      实际时间          0.05 秒
-      CPU 时间          0.03 秒
+      实际时间          0.18 秒
+      CPU 时间          0.17 秒
       
 
 
@@ -96,17 +97,17 @@ NOTE: 从数据集 WORK.HR_SEX. 读取了 2 个观测
       WHERE FIND(description, 'A: Drug X')>0;
 NOTE: 数据集 WORK.HR_SEX 有 2 个观测和 7 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
       
 
-739        %sub_hr(var=bmrkr2);
+3784       %sub_hr(var=bmrkr2);
 
 NOTE: 从数据集 WORK.ADTTE_F. 读取了 142 个观测
 NOTE: 数据集 WORK.ADTTE_F 有 142 个观测和 27 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.01 秒
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
       
 
 
@@ -120,10 +121,9 @@ NOTE: Convergence criterion (GCONV=1E-8) satisfied.
 NOTE: 上述消息针对以下 BY 组: 
       Continuous Level Biomarker 2=MEDIUM
 NOTE: 数据集 WORK.HR_BMRKR2 有 3 个观测和 5 个变量。
-NOTE: PROCEDURE PHREG 已打印第 20-22 页。
 NOTE: “PROCEDURE PHREG”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.03 秒
+      实际时间          0.16 秒
+      CPU 时间          0.12 秒
       
 
 
@@ -131,16 +131,16 @@ NOTE: 从数据集 WORK.HR_BMRKR2. 读取了 3 个观测
       WHERE FIND(description, 'A: Drug X')>0;
 NOTE: 数据集 WORK.HR_BMRKR2 有 3 个观测和 7 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
       
 
-740        %sub_hr(var=strata1);
+3785       %sub_hr(var=strata1);
 
 NOTE: 从数据集 WORK.ADTTE_F. 读取了 142 个观测
 NOTE: 数据集 WORK.ADTTE_F 有 142 个观测和 27 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.01 秒
+      实际时间          0.02 秒
       CPU 时间          0.01 秒
       
 
@@ -155,10 +155,9 @@ NOTE: Convergence criterion (GCONV=1E-8) satisfied.
 NOTE: 上述消息针对以下 BY 组: 
       Stratification Factor 1=C
 NOTE: 数据集 WORK.HR_STRATA1 有 3 个观测和 5 个变量。
-NOTE: PROCEDURE PHREG 已打印第 23-25 页。
 NOTE: “PROCEDURE PHREG”所用时间（总处理时间）:
-      实际时间          0.03 秒
-      CPU 时间          0.04 秒
+      实际时间          0.17 秒
+      CPU 时间          0.14 秒
       
 
 
@@ -166,15 +165,15 @@ NOTE: 从数据集 WORK.HR_STRATA1. 读取了 3 个观测
       WHERE FIND(description, 'A: Drug X')>0;
 NOTE: 数据集 WORK.HR_STRATA1 有 3 个观测和 7 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.00 秒
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
       
 
-741        
-742        data forest;
-743          set hr_all hr_sex hr_bmrkr2 hr_strata1;
-744          ord + 1;
-745        run;
+3786       
+3787       data forest;
+3788         set hr_all hr_sex hr_bmrkr2 hr_strata1;
+3789         ord + 1;
+3790       run;
 
 NOTE: 从数据集 WORK.HR_ALL. 读取了 1 个观测
 NOTE: 从数据集 WORK.HR_SEX. 读取了 2 个观测
@@ -186,49 +185,51 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
       CPU 时间          0.01 秒
       
 
-746        
-747        title 'Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)';
-748        proc print data=forest label noobs;
-749          var subgrp level hazardratio waldlower waldupper;
-750          label hazardratio = 'HR'
-751                waldlower  = '95% CI Low'
-752                waldupper  = '95% CI High';
-753        run;
+3791       
+3792       ods select all;
+3793       
+3794       title 'Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)';
+3795       proc print data=forest label noobs;
+3796         var subgrp level hazardratio waldlower waldupper;
+3797         label hazardratio = 'HR'
+3798               waldlower  = '95% CI Low'
+3799               waldupper  = '95% CI High';
+3800       run;
 
 NOTE: 从数据集 WORK.FOREST. 读取了 9 个观测
-NOTE: PROCEDURE PRINT 已打印第 26 页。
+NOTE: PROCEDURE PRINT 已打印第 53 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.00 秒
+      实际时间          0.01 秒
       CPU 时间          0.01 秒
       
 
-754        title;
-755        
-756        ods graphics / width=10in height=6in;
-757        proc sgplot data=forest noautolegend;
-758          highlow y=ord low=waldlower high=waldupper;
-759          scatter y=ord x=hazardratio
-760                  / markerattrs=(symbol=squarefilled);
-761          refline 1 / axis=x;
-762          yaxistable subgrp level / position=left;
-763          yaxistable hazardratio waldlower waldupper
-764                  / position=right;
-765          xaxis type=log logbase=10 label='Hazard Ratio';
-766          yaxis reverse display=none;
-767        run;
+3801       title;
+3802       
+3803       ods graphics / width=10in height=6in;
+3804       proc sgplot data=forest noautolegend;
+3805         highlow y=ord low=waldlower high=waldupper;
+3806         scatter y=ord x=hazardratio
+3807                 / markerattrs=(symbol=squarefilled);
+3808         refline 1 / axis=x;
+3809         yaxistable subgrp level / position=left;
+3810         yaxistable hazardratio waldlower waldupper
+3811                 / position=right;
+3812         xaxis type=log logbase=10 label='Hazard Ratio';
+3813         yaxis reverse display=none;
+3814       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          0.22 秒
-      CPU 时间          0.06 秒
+      实际时间          0.86 秒
+      CPU 时间          0.14 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\41c422de7d.png 的图像输出。
+NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\227c6191fc.png 的图像输出。
 NOTE: 从数据集 WORK.FOREST. 读取了 9 个观测
 
-768        
-769        quit;run;
-770        
-771        
-772        
+3815       
+3816       quit;run;
+3817       
+3818       
+3819       
 SAS 系统
 
-773        
+3820       

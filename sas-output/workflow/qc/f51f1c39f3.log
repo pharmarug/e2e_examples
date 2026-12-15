@@ -1,0 +1,57 @@
+SAS 系统
+
+1748       
+1749       ods graphics / reset=index imagename="f51f1c39f3";
+1750       /* QC 程序员独立推导 (故意把 >= 65 写成 > 65) */
+1751       data qc_adsl;
+1752         set adam.adsl(keep=usubjid age sex trt01a);
+1753         length agegr1 $5;
+1754         if age > 65 then agegr1 = '>64';      /* bug: 应为 >= 65 */
+1755         else if not missing(age) then agegr1 = '18-64';
+1756       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.QC_ADSL 有 306 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+1757       
+1758       proc compare base=adam.adsl(keep=usubjid age sex trt01a agegr1)
+1759                    compare=qc_adsl listall out=diff outnoequal outbase outcomp outdif;
+1760         id usubjid;
+1761       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 从数据集 WORK.QC_ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.DIFF 有 12 个观测和 7 个变量。
+NOTE: PROCEDURE COMPARE 已打印第 19 页。
+NOTE: “PROCEDURE COMPARE”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+1762       
+1763       /* diff 里 DIF 行只是占位符 (E / XXXXX)；打印 BASE / COMPARE 两行的实际取值 */
+1764       proc print data=diff noobs;
+1765         where _type_ ne 'DIF';
+1766         var _type_ usubjid age agegr1;
+1767       run;
+
+NOTE: 从数据集 WORK.DIFF. 读取了 8 个观测
+      WHERE _type_ not = 'DIF';
+NOTE: PROCEDURE PRINT 已打印第 20 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1768       
+1769       quit;run;
+1770       
+1771       
+1772       
+SAS 系统
+
+1773       

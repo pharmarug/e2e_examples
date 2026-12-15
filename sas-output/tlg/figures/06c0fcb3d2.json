@@ -1,17 +1,15 @@
 {
  "page": "tlg/figures",
- "block": 3,
+ "block": 1,
  "status": "ok",
  "errors": [],
  "warnings": [],
- "images": [
-  "41c422de7d.png"
- ],
+ "images": [],
  "autoprint": null,
  "autoprint_n": null,
  "html": true,
- "seconds": 0.8,
+ "seconds": 0.4,
  "sas_version": "9.04.01M7P08052020",
  "sas_cfg": "winlocal",
- "run_at": "2026-12-14T14:30:08"
+ "run_at": "2026-12-15T09:51:37"
 }

@@ -1,0 +1,44 @@
+SAS 系统
+
+3203       
+3204       ods graphics / reset=index imagename="06c0fcb3d2";
+3205       /* 对应上面 R 块: 取 OS 记录 (本页 adam 库把 tern 合成数据放在最前) */
+3206       data adtte_os;
+3207         set adam.adtte;
+3208         where paramcd = 'OS';
+3209       run;
+
+NOTE: 从数据集 ADAM.ADTTE. 读取了 200 个观测
+      WHERE paramcd='OS';
+NOTE: 数据集 WORK.ADTTE_OS 有 200 个观测和 27 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+3210       
+3211       /* 只保留与 R 的 survfit() / survdiff() 对应的表:
+3212          中位生存时间 (Quartiles)、删失汇总 (CensoredSummary)、log-rank 检验 (HomTests) */
+3213       ods select Quartiles CensoredSummary HomTests;
+3214       proc lifetest data=adtte_os method=km plots=none;
+3215         time aval * cnsr(1);
+3216         strata arm;
+3217       run;
+
+NOTE: The LOGLOG transform is used to compute the confidence limits for the quartiles of the survivor distribution. To suppress 
+      using this transform, specify CONFTYPE=LINEAR in the PROC LIFETEST statement.
+NOTE: PROCEDURE LIFETEST 已打印第 37-40 页。
+NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
+      实际时间          0.12 秒
+      CPU 时间          0.12 秒
+      
+
+3218       ods select all;
+3219       
+3220       quit;run;
+3221       
+3222       
+3223       
+SAS 系统
+
+3224       

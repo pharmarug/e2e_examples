@@ -1,43 +1,43 @@
 SAS 系统
 
-1092       
-1093       ods graphics / reset=index imagename="0a188bc5a0";
-1094       proc sort data=sdtm.ds(where=(dsdecod='RANDOMIZED'))
-1095                 out=rand(keep=usubjid) nodupkey;
-1096         by usubjid;
-1097       run;
+7967       
+7968       ods graphics / reset=index imagename="0a188bc5a0";
+7969       proc sort data=sdtm.ds(where=(dsdecod='RANDOMIZED'))
+7970                 out=rand(keep=usubjid) nodupkey;
+7971         by usubjid;
+7972       run;
 
 NOTE: 从数据集 SDTM.DS. 读取了 254 个观测
       WHERE dsdecod='RANDOMIZED';
 NOTE: 0 observations with duplicate key values were deleted.
 NOTE: 数据集 WORK.RAND 有 254 个观测和 1 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.02 秒
+      实际时间          0.06 秒
       CPU 时间          0.03 秒
       
 
-1098       
-1099       proc sort data=ex_ext(keep=usubjid) out=dosed nodupkey;
-1100         by usubjid;
-1101       run;
+7973       
+7974       proc sort data=ex_ext(keep=usubjid) out=dosed nodupkey;
+7975         by usubjid;
+7976       run;
 
 NOTE: 从数据集 WORK.EX_EXT. 读取了 591 个观测
 NOTE: 337 observations with duplicate key values were deleted.
 NOTE: 数据集 WORK.DOSED 有 254 个观测和 1 个变量。
 NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
-      实际时间          0.02 秒
-      CPU 时间          0.03 秒
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
       
 
-1102       
-1103       data adsl_pop;
-1104         merge adsl_demo(in=a) rand(in=r) dosed(in=d);
-1105         by usubjid;
-1106         if a;
-1107         length ittfl saffl $1;
-1108         ittfl = ifc(r, 'Y', 'N');
-1109         saffl = ifc(d, 'Y', 'N');
-1110       run;
+7977       
+7978       data adsl_pop;
+7979         merge adsl_demo(in=a) rand(in=r) dosed(in=d);
+7980         by usubjid;
+7981         if a;
+7982         length ittfl saffl $1;
+7983         ittfl = ifc(r, 'Y', 'N');
+7984         saffl = ifc(d, 'Y', 'N');
+7985       run;
 
 NOTE: 从数据集 WORK.ADSL_DEMO. 读取了 254 个观测
 NOTE: 从数据集 WORK.RAND. 读取了 254 个观测
@@ -45,26 +45,26 @@ NOTE: 从数据集 WORK.DOSED. 读取了 254 个观测
 NOTE: 数据集 WORK.ADSL_POP 有 254 个观测和 30 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
       实际时间          0.03 秒
-      CPU 时间          0.00 秒
-      
-
-1111       
-1112       proc freq data=adsl_pop;
-1113         tables trt01a*ittfl*saffl / list missing nocum nopercent;
-1114       run;
-
-NOTE: 从数据集 WORK.ADSL_POP. 读取了 254 个观测
-NOTE: PROCEDURE FREQ 已打印第 11 页。
-NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
-      实际时间          0.05 秒
       CPU 时间          0.03 秒
       
 
-1115       
-1116       quit;run;
-1117       
-1118       
-1119       
+7986       
+7987       proc freq data=adsl_pop;
+7988         tables trt01a*ittfl*saffl / list missing nocum nopercent;
+7989       run;
+
+NOTE: 从数据集 WORK.ADSL_POP. 读取了 254 个观测
+NOTE: PROCEDURE FREQ 已打印第 81 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.08 秒
+      CPU 时间          0.06 秒
+      
+
+7990       
+7991       quit;run;
+7992       
+7993       
+7994       
 SAS 系统
 
-1120       
+7995       

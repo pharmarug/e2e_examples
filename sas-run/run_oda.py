@@ -93,6 +93,12 @@ class Runner:
                                                html, re.S | re.I))
         m = re.search(r"<body[^>]*>(.*)</body>", html, re.S | re.I)
         body = re.sub(r"<img[^>]*>", "", m.group(1) if m else html)
+        # ODS pads listing <pre> lines to the line size with trailing blanks
+        body = re.sub(
+            r"(<pre[^>]*>)(.*?)(</pre>)",
+            lambda p: p.group(1) + "\n".join(
+                l.rstrip() for l in p.group(2).split("\n")) + p.group(3),
+            body, flags=re.S | re.I)
         return (styles + "\n" + body).strip()
 
     def submit_html(self, code: str, remote_dir: str, key: str):
@@ -206,7 +212,9 @@ class Runner:
             status = "error" if errs else "warning" if warns else "ok"
 
             autoprint, autoprint_n = None, None
-            if status != "error" and not lst.strip():
+            if status != "error" and not lst.strip() and not self.has_png(remote_out, key):
+                # graphics-only blocks (SGPLOT) print no listing on purpose:
+                # the PNG fetched below is their output, just like on the R side
                 prev = (self.sas.symget("_prev") or "").strip()
                 autoprint, lst, autoprint_n = self.autoprint(prev)
 
@@ -253,6 +261,14 @@ class Runner:
             if f.name[:10] not in keys:
                 f.unlink()
 
+    def has_png(self, remote_dir: str, key: str) -> bool:
+        """Did the last text run write a PNG for this block?"""
+        for name in self.sas.dirlist(remote_dir) or []:
+            if (name.startswith(key) and not name.startswith(f"{key}h")
+                    and name.lower().endswith(".png")):
+                return True
+        return False
+
     def autoprint(self, prev: str):
         """Block printed nothing: show the first rows of the data set it
         created last (like R's head()).  Only when this block actually
@@ -272,6 +288,14 @@ class Runner:
         nobs = str(self.sas.symget("_an") or "").strip()
         if nobs.isdigit():
             n = min(int(nobs), 6)
+        # a very wide data set (e.g. ADAE, 100+ columns) cannot be shown as a
+        # readable head() table: show no table rather than an unreadable one
+        self.submit(f"proc sql noprint; select count(*) into :_av from "
+                    f"dictionary.columns where libname='WORK' "
+                    f"and memname='{member.upper()}'; quit;")
+        nvar = str(self.sas.symget("_av") or "").strip()
+        if nvar.isdigit() and int(nvar) > 30:
+            return None, "", None
         _, lst = self.submit(f"proc print data={last}(obs=6) width=min; run;")
         return last, lst, n
 

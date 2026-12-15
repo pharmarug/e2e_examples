@@ -1,64 +1,64 @@
 SAS 系统
 
-335        
-336        ods graphics / reset=index imagename="3b98873901";
-337        ods graphics on / width=9in height=6in;
-338        options orientation=landscape;
-339        
-340        title1 'Figure 14.2.1';
-341        title2 'Kaplan-Meier Plot of Overall Survival';
-342        
-343        /* 自动 KM 图 (含风险集表 / log-rank p), 同时收集绘图数据;
-344           统计表只对 HTML5 隐藏 (R 端同样只展示图), 图形照常输出 */
-345        ods output Survivalplot = km_plot;
-346        %let _h5 = %sysfunc(fileref(_sp_html));
-347        %if &_h5 = 0 %then %do; ods html5 exclude all; %end;
-348        proc lifetest data=adtte_os method=km
-349             plots=survival(atrisk=0 to 4000 by 1000 test);
-350          time aval * cnsr(1);
-351          strata arm / test=logrank;
-352        run;
+3377       
+3378       ods graphics / reset=index imagename="3b98873901";
+3379       ods graphics on / width=9in height=6in;
+3380       options orientation=landscape;
+3381       
+3382       title1 'Figure 14.2.1';
+3383       title2 'Kaplan-Meier Plot of Overall Survival';
+3384       
+3385       /* 自动 KM 图 (含风险集表 / log-rank p), 同时收集绘图数据;
+3386          统计表只对 HTML5 隐藏 (R 端同样只展示图), 图形照常输出 */
+3387       ods output Survivalplot = km_plot;
+3388       %let _h5 = %sysfunc(fileref(_sp_html));
+3389       %if &_h5 = 0 %then %do; ods html5 exclude all; %end;
+3390       proc lifetest data=adtte_os method=km
+3391            plots=survival(atrisk=0 to 4000 by 1000 test);
+3392         time aval * cnsr(1);
+3393         strata arm / test=logrank;
+3394       run;
 
 NOTE: The LOGLOG transform is used to compute the confidence limits for the quartiles of the survivor distribution. To suppress 
       using this transform, specify CONFTYPE=LINEAR in the PROC LIFETEST statement.
 NOTE: 数据集 WORK.KM_PLOT 有 217 个观测和 8 个变量。
-NOTE: PROCEDURE LIFETEST 已打印第 9-12 页。
+NOTE: PROCEDURE LIFETEST 已打印第 45-48 页。
 NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
-      实际时间          2.63 秒
-      CPU 时间          0.23 秒
+      实际时间          8.71 秒
+      CPU 时间          0.60 秒
       
 
-353        %if &_h5 = 0 %then %do; ods html5 exclude none; %end;
-354        
-355        /* 更精细的控制: 输出绘图数据再用 SGPLOT */
-356        ods rtf file="&outdir./f_km_os.rtf";
+3395       %if &_h5 = 0 %then %do; ods html5 exclude none; %end;
+3396       
+3397       /* 更精细的控制: 输出绘图数据再用 SGPLOT */
+3398       ods rtf file="&outdir./f_km_os.rtf";
 NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/figures/f_km_os.rtf
-357        proc sgplot data=km_plot;
-358          step x=time y=survival / group=stratum name='s';
-359          scatter x=time y=censored / group=stratum
-360                  markerattrs=(symbol=plus);
-361          xaxistable atrisk / x=tatrisk class=stratum
-362                  colorgroup=stratum location=outside;
-363          xaxis label='Time (Days)' values=(0 to 4000 by 1000);
-364          yaxis label='Overall Survival Probability'
-365                values=(0 to 1 by 0.25);
-366          keylegend 's' / location=inside position=topright;
-367        run;
+3399       proc sgplot data=km_plot;
+3400         step x=time y=survival / group=stratum name='s';
+3401         scatter x=time y=censored / group=stratum
+3402                 markerattrs=(symbol=plus);
+3403         xaxistable atrisk / x=tatrisk class=stratum
+3404                 colorgroup=stratum location=outside;
+3405         xaxis label='Time (Days)' values=(0 to 4000 by 1000);
+3406         yaxis label='Overall Survival Probability'
+3407               values=(0 to 1 by 0.25);
+3408         keylegend 's' / location=inside position=topright;
+3409       run;
 
 NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
-      实际时间          0.96 秒
-      CPU 时间          0.40 秒
+      实际时间          2.41 秒
+      CPU 时间          0.68 秒
       
 NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\3b988739011.png 的图像输出。
 NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
 
-368        ods rtf close;
-369        title;
-370        
-371        quit;run;
-372        
-373        
-374        
+3410       ods rtf close;
+3411       title;
+3412       
+3413       quit;run;
+3414       
+3415       
+3416       
 SAS 系统
 
-375        
+3417       

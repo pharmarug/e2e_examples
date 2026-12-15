@@ -86,7 +86,7 @@ SAS 用 `LIBNAME` 指向逻辑库；R 里没有逻辑库的概念，通常把路
 ::: {.sas-r}
 ```sas
 /* autoexec.sas / setup.sas */
-%let root = /study_abc123;
+%let root = study_abc123;
 
 libname raw  "&root/data/raw";
 libname sdtm "&root/data/sdtm";
@@ -137,8 +137,11 @@ lb <- pharmaversesdtm::lb   # Lab Results
 
 ::: {.sas-r}
 ```sas
+/* 只保留数据结构 (Attributes) 与变量清单；ENGINEHOST 表里有本机路径，省略 */
+ods select Attributes Position;
 proc contents data=sdtm.dm varnum;
 run;
+ods select all;
 
 /* 只要行列数 */
 proc sql;

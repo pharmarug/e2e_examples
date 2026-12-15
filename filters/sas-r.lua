@@ -88,11 +88,53 @@ local function caption(text, cls)
   )
 end
 
+local function is_timing_note(t)
+  -- SAS prints "... 所用时间（总处理时间）:" plus two indented timing lines
+  -- after every procedure; they are noise next to the real messages.
+  return t:match("所用时间") or t:match("used %(Total process time%)")
+    or t:match("^%s*实际时间") or t:match("^%s*CPU 时间")
+    or t:match("^%s*real time") or t:match("^%s*cpu time")
+end
+
+local function is_page_header(t)
+  return t == "SAS 系统" or t == "The SAS System"
+end
+
+-- listing output: only the page header lines are dropped; data rows (which
+-- often start with a digit, e.g. "  1 ...") must be kept untouched
+local function clean_lst(s)
+  local lines = {}
+  for line in (s .. "\n"):gmatch("([^\n]*)\n") do
+    local t = line:gsub("%c", ""):gsub("%s+$", "")
+    if not is_page_header(t) then lines[#lines + 1] = t end
+  end
+  local text = table.concat(lines, "\n"):gsub("^%s*\n+", "")
+  return text:gsub("\n+$", "")
+end
+
+-- SAS log fallback: drop the echoed source lines (prefixed with line
+-- numbers), page headers and the "... 所用时间" timing notes
+local function clean_log(s)
+  local lines = {}
+  for line in (s .. "\n"):gmatch("([^\n]*)\n") do
+    local t = line:gsub("%c", ""):gsub("%s+$", "")
+    if not line:match("^%s*%d+%s") and not is_page_header(t)
+        and not is_timing_note(t) then
+      lines[#lines + 1] = t
+    end
+  end
+  local text = table.concat(lines, "\n"):gsub("\n\n\n+", "\n\n"):gsub("^%s*\n+", "")
+  return text:gsub("\n+$", "")
+end
+
 -- ------------------------------------------------------------------ SAS output
 local function read_file(path)
   local f = io.open(path, "rb")
   if not f then return nil end
-  local s = f:read("a"); f:close(); return s
+  local s = f:read("a"); f:close()
+  -- output files are written on Windows with CRLF; pandoc turns "\r\n" in raw
+  -- HTML into blank lines, so normalise to LF here
+  return (s:gsub("\r\n", "\n"))
 end
 
 local function json_decode(s)
@@ -185,27 +227,21 @@ local function sas_output(sas_blocks)
     -- graphics-only block: the images below are the output; the listing /
     -- log only carries procedure notes
   elseif lst then
-    out:insert(pandoc.CodeBlock(lst:gsub("\n+$", ""), pandoc.Attr("", { "sas-lst" })))
+    local text = clean_lst(lst)
+    if text:match("%S") then
+      out:insert(pandoc.CodeBlock(text, pandoc.Attr("", { "sas-lst" })))
+    end
   elseif meta.status ~= "error" then
     -- no table / listing output (options, libname, ...): show the SAS log,
     -- without the echoed source lines the log prefixes with line numbers
     local log = read_file(dir .. key .. ".log")
     if log then
-      local msgs = {}
-      for line in (log .. "\n"):gmatch("([^\n]*)\n") do
-        local t = line:gsub("%c", ""):gsub("%s+$", "")
-        if not line:match("^%s*%d+%s") and t ~= "SAS 系统"
-            and t ~= "The SAS System" then
-          msgs[#msgs + 1] = t
-        end
-      end
-      local text = table.concat(msgs, "\n"):gsub("\n\n\n+", "\n\n"):gsub("^%s*\n+", "")
+      local text = clean_log(log)
       if text:match("%S") then
         out:insert(pandoc.Div({ pandoc.Plain({ pandoc.Str(
           "该块无表格 / 列表输出，以下为 SAS 运行日志（Log）") }) },
           pandoc.Attr("", { "sas-run-meta", "sas-autoprint" })))
-        out:insert(pandoc.CodeBlock(text:gsub("\n+$", ""),
-          pandoc.Attr("", { "sas-lst" })))
+        out:insert(pandoc.CodeBlock(text, pandoc.Attr("", { "sas-lst" })))
       end
     end
   end
@@ -247,14 +283,27 @@ function Div(el)
   })
   local sas_out = sas_output(sas)
   if sas_out then
-    local o_sas = pandoc.Div(
-      pandoc.List({ caption("SAS 运行结果 / Output", "sas-out-cap") }) .. clone_all(sas_out),
-      pandoc.Attr("", { "column", "sas-col" }, { width = "50%" }))
-    local o_r = pandoc.Div(
-      pandoc.List({ caption("R 运行结果 / Output", "out-cap") }) .. r_out,
-      pandoc.Attr("", { "column", "r-col" }, { width = "50%" }))
-    side:insert(pandoc.Div({ o_sas, o_r },
-      pandoc.Attr("", { "columns", "sas-r-columns", "sas-r-output" })))
+    if #r_out > 0 then
+      local o_sas = pandoc.Div(
+        pandoc.List({ caption("SAS 运行结果 / Output", "sas-out-cap") }) .. clone_all(sas_out),
+        pandoc.Attr("", { "column", "sas-col" }, { width = "50%" }))
+      local o_r = pandoc.Div(
+        pandoc.List({ caption("R 运行结果 / Output", "out-cap") }) .. r_out,
+        pandoc.Attr("", { "column", "r-col" }, { width = "50%" }))
+      side:insert(pandoc.Div({ o_sas, o_r },
+        pandoc.Attr("", { "columns", "sas-r-columns", "sas-r-output" })))
+    else
+      -- R side prints nothing: let the SAS output take the full row instead
+      -- of leaving an empty "R 运行结果" column next to it
+      local skip_only = #sas_out == 1 and sas_out[1].t == "Div"
+        and has_class(sas_out[1], "sas-skip-note")
+      local content = clone_all(sas_out)
+      if not skip_only then
+        content:insert(1, caption("SAS 运行结果 / Output", "sas-out-cap"))
+      end
+      side:insert(pandoc.Div(content,
+        pandoc.Attr("", { "sas-r-output", "sas-only" })))
+    end
   elseif #r_out > 0 then
     side:insert(pandoc.Div(
       pandoc.List({ caption("R 运行结果 / Output", "out-cap") }) .. r_out,

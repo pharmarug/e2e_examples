@@ -1,11 +1,7 @@
-SAS 系统
-
 dataset           n
 -------------------
 ours            254
 reference       254
-
-SAS 系统
 
 COMPARE 过程
 比较 WORK.REF_ADSL 与 WORK.ADSL
@@ -15,8 +11,8 @@ COMPARE 过程
 
 数据集                 创建时间          修改时间  变量数  观测数  标签
 
-WORK.REF_ADSL  11DEC26:17:05:45  11DEC26:17:05:45    57     254  Subject Level Analysis
-WORK.ADSL      11DEC26:17:05:44  11DEC26:17:05:44    33     254
+WORK.REF_ADSL  15DEC26:09:53:01  15DEC26:09:53:01    57     254  Subject Level Analysis
+WORK.ADSL      15DEC26:09:53:00  15DEC26:09:53:00    33     254
 
 
 变量汇总

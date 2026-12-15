@@ -1,47 +1,47 @@
 SAS 系统
 
-3404       
-3405       ods graphics / reset=index imagename="b67602eb4b";
-3406       proc freq data=sdtm.dm;
-3407         tables arm / nocum nopercent;                  /* 单向频数 */
-3408         tables sex*arm / nocum nopercent norow nocol;  /* 交叉表   */
-3409       run;
+907        
+908        ods graphics / reset=index imagename="b67602eb4b";
+909        proc freq data=sdtm.dm;
+910          tables arm / nocum nopercent;                  /* 单向频数 */
+911          tables sex*arm / nocum nopercent norow nocol;  /* 交叉表   */
+912        run;
 
 NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
-NOTE: PROCEDURE FREQ 已打印第 39 页。
+NOTE: PROCEDURE FREQ 已打印第 11 页。
 NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.08 秒
+      CPU 时间          0.07 秒
       
 
-3410       
-3411       proc freq data=sdtm.dm noprint;
-3412         tables arm*sex / out=cnt(drop=percent) list;
-3413       run;
+913        
+914        proc freq data=sdtm.dm noprint;
+915          tables arm*sex / out=cnt(drop=percent) list;
+916        run;
 
 NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
 NOTE: 数据集 WORK.CNT 有 8 个观测和 3 个变量。
 NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
-      实际时间          0.01 秒
-      CPU 时间          0.01 秒
+      实际时间          0.09 秒
+      CPU 时间          0.06 秒
       
 
-3414       
-3415       proc print data=cnt;
-3416       run;
+917        
+918        proc print data=cnt;
+919        run;
 
 NOTE: 从数据集 WORK.CNT. 读取了 8 个观测
-NOTE: PROCEDURE PRINT 已打印第 40 页。
+NOTE: PROCEDURE PRINT 已打印第 12 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.00 秒
+      实际时间          0.01 秒
       CPU 时间          0.00 秒
       
 
-3417       
-3418       quit;run;
-3419       
-3420       
-3421       
+920        
+921        quit;run;
+922        
+923        
+924        
 SAS 系统
 
-3422       
+925        

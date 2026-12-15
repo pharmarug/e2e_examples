@@ -1,0 +1,14 @@
+Hazard Ratios by Subgroup (A: Drug X vs B: Placebo)
+
+                                        95% CI      95% CI
+subgrp          level           HR         Low        High
+
+All Patients                 0.711       0.478       1.057
+SEX             F            0.560       0.325       0.964
+SEX             M            0.910       0.503       1.646
+BMRKR2          HIGH         0.666       0.326       1.363
+BMRKR2          LOW          0.762       0.385       1.506
+BMRKR2          MEDIUM       0.765       0.364       1.608
+STRATA1         A            0.640       0.311       1.315
+STRATA1         B            0.782       0.416       1.470
+STRATA1         C            0.536       0.238       1.206

@@ -1,61 +1,61 @@
 SAS 系统
 
-1458       
-1459       ods graphics / reset=index imagename="9f3ac06a06";
-1460       %macro dtc2dt(dtc);  /* 部分日期插补到第一天 */
-1461         input(case length(&dtc)
-1462                 when 4 then cats(&dtc, '-01-01')
-1463                 when 7 then cats(&dtc, '-01')
-1464                 else substr(&dtc, 1, 10) end, yymmdd10.)
-1465       %mend dtc2dt;
-1466       
-1467       proc sql;
-1468         create table alive as
-1469           select usubjid, %dtc2dt(aestdtc) as adt from sdtm.ae
-1470             where not missing(aestdtc)
-1471           union all
-1472           select usubjid, %dtc2dt(aeendtc) from sdtm.ae
-1473             where not missing(aeendtc)
-1474           union all
-1475           select usubjid, %dtc2dt(lbdtc) from sdtm.lb
-1476             where not missing(lbdtc)
-1477           union all
-1478           select usubjid, trtedt from adsl_dth
-1479             where not missing(trtedt);
+8335       
+8336       ods graphics / reset=index imagename="9f3ac06a06";
+8337       %macro dtc2dt(dtc);  /* 部分日期插补到第一天 */
+8338         input(case length(&dtc)
+8339                 when 4 then cats(&dtc, '-01-01')
+8340                 when 7 then cats(&dtc, '-01')
+8341                 else substr(&dtc, 1, 10) end, yymmdd10.)
+8342       %mend dtc2dt;
+8343       
+8344       proc sql;
+8345         create table alive as
+8346           select usubjid, %dtc2dt(aestdtc) as adt from sdtm.ae
+8347             where not missing(aestdtc)
+8348           union all
+8349           select usubjid, %dtc2dt(aeendtc) from sdtm.ae
+8350             where not missing(aeendtc)
+8351           union all
+8352           select usubjid, %dtc2dt(lbdtc) from sdtm.lb
+8353             where not missing(lbdtc)
+8354           union all
+8355           select usubjid, trtedt from adsl_dth
+8356             where not missing(trtedt);
 NOTE: 表 WORK.ALIVE 创建完成，有 61741 行，2 列。
 
-1480       
-1481         create table adsl as
-1482           select a.*, b.lstalvdt format=date9.
-1483           from adsl_dth as a left join
-1484                (select usubjid, max(adt) as lstalvdt
-1485                 from alive group by usubjid) as b
-1486           on a.usubjid = b.usubjid;
+8357       
+8358         create table adsl as
+8359           select a.*, b.lstalvdt format=date9.
+8360           from adsl_dth as a left join
+8361                (select usubjid, max(adt) as lstalvdt
+8362                 from alive group by usubjid) as b
+8363           on a.usubjid = b.usubjid;
 NOTE: 表 WORK.ADSL 创建完成，有 254 行，33 列。
 
-1487       quit;
+8364       quit;
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
-      实际时间          0.34 秒
-      CPU 时间          0.29 秒
+      实际时间          0.67 秒
+      CPU 时间          0.50 秒
       
 
-1488       
-1489       proc print data=adsl(obs=6) noobs;
-1490         var usubjid trtedt dthdt lstalvdt;
-1491       run;
+8365       
+8366       proc print data=adsl(obs=6) noobs;
+8367         var usubjid trtedt dthdt lstalvdt;
+8368       run;
 
 NOTE: 从数据集 WORK.ADSL. 读取了 6 个观测
-NOTE: PROCEDURE PRINT 已打印第 15 页。
+NOTE: PROCEDURE PRINT 已打印第 85 页。
 NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.01 秒
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
       
 
-1492       
-1493       quit;run;
-1494       
-1495       
-1496       
+8369       
+8370       quit;run;
+8371       
+8372       
+8373       
 SAS 系统
 
-1497       
+8374       

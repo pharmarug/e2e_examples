@@ -1,81 +1,81 @@
 SAS 系统
 
-1179       
-1180       ods graphics / reset=index imagename="d8a9b90d74";
-1181       /* SAS: 先建索引, 再 WHERE + CLASS 汇总
-1182          (adam 库是只读的, 先复制到 WORK 再建索引) */
-1183       data work.adlb;
-1184         set adam.adlb;
-1185       run;
+2594       
+2595       ods graphics / reset=index imagename="d8a9b90d74";
+2596       /* SAS: 先建索引, 再 WHERE + CLASS 汇总
+2597          (adam 库是只读的, 先复制到 WORK 再建索引) */
+2598       data work.adlb;
+2599         set adam.adlb;
+2600       run;
 
 NOTE: 从数据集 ADAM.ADLB. 读取了 83652 个观测
 NOTE: 数据集 WORK.ADLB 有 83652 个观测和 115 个变量。
 NOTE: “DATA 语句”所用时间（总处理时间）:
-      实际时间          0.10 秒
-      CPU 时间          0.06 秒
+      实际时间          0.42 秒
+      CPU 时间          0.37 秒
       
 
-1186       
-1187       proc datasets lib=work nolist;
-1188         modify adlb;
-1189         index create paramcd;
+2601       
+2602       proc datasets lib=work nolist;
+2603         modify adlb;
+2604         index create paramcd;
 NOTE: 已定义简单索引 PARAMCD。
-1190       quit;
+2605       quit;
 
 NOTE: MODIFY was successful for WORK.ADLB.DATA.
 NOTE: “PROCEDURE DATASETS”所用时间（总处理时间）:
-      实际时间          0.05 秒
-      CPU 时间          0.07 秒
+      实际时间          0.25 秒
+      CPU 时间          0.26 秒
       
 
-1191       
-1192       /* R 端先打印 nrow(adlb), 这里对应输出总行数 */
-1193       proc sql;
-1194         title "adlb 行数 (nrow(adlb))";
-1195         select count(*) as rows from work.adlb;
-1196         title;
-1197       quit;
-NOTE: PROCEDURE SQL 已打印第 9 页。
+2606       
+2607       /* R 端先打印 nrow(adlb), 这里对应输出总行数 */
+2608       proc sql;
+2609         title "adlb 行数 (nrow(adlb))";
+2610         select count(*) as rows from work.adlb;
+2611         title;
+2612       quit;
+NOTE: PROCEDURE SQL 已打印第 27 页。
 NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.00 秒
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
       
 
-1198       
-1199       proc means data=work.adlb nway noprint;
-1200         where paramcd = 'ALT' and ablfl = 'Y';
-1201         class trt01a;
-1202         var aval;
-1203         output out=alt_bl n=n mean=mean;
-1204       run;
+2613       
+2614       proc means data=work.adlb nway noprint;
+2615         where paramcd = 'ALT' and ablfl = 'Y';
+2616         class trt01a;
+2617         var aval;
+2618         output out=alt_bl n=n mean=mean;
+2619       run;
 
 NOTE: 从数据集 WORK.ADLB. 读取了 254 个观测
       WHERE (paramcd='ALT') and (ablfl='Y');
 NOTE: 数据集 WORK.ALT_BL 有 3 个观测和 5 个变量。
 NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
-      实际时间          0.01 秒
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+2620       
+2621       /* 只列 R 端展示的三列, 均值保留 5 位小数与其对齐 */
+2622       proc print data=alt_bl noobs;
+2623         var trt01a n mean;
+2624         format mean 12.5;
+2625       run;
+
+NOTE: 从数据集 WORK.ALT_BL. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 28 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
       CPU 时间          0.01 秒
       
 
-1205       
-1206       /* 只列 R 端展示的三列, 均值保留 5 位小数与其对齐 */
-1207       proc print data=alt_bl noobs;
-1208         var trt01a n mean;
-1209         format mean 12.5;
-1210       run;
-
-NOTE: 从数据集 WORK.ALT_BL. 读取了 3 个观测
-NOTE: PROCEDURE PRINT 已打印第 10 页。
-NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
-      实际时间          0.00 秒
-      CPU 时间          0.00 秒
-      
-
-1211       
-1212       quit;run;
-1213       
-1214       
-1215       
+2626       
+2627       quit;run;
+2628       
+2629       
+2630       
 SAS 系统
 
-1216       
+2631       
