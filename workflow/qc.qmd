@@ -30,7 +30,7 @@ adsl <- pharmaverseadam::adsl
 
 `diffdf` 是 pharmaverse 推荐的 `PROC COMPARE` 替代品（本环境未安装，以下代码不执行）：
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
 /* 用 WORK 库模拟 prod / qc 两个版本 (本演示两版一致) */
 data prod_adsl;
@@ -651,7 +651,7 @@ str(adsl_sas[1:3, ])
 
 SAS 做 Production、R 做 QC（或反过来），比对的是**最终数据集**或**表格中的数字**：
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
 /* "R 产出"的 XPT 读回 SAS, 再 PROC COMPARE
    (此处用上一步导出的同名 XPT 演示; 实际中读 R 端写出的文件) */

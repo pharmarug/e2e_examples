@@ -26,6 +26,9 @@ Output: a panel-tabset with three tabs that stay in sync across the page
 
 Optional attributes on the div:
   sas-title / r-title   override the column captions
+  sas-output="none"     show no SAS output at all (used for blocks where the
+                        original R side prints nothing, so both sides stay
+                        comparable: code only)
 
 SAS output: if sas-run/run_oda.py has produced
   sas-output/<page>/<key>.{json,lst,log,png}   (key = sha1(SAS code)[1:10])
@@ -281,7 +284,9 @@ function Div(el)
   local side = pandoc.List({
     pandoc.Div({ col_sas, col_r }, pandoc.Attr("", { "columns", "sas-r-columns" }))
   })
-  local sas_out = sas_output(sas)
+  local hide_output = el.attributes["sas-output"] == "none"
+  local sas_out = nil
+  if not hide_output then sas_out = sas_output(sas) end
   if sas_out then
     if #r_out > 0 then
       local o_sas = pandoc.Div(
@@ -313,6 +318,9 @@ function Div(el)
   local sas_tab = clone_all(sas)
   if sas_out then sas_tab:extend(sas_out) end
 
+  local tabset_classes = { "panel-tabset", "sas-r-tabset" }
+  if hide_output then tabset_classes[#tabset_classes + 1] = "sas-no-output" end
+
   -- must be a pandoc.List: newer Quarto calls tabs:map(...)
   local tabs = pandoc.List({
     quarto.Tab({ title = "并排对比 Side by side", content = side }),
@@ -323,7 +331,7 @@ function Div(el)
   return quarto.Tabset({
     level = 3,
     tabs = tabs,
-    attr = pandoc.Attr(el.identifier, { "panel-tabset", "sas-r-tabset" },
+    attr = pandoc.Attr(el.identifier, tabset_classes,
       { group = "sas-r" }),
   })
 end

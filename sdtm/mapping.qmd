@@ -168,7 +168,7 @@ SAS 的 `RETAIN` + `KEEP` 用于控制变量顺序；R 中 `select()` 同时完�
 
 原始 AE 数据中，日期通常是 CRF 上的 `DD/MM/YYYY` 格式，未知的日填写 `UN`；严重程度是数字编码。映射时需要转成 ISO 8601、应用受控术语（CT），并生成 `AESEQ` 和研究日 `AESTDY`。
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
 data raw_ae;
   infile datalines dlm='|' dsd;

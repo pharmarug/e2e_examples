@@ -11,6 +11,8 @@ is only ever shown next to the exact code that produced it.
 
 A block is skipped (not run) when
   * its div has sas-eval="false", or
+  * its div has sas-output="none" (output deliberately hidden on the site:
+    the original R side prints nothing, so both sides show code only), or
   * it only makes sense in a real project (includes programs, imports files,
     hard-coded /project/... paths, sends output to RTF/PDF files, X commands).
 """
@@ -91,6 +93,8 @@ def main():
             skip = None
             if re.search(r'sas-eval\s*=\s*"?false"?', attrs):
                 skip = 'sas-eval="false"'
+            elif re.search(r'sas-output\s*=\s*"?none"?', attrs):
+                skip = 'sas-output="none"'
             elif re.search(r'sas-run\s*=\s*"?true"?', attrs):
                 pass    # explicit opt-in: run even if a skip pattern matches
             else:

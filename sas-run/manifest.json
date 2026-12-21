@@ -581,7 +581,7 @@
   "line": 171,
   "key": "c3ac102001",
   "file": "sas-run/programs/sdtm/mapping/03_c3ac102001.sas",
-  "skip": null
+  "skip": "sas-output=\"none\""
  },
  {
   "page": "sdtm/mapping",
@@ -765,7 +765,7 @@
   "line": 164,
   "key": "1885822ea9",
   "file": "sas-run/programs/tlg/export-chevron/02_1885822ea9.sas",
-  "skip": null
+  "skip": "sas-output=\"none\""
  },
  {
   "page": "tlg/export-chevron",
@@ -773,7 +773,7 @@
   "line": 323,
   "key": "df929df654",
   "file": "sas-run/programs/tlg/export-chevron/03_df929df654.sas",
-  "skip": null
+  "skip": "sas-output=\"none\""
  },
  {
   "page": "tlg/export-chevron",
@@ -877,7 +877,7 @@
   "line": 33,
   "key": "8fbc17191c",
   "file": "sas-run/programs/workflow/qc/01_8fbc17191c.sas",
-  "skip": null
+  "skip": "sas-output=\"none\""
  },
  {
   "page": "workflow/qc",
@@ -949,6 +949,6 @@
   "line": 654,
   "key": "9618bfba8b",
   "file": "sas-run/programs/workflow/qc/10_9618bfba8b.sas",
-  "skip": null
+  "skip": "sas-output=\"none\""
  }
 ]

@@ -161,7 +161,7 @@ list.files(out_dir)
 
 SAS 项目中常见的做法是一个 `run_all.sas`，依次 `%include` 每个 TFL 程序，然后检查 LOG。R 中对应的是一个 `tfl_master.R`，依次 `source()` 每个程序，并用 `tryCatch()` 捕获错误，保证一个程序出错不会中断整个批次。
 
-::: {.sas-r sas-run="true"}
+::: {.sas-r sas-run="true" sas-output="none"}
 ```sas
 /* run_all.sas —— TFL 主控程序 (在本机练习目录建一套迷你项目) */
 %let root = &outdir./run_all;
@@ -320,7 +320,7 @@ chevron 把 TLG Catalog 中的标准表格（`dmt01` 人口学、`aet01` AE 概�
 - 分类变量必须是 **factor**（字符型会报 “is not of type numeric, factor, logical”）；
 - 模板会用到 `AAGE`（分析年龄）、`DTHFL`（不能有缺失）、`DCSREAS`、`ANL01FL`、`AREL`（`"Y"/"N"`）、`AEACN`、`ATOXGR` 等 Roche/NEST 风格的变量，pharmaverseadam 中缺失或取值不同的需要先补齐。
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
 /* SAS 标准宏通常也要求输入数据满足"宏规范" */
 data adsl_std;
