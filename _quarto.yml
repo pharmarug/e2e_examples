@@ -40,9 +40,8 @@ website:
       - text: QC & 工作流
         href: workflow/qc.qmd
     right:
-      - icon: github
-        href: https://github.com/pharmaverse
-        aria-label: pharmaverse GitHub
+      - text: 联系我们
+        href: contact.qmd
   sidebar:
     style: docked
     search: true
@@ -79,6 +78,10 @@ website:
         contents:
           - workflow/qc.qmd
           - workflow/cheatsheet.qmd
+      - href: contact.qmd
+        text: 联系我们 Contact
+  page-footer:
+    center: "Copyright © 2026 pharmarug · [Apache License 2.0](https://github.com/pharmarug/e2e_examples/blob/main/LICENSE)"
 
 filters:
   - filters/sas-r.lua

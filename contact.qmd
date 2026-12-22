@@ -1,0 +1,23 @@
+---
+title: "联系我们"
+subtitle: "Contact"
+toc: false
+---
+
+对本站内容有问题、发现错误，或者想参与贡献，欢迎联系我们，也可以在 [GitHub](https://github.com/pharmarug) 上提 issue 或 pull request。
+
+## 联系人 Contacts
+
+| 姓名 Name | 邮箱 Email |
+|---|---|
+| Joe Zhu | [joe.zhu@roche.com](mailto:joe.zhu@roche.com) |
+| Anna Zhang | [na.zhang.nz56@hengrui.com](mailto:na.zhang.nz56@hengrui.com) |
+| Bing He | [bing.he@hengrui.com](mailto:bing.he@hengrui.com) |
+
+## 版权与许可 Copyright & License
+
+Copyright © 2026 pharmarug.
+
+本站内容及代码采用 [Apache License 2.0](https://github.com/pharmarug/e2e_examples/blob/main/LICENSE) 许可发布。
+
+Licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).

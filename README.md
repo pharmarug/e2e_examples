@@ -42,4 +42,6 @@ project (`%include`, `PROC IMPORT` of external files, ...) are not run.
 
 ## License
 
+Copyright © 2026 pharmarug.
+
 This project is licensed under the [Apache License 2.0](LICENSE).
