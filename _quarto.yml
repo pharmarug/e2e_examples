@@ -101,3 +101,5 @@ format:
       - assets/sas.xml
     df-print: kable
     lang: zh
+    include-in-header:
+      - assets/translate.html
