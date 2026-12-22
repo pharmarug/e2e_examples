@@ -1,0 +1,118 @@
+<!--
+  中文 / English switch in the navbar.
+  Default: the original Chinese page, nothing is loaded from Google.
+  "English" sets the googtrans cookie and reloads; only then is the
+  Google Translate script loaded, and it translates every page until
+  "中文" clears the cookie again. Code and SAS/R output are marked
+  translate="no" so variable names and data stay untouched.
+-->
+<style>
+  .lang-switch { display: flex; align-items: center; gap: .15rem; }
+  .lang-switch .lang-btn {
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .2rem .45rem; border: 1px solid transparent; border-radius: .3rem;
+    background: none; color: inherit; font-size: .85rem; line-height: 1.2;
+    opacity: .75; cursor: pointer;
+  }
+  .lang-switch .lang-btn:hover { opacity: 1; }
+  .lang-switch .lang-btn.active { opacity: 1; border-color: currentColor; }
+  .lang-switch .lang-sep { opacity: .6; }
+  .lang-switch svg { width: 1.2em; height: .8em; border-radius: 1px;
+                     box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+  /* hide Google Translate's own banner / tooltip and the body offset */
+  iframe.skiptranslate, .goog-te-banner-frame, #goog-gt-tt,
+  .goog-te-balloon-frame, #google_translate_element { display: none !important; }
+  body { top: 0 !important; }
+  font[style] { background: none !important; box-shadow: none !important; }
+</style>
+
+<script>
+(function () {
+  var COOKIE = "googtrans";
+
+  function isEnglish() {
+    return /(^|;\s*)googtrans=\/[^\/;]*\/en(;|$)/.test(document.cookie);
+  }
+
+  function setCookie(value, expires) {
+    var host = location.hostname;
+    var base = COOKIE + "=" + value + "; path=/" + (expires ? "; expires=" + expires : "");
+    document.cookie = base;
+    if (host && host.indexOf(".") > 0 && !/^[\d.]+$/.test(host)) {
+      document.cookie = base + "; domain=" + host;
+      document.cookie = base + "; domain=." + host;
+    }
+  }
+
+  function switchTo(lang) {
+    if (lang === "en") setCookie("/zh-CN/en");
+    else setCookie("", "Thu, 01 Jan 1970 00:00:00 GMT");
+    location.reload();
+  }
+
+  var FLAG_CN =
+    '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DE2910"/>' +
+    '<g fill="#FFDE00"><polygon points="5,2 5.9,4.8 8.8,4.8 6.5,6.5 7.4,9.3 5,7.6 2.6,9.3 3.5,6.5 1.2,4.8 4.1,4.8"/>' +
+    '<circle cx="10" cy="2" r=".8"/><circle cx="12" cy="4" r=".8"/>' +
+    '<circle cx="12" cy="7" r=".8"/><circle cx="10" cy="9" r=".8"/></g></svg>';
+  var FLAG_GB =
+    '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="gbclip"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath>' +
+    '<path d="M0,0v30h60V0z" fill="#012169"/>' +
+    '<path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/>' +
+    '<path d="M0,0 60,30M60,0 0,30" clip-path="url(#gbclip)" stroke="#C8102E" stroke-width="4"/>' +
+    '<path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/>' +
+    '<path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg>';
+
+  function addSwitch() {
+    var en = isEnglish();
+    var li = document.createElement("li");
+    li.className = "nav-item lang-switch notranslate";
+    li.setAttribute("translate", "no");
+    li.innerHTML =
+      '<button type="button" class="lang-btn' + (en ? "" : " active") + '" data-lang="zh" title="中文（原文）">中文' + FLAG_CN + '</button>' +
+      '<span class="lang-sep">/</span>' +
+      '<button type="button" class="lang-btn' + (en ? " active" : "") + '" data-lang="en" title="English (Google Translate)">English' + FLAG_GB + '</button>';
+    li.addEventListener("click", function (e) {
+      var b = e.target.closest(".lang-btn");
+      if (!b || b.classList.contains("active")) return;
+      switchTo(b.getAttribute("data-lang"));
+    });
+
+    var nav = document.querySelector("#navbarCollapse .navbar-nav.ms-auto") ||
+              document.querySelector("#navbarCollapse .navbar-nav:last-of-type");
+    if (nav) nav.insertBefore(li, nav.firstChild);
+    else document.querySelector(".navbar .container-fluid, .navbar")?.appendChild(li);
+  }
+
+  function protectCode() {
+    document.querySelectorAll(
+      "pre, code, .sourceCode, .cell-output, .cell-output-display, " +
+      ".sas-html-output, .sas-lst, table.dataframe"
+    ).forEach(function (el) {
+      el.classList.add("notranslate");
+      el.setAttribute("translate", "no");
+    });
+  }
+
+  function loadGoogle() {
+    var div = document.createElement("div");
+    div.id = "google_translate_element";
+    document.body.appendChild(div);
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement(
+        { pageLanguage: "zh-CN", includedLanguages: "en", autoDisplay: false },
+        "google_translate_element");
+    };
+    var s = document.createElement("script");
+    s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+    s.async = true;
+    document.body.appendChild(s);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    addSwitch();
+    protectCode();
+    if (isEnglish()) loadGoogle();
+  });
+})();
+</script>
