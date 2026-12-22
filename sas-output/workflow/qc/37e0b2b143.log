@@ -18,7 +18,7 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
 2807       libname xptout xport "&outdir./adsl.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.xpt
+       物理名: C:\Users\USER\sas2r\out\workflow\qc\adsl.xpt
 2808       proc copy in=work out=xptout memtype=data;
 2809         select adsl;
 2810       run;
@@ -38,7 +38,7 @@ NOTE: 已取消对逻辑库引用名 XPTOUT 的分配。
 2814       libname rstat xport "&outdir./adsl.xpt";
 NOTE: 已成功分配逻辑库引用名“RSTAT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.xpt
+       物理名: C:\Users\USER\sas2r\out\workflow\qc\adsl.xpt
 2815       
 2816       /* XPORT 引擎不在 CONTENTS 里报观测数, 单独数一下 */
 2817       proc sql;

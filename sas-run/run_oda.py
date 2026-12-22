@@ -42,6 +42,14 @@ TERN_PAGES = {"tlg/figures"}
 # statement that closes any open quote / comment / step after a failing block
 RECOVER = ";*';*\";*/;quit;run;"
 
+# user names in home-directory paths (C:\Users\<id>, /home/<id>, ODA's
+# /home/u<id>) must not end up in the published output
+_HOME_RE = re.compile(r"([A-Za-z]:[\\/]Users[\\/]|/home/|/Users/)[^\\/\s\"'<>“”]+")
+
+
+def scrub(text: str) -> str:
+    return _HOME_RE.sub(r"\1USER", text)
+
 
 def log_messages(log: str):
     errs, warns = [], []
@@ -232,6 +240,7 @@ class Runner:
 
             for f in outdir_local.glob(f"{key}*"):
                 f.unlink()
+            lst, html, log = scrub(lst), scrub(html), scrub(log)
             lst = lst.replace("\f", "").strip("\n")
             # drop the trailing whitespace SAS pads listing lines with
             lst = "\n".join(l.rstrip() for l in lst.splitlines())

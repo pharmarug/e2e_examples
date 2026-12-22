@@ -16,14 +16,14 @@ NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
       实际时间          1.37 秒
       CPU 时间          0.68 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\f_km_os.png 的图像输出。
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\f_km_os.png 的图像输出。
 NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
 
 5052       
 5053       /* 第二张图存为 PDF (对应 ggsave 的 .pdf) */
 5054       options orientation=landscape;
 5055       ods pdf file="&outdir./f_alt_box.pdf";
-NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\zhangn56\sas2r\out\tlg\figures\f_alt_box.pdf”，打印机为“PDF”。
+NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\USER\sas2r\out\tlg\figures\f_alt_box.pdf”，打印机为“PDF”。
 5056       proc sgplot data=alt;
 5057         vbox aval / category=avisit group=trt01a
 5058                     groupdisplay=cluster;
@@ -35,11 +35,11 @@ NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
       实际时间          2.58 秒
       CPU 时间          1.59 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\f_km_os1.png 的图像输出。
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\f_km_os1.png 的图像输出。
 NOTE: 从数据集 WORK.ALT. 读取了 1185 个观测
 
 5062       ods pdf close;
-NOTE: ODS PDF 打印了 1 页，位置: C:\Users\zhangn56\sas2r\out\tlg\figures\f_alt_box.pdf。
+NOTE: ODS PDF 打印了 1 页，位置: C:\Users\USER\sas2r\out\tlg\figures\f_alt_box.pdf。
 5063       
 5064       ods graphics off;
 5065       

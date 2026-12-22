@@ -235,18 +235,18 @@ data final;
 run;
 
 /*---- 4. 输出 ----*/
-options ps=60;
+options ls=132 ps=60;
 title1 'Table 14.1.1';
 title2 'Summary of Demographics';
 footnote1 'Source: ADSL; Safety Population';
 proc report data=final nowd headline split='|';
   column ord stat PLACEBO XAN_HIGH XAN_LOW TOTAL;
   define ord      / order noprint;
-  define stat     / display ' ';
-  define PLACEBO  / display 'Placebo|(N=86)';
-  define XAN_HIGH / display 'Xanomeline High Dose|(N=84)';
-  define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)';
-  define TOTAL    / display 'Total|(N=254)';
+  define stat     / display ' '                          width=32;
+  define PLACEBO  / display 'Placebo|(N=86)' width=20;
+  define XAN_HIGH / display 'Xanomeline High Dose|(N=84)' width=20;
+  define XAN_LOW  / display 'Xanomeline Low Dose|(N=84)' width=20;
+  define TOTAL    / display 'Total|(N=254)' width=20;
   compute before ord;
     line ' ';
   endcomp;

@@ -4,7 +4,7 @@
 2417       ods graphics / reset=index imagename="f2d5435795";
 2418       /* 在 LOG 中记录环境信息 */
 2419       %put NOTE: SAS &sysvlong on &sysscpl, user &sysuserid;
-NOTE: SAS 9.04.01M7P080520 on X64_10PRO, user zhangn56
+NOTE: SAS 9.04.01M7P080520 on X64_10PRO, user USER
 2420       %put NOTE: Run at &sysdate9 &systime;
 NOTE: Run at 15DEC2026 09:51
 2421       

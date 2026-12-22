@@ -62,13 +62,13 @@ NOTE: “PROCEDURE PRINTTO”所用时间（总处理时间）:
 633          if eof then output;
 634        run;
 
-NOTE: INFILE "C:\Users\zhangn56/sas2r/out/tlg/listings/l_ae.txt" 是:
-      文件名=C:\Users\zhangn56\sas2r\out\tlg\listings\l_ae.txt,
+NOTE: INFILE "C:\Users\USER/sas2r/out/tlg/listings/l_ae.txt" 是:
+      文件名=C:\Users\USER\sas2r\out\tlg\listings\l_ae.txt,
       RECFM=V,LRECL=400,文件大小（字节）=13285,
       上次修改时间=2026年12月11日 18时22分01秒,
       创建时间=2026年12月11日 18时22分01秒
 
-NOTE: 100 records were read from the infile "C:\Users\zhangn56/sas2r/out/tlg/listings/l_ae.txt".
+NOTE: 100 records were read from the infile "C:\Users\USER/sas2r/out/tlg/listings/l_ae.txt".
       最小记录长度是 0。
       最大记录长度是 137。
 NOTE: 数据集 WORK._CNT 有 1 个观测和 2 个变量。

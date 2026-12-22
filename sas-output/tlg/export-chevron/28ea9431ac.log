@@ -45,7 +45,7 @@ NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
 5335       
 5336       /* 2. Word / RTF */
 5337       ods rtf file="&outdir./t_dm.rtf" style=journal bodytitle;
-NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/export-chevron/t_dm.rtf
+NOTE: 正在写入 RTF Body（主体）文件: C:\Users\USER/sas2r/out/tlg/export-chevron/t_dm.rtf
 5338       proc report data=t_dm nowd;
 5339         column trt n;
 5340         define trt / display 'Planned Arm';
@@ -64,7 +64,7 @@ NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
 5344       
 5345       /* 3. PDF */
 5346       ods pdf file="&outdir./t_dm.pdf" style=journal;
-NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\zhangn56\sas2r\out\tlg\export-chevron\t_dm.pdf”，打印机为“PDF”。
+NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\USER\sas2r\out\tlg\export-chevron\t_dm.pdf”，打印机为“PDF”。
 5347       proc report data=t_dm nowd;
 5348         column trt n;
 5349         define trt / display 'Planned Arm';
@@ -78,7 +78,7 @@ NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
       
 
 5352       ods pdf close;
-NOTE: ODS PDF 打印了 1 页，位置: C:\Users\zhangn56\sas2r\out\tlg\export-chevron\t_dm.pdf。
+NOTE: ODS PDF 打印了 1 页，位置: C:\Users\USER\sas2r\out\tlg\export-chevron\t_dm.pdf。
 5353       
 5354       /* 4. 图形 (PNG 写入 &outdir) */
 5355       ods listing gpath="&outdir.";
@@ -92,7 +92,7 @@ NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
       实际时间          0.57 秒
       CPU 时间          0.31 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\export-chevron\f_age.png 的图像输出。
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\export-chevron\f_age.png 的图像输出。
 NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
       WHERE saffl='Y';
 

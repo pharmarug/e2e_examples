@@ -41,7 +41,7 @@ NOTE: “PROCEDURE DATASETS”所用时间（总处理时间）:
 192        libname xptout xport "%sysfunc(pathname(work))/adsl2.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
 193        proc copy in=work out=xptout memtype=data;
 194          select adsl_xpt;
 195        run;
@@ -61,7 +61,7 @@ NOTE: 已取消对逻辑库引用名 XPTOUT 的分配。
 199        libname xptin xport "%sysfunc(pathname(work))/adsl2.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTIN”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
 200        proc contents data=xptin.adsl_xpt varnum;
 201        run;
 

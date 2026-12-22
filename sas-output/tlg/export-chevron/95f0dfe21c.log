@@ -449,7 +449,7 @@ NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
       CPU 时间          0.07 秒
       
 
-NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/export-chevron/t_dm.rtf
+NOTE: 正在写入 RTF Body（主体）文件: C:\Users\USER/sas2r/out/tlg/export-chevron/t_dm.rtf
 
 NOTE: 从数据集 WORK._DM_W. 读取了 18 个观测
 NOTE: PROCEDURE REPORT 已打印第 67-68 页。

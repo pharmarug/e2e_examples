@@ -32,7 +32,7 @@ NOTE: “PROCEDURE LIFETEST”所用时间（总处理时间）:
 3396       
 3397       /* 更精细的控制: 输出绘图数据再用 SGPLOT */
 3398       ods rtf file="&outdir./f_km_os.rtf";
-NOTE: 正在写入 RTF Body（主体）文件: C:\Users\zhangn56/sas2r/out/tlg/figures/f_km_os.rtf
+NOTE: 正在写入 RTF Body（主体）文件: C:\Users\USER/sas2r/out/tlg/figures/f_km_os.rtf
 3399       proc sgplot data=km_plot;
 3400         step x=time y=survival / group=stratum name='s';
 3401         scatter x=time y=censored / group=stratum
@@ -49,7 +49,7 @@ NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
       实际时间          2.41 秒
       CPU 时间          0.68 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\3b988739011.png 的图像输出。
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\3b988739011.png 的图像输出。
 NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
 
 3410       ods rtf close;

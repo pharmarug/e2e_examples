@@ -5,7 +5,7 @@
 171        libname xptout xport "%sysfunc(pathname(work))/dm.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\dm.xpt
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\dm.xpt
 172        
 173        data xptout.dm(label='Demographics');
 174          set sdtm.dm(keep=studyid usubjid age sex race arm);
@@ -22,7 +22,7 @@ NOTE: “DATA 语句”所用时间（总处理时间）:
 177        libname xptin xport "%sysfunc(pathname(work))/dm.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTIN”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\dm.xpt
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\dm.xpt
 178        /* XPORT 引擎不在 CONTENTS 里报观测数, 单独数一下 (R 端 str 显示 306 obs.) */
 179        proc sql;
 180          title "读回观测数";

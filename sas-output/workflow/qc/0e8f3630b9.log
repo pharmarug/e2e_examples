@@ -16,14 +16,14 @@
 2239         put _infile_;
 2240       run;
 
-NOTE: INFILE "C:\Users\zhangn56/sas2r/out/workflow/qc/adsl.log" 是:
-      文件名=C:\Users\zhangn56\sas2r\out\workflow\qc\adsl.log,
+NOTE: INFILE "C:\Users\USER/sas2r/out/workflow/qc/adsl.log" 是:
+      文件名=C:\Users\USER\sas2r\out\workflow\qc\adsl.log,
       RECFM=V,LRECL=300,文件大小（字节）=175,
       上次修改时间=2026年12月15日 09时51分25秒,
       创建时间=2026年12月11日 18时23分41秒
 
 NOTE: 已有 5 行写入到文件 PRINT。
-NOTE: 7 records were read from the infile "C:\Users\zhangn56/sas2r/out/workflow/qc/adsl.log".
+NOTE: 7 records were read from the infile "C:\Users\USER/sas2r/out/workflow/qc/adsl.log".
       最小记录长度是 0。
       最大记录长度是 53。
 NOTE: DATA 步已打印第 23 页。

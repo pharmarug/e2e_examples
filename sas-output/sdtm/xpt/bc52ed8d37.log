@@ -6,7 +6,7 @@
 696        libname xptout xport "%sysfunc(pathname(work))/adsl.xpt";
 NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
        引擎:        XPORT 
-       物理名: C:\Users\zhangn56\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\adsl.xpt
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD33000_HRB1L03886_\Prc2\adsl.xpt
 697        
 698        data xptout.adsl(label='Subject-Level Analysis Dataset');
 699          retain studyid usubjid subjid siteid arm trt01p trt01a

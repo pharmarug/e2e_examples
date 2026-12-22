@@ -32,7 +32,7 @@ NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
       实际时间          0.47 秒
       CPU 时间          0.18 秒
       
-NOTE: 列出写入 C:\Users\zhangn56\sas2r\out\tlg\figures\caa5d91946.png 的图像输出。
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\caa5d91946.png 的图像输出。
 NOTE: 从数据集 WORK.SPIDER. 读取了 25 个观测
 
 4453       title;

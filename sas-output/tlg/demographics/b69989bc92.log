@@ -36,7 +36,7 @@ NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
 1347       run;
 
 NOTE: INFILE _F 是:
-      文件名=C:\Users\zhangn56\sas2r\out\tlg\demographics\t_dm.txt,
+      文件名=C:\Users\USER\sas2r\out\tlg\demographics\t_dm.txt,
       RECFM=V,LRECL=200,文件大小（字节）=3284,
       上次修改时间=2026年12月11日 17时24分22秒,
       创建时间=2026年12月11日 17时19分38秒
