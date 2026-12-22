@@ -1,0 +1,66 @@
+SAS 系统
+
+975        
+976        ods graphics / reset=index imagename="f79804ad2c";
+977        data advs5;
+978          set advs4;
+979          /* 只对基线后访视计算 */
+980          if avisitn > 0 and nmiss(aval, base) = 0 then do;
+981            chg = aval - base;
+982            if base ne 0 then pchg = chg / base * 100;
+983          end;
+984          format pchg 10.6;
+985        run;
+
+NOTE: 从数据集 WORK.ADVS4. 读取了 29643 个观测
+NOTE: 数据集 WORK.ADVS5 有 29643 个观测和 42 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
+      
+
+986        
+987        data advs5_sel;
+988          set advs5;
+989          where usubjid = '01-701-1015' and paramcd = 'SYSBP'
+990                and atptn = 815 and avisitn > 0;
+991        run;
+
+NOTE: 从数据集 WORK.ADVS5. 读取了 9 个观测
+      WHERE (usubjid='01-701-1015') and (paramcd='SYSBP') and (atptn=815) and (avisitn>0);
+NOTE: 数据集 WORK.ADVS5_SEL 有 9 个观测和 42 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+992        
+993        proc sort data=advs5_sel; by adt; run;
+
+NOTE: 从数据集 WORK.ADVS5_SEL. 读取了 9 个观测
+NOTE: 数据集 WORK.ADVS5_SEL 有 9 个观测和 42 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+994        
+995        proc print data=advs5_sel(obs=5) noobs;
+996          var avisit adt aval ablfl base chg pchg;
+997        run;
+
+NOTE: 从数据集 WORK.ADVS5_SEL. 读取了 5 个观测
+NOTE: PROCEDURE PRINT 已打印第 9 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+998        
+999        quit;run;
+1000       
+1001       
+1002       
+SAS 系统
+
+1003       

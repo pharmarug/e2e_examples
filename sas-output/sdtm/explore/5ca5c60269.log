@@ -1,0 +1,47 @@
+SAS 系统
+
+364        
+365        ods graphics / reset=index imagename="5ca5c60269";
+366        proc sql;
+367          create table dup_dm as
+368          select usubjid, count(*) as n
+369          from sdtm.dm
+370          group by usubjid
+371          having count(*) > 1;
+NOTE: 表 WORK.DUP_DM 创建完成，有 0 行，2 列。
+
+372        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+373        /* 或者：proc sort nodupkey dupout=dup_dm; by usubjid; */
+374        
+375        proc print data=dup_dm(obs=6) noobs;
+376        run;
+
+NOTE: 数据集 WORK.DUP_DM 中没有观测。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+377        
+378        proc sql;
+379          select count(*) as n_dup from dup_dm;
+380        quit;
+NOTE: PROCEDURE SQL 已打印第 3 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+381        
+382        quit;run;
+383        
+384        
+385        
+SAS 系统
+
+386        

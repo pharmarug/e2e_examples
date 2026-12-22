@@ -1,0 +1,76 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="a398f38ae5";
+171        data l_ae;
+172          set adam.adae;
+173          where saffl = 'Y' and trtemfl = 'Y'
+174                and (aeser = 'Y' or aesdth = 'Y' or asev = 'SEVERE');
+175          length c_astdt c_aendt $10;
+176          c_astdt = put(astdt, yymmdd10.);
+177          c_aendt = put(aendt, yymmdd10.);
+178          keep trt01a usubjid aebodsys aedecod asev aeser
+179               c_astdt c_aendt aeout arel;
+180        run;
+
+NOTE: 从数据集 ADAM.ADAE. 读取了 42 个观测
+      WHERE (saffl='Y') and (trtemfl='Y') and ((aeser='Y') or (aesdth='Y') or (asev='SEVERE'));
+NOTE: 数据集 WORK.L_AE 有 42 个观测和 10 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.06 秒
+      
+
+181        
+182        proc sort data=l_ae;
+183          by trt01a usubjid c_astdt aedecod;
+184        run;
+
+NOTE: 从数据集 WORK.L_AE. 读取了 42 个观测
+NOTE: 数据集 WORK.L_AE 有 42 个观测和 10 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+185        
+186        options ls=132 ps=60;
+187        title1 'Listing 16.2.7.1';
+188        title2 'Listing of Severe, Serious or Fatal TEAEs';
+189        footnote1 'Source: ADAE';
+190        footnote2 "Program: l_ae.sas  Run: %sysfunc(today(), yymmdd10.)";
+191        
+192        /* (obs=12): 与 R 的 head(lsting, 12) 对齐; 完整列表见 19.3 的导出 */
+193        proc report data=l_ae(obs=12) nowd headline headskip split='|' spacing=2;
+194          column trt01a usubjid aedecod asev aeser
+195                 c_astdt c_aendt aeout arel;
+196          define trt01a  / order id 'Treatment'      width=20 flow;
+197          define usubjid / order id 'Subject ID'     width=12;
+198          define aedecod / display  'Preferred Term' width=30 flow;
+199          define asev    / display  'Severity';
+200          define aeser   / display  'Serious';
+201          define c_astdt / display  'Start Date';
+202          define c_aendt / display  'End Date';
+203          define aeout   / display  'Outcome'        width=20 flow;
+204          define arel    / display  'Causality';
+205          break after usubjid / skip;
+206        run;
+
+NOTE: 从数据集 WORK.L_AE. 读取了 12 个观测
+NOTE: PROCEDURE REPORT 已打印第 1-2 页。
+SAS 系统
+
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.04 秒
+      
+
+207        title; footnote;
+208        
+209        quit;run;
+210        
+211        
+212        
+SAS 系统
+
+213        

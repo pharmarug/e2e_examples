@@ -1,0 +1,10 @@
+SAS 系统
+
+观测      USUBJID      trt_type    trt_value
+
+   1    01-701-1015     TRT01A     Placebo
+   2    01-701-1015     TRT01P     Placebo
+   3    01-701-1023     TRT01A     Placebo
+   4    01-701-1023     TRT01P     Placebo
+   5    01-701-1028     TRT01A     Xanomeline High Dose
+   6    01-701-1028     TRT01P     Xanomeline High Dose

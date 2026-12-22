@@ -1,0 +1,73 @@
+SAS 系统
+
+2507       
+2508       ods graphics / reset=index imagename="fe1503efba";
+2509       data weight;
+2510         set sdtm.vs(keep=usubjid visitnum vstestcd vsstresn);
+2511         where vstestcd = 'WEIGHT';
+2512         rename vsstresn = weight;
+2513         drop vstestcd;
+2514       run;
+
+NOTE: 从数据集 SDTM.VS. 读取了 2050 个观测
+      WHERE vstestcd='WEIGHT';
+NOTE: 数据集 WORK.WEIGHT 有 2050 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+2515       
+2516       proc sort data=weight; by usubjid visitnum; run;
+
+NOTE: 从数据集 WORK.WEIGHT. 读取了 2050 个观测
+NOTE: 数据集 WORK.WEIGHT 有 2050 个观测和 3 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+2517       proc sort data=sdtm.lb out=lb; by usubjid visitnum; run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 59580 个观测
+NOTE: 数据集 WORK.LB 有 59580 个观测和 23 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
+      
+
+2518       
+2519       data lb_wt;
+2520         merge lb(in=a) weight(in=b);
+2521         by usubjid visitnum;
+2522         if a and b;
+2523       run;
+
+NOTE: 从数据集 WORK.LB. 读取了 59580 个观测
+NOTE: 从数据集 WORK.WEIGHT. 读取了 2050 个观测
+NOTE: 数据集 WORK.LB_WT 有 57773 个观测和 24 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+2524       
+2525       proc print data=lb_wt(obs=6) noobs;
+2526         var usubjid visitnum lbtestcd lbstresn weight;
+2527       run;
+
+NOTE: 从数据集 WORK.LB_WT. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 23 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+2528       
+2529       quit;run;
+2530       
+2531       
+2532       
+SAS 系统
+
+2533       

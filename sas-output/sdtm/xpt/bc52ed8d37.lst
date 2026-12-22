@@ -1,0 +1,30 @@
+CONTENTS PROCEDURE
+
+数据集名      XPTOUT.ADSL                                 观测        .
+成员类型      DATA                                        变量        12
+引擎          XPORT                                       索引        0
+创建时间      2026-12-11 19:20:21                         观测长度    251
+上次修改时间  2026-12-11 19:20:21                         删除的观测  0
+保护                                                      已压缩      NO
+数据集类型                                                已排序      NO
+标签          Subject-Level Analysis Dataset
+数据表示法    默认
+编码          Default
+
+
+                              按创建时间排序的变量
+
+ #    变量       类型    长度    输出格式    标签
+
+ 1    STUDYID    字符      12                Study Identifier
+ 2    USUBJID    字符      20                Unique Subject Identifier
+ 3    SUBJID     字符       8                Subject Identifier for the Study
+ 4    SITEID     字符       4                Study Site Identifier
+ 5    ARM        字符      40                Description of Planned Arm
+ 6    TRT01P     字符      40                Planned Treatment for Period 01
+ 7    TRT01A     字符      40                Actual Treatment for Period 01
+ 8    AGE        数值       8                Age
+ 9    AGEGR1     字符      10                Pooled Age Group 1
+10    SEX        字符       1                Sex
+11    RACE       字符      60                Race
+12    TRTSDT     数值       8    DATE9.      Date of First Exposure to Treatment

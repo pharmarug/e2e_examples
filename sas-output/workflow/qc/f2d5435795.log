@@ -1,0 +1,45 @@
+SAS 系统
+
+2416       
+2417       ods graphics / reset=index imagename="f2d5435795";
+2418       /* 在 LOG 中记录环境信息 */
+2419       %put NOTE: SAS &sysvlong on &sysscpl, user &sysuserid;
+NOTE: SAS 9.04.01M7P080520 on X64_10PRO, user USER
+2420       %put NOTE: Run at &sysdate9 &systime;
+NOTE: Run at 15DEC2026 09:51
+2421       
+2422       /* 关键环境信息做成小表 (对应 R 端的包版本表) */
+2423       data sesinfo;
+2424         length item $24 value $80;
+2425         item = 'SAS version'; value = "&sysvlong";           output;
+2426         item = 'Platform';    value = "&sysscpl";            output;
+2427         item = 'User';        value = "&sysuserid";          output;
+2428         item = 'Run at';      value = "&sysdate9 &systime";  output;
+2429       run;
+
+NOTE: 数据集 WORK.SESINFO 有 4 个观测和 2 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.00 秒
+      
+
+2430       
+2431       proc print data=sesinfo noobs;
+2432         var item value;
+2433       run;
+
+NOTE: 从数据集 WORK.SESINFO. 读取了 4 个观测
+NOTE: PROCEDURE PRINT 已打印第 25 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+2434       
+2435       quit;run;
+2436       
+2437       
+2438       
+SAS 系统
+
+2439       

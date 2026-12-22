@@ -1,0 +1,62 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="8b8c69ce6c";
+171        proc sort data=sdtm.ae out=ae; by studyid usubjid; run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
+NOTE: 数据集 WORK.AE 有 1191 个观测和 35 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.04 秒
+      
+
+172        proc sort data=adam.adsl(keep=studyid usubjid trtsdt trtedt
+173                                      dthdt eosdt trt01p trt01a saffl
+174                                      age sex race)
+175                  out=adsl_vars;
+176          by studyid usubjid;
+177        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL_VARS 有 306 个观测和 12 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+178        
+179        data adae1;
+180          merge ae(in=a) adsl_vars;
+181          by studyid usubjid;
+182          if a;
+183        run;
+
+NOTE: 从数据集 WORK.AE. 读取了 1191 个观测
+NOTE: 从数据集 WORK.ADSL_VARS. 读取了 306 个观测
+NOTE: 数据集 WORK.ADAE1 有 1191 个观测和 45 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+184        
+185        proc print data=adae1(obs=3) noobs;
+186          var usubjid aedecod aestdtc trtsdt trt01a;
+187        run;
+
+NOTE: 从数据集 WORK.ADAE1. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 1 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+188        
+189        quit;run;
+190        
+191        
+192        
+SAS 系统
+
+193        

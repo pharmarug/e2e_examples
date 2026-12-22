@@ -1,0 +1,7 @@
+SAS 系统
+
+studyid     domain        usubjid         aeseq    aeterm      aesev       aeser     aestdtc      aestdy
+
+STUDY001      AE      STUDY001-001-001      1      Headache    MILD          N      2024-01-25       4
+STUDY001      AE      STUDY001-001-001      2      Nausea      MODERATE      N      2024-02          .
+STUDY001      AE      STUDY001-002-001      1      Rash        SEVERE        Y      2024-02-10       3

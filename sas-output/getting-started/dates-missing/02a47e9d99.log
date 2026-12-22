@@ -1,0 +1,42 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="02a47e9d99";
+171        data dm2;
+172          set sdtm.dm;
+173          if length(rfstdtc) >= 10 then
+174            rfstdt = input(substr(rfstdtc, 1, 10), yymmdd10.);
+175          if length(rfendtc) >= 10 then
+176            rfendt = input(substr(rfendtc, 1, 10), yymmdd10.);
+177          if nmiss(rfstdt, rfendt) = 0 then
+178            trtdurd = rfendt - rfstdt + 1;
+179          format rfstdt rfendt date9.;
+180        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM2 有 306 个观测和 31 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+181        
+182        proc print data=dm2(obs=6) noobs;
+183          var usubjid rfstdtc rfstdt rfendt trtdurd;
+184        run;
+
+NOTE: 从数据集 WORK.DM2. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 1 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+185        
+186        quit;run;
+187        
+188        
+189        
+SAS 系统
+
+190        

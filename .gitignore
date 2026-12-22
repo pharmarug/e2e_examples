@@ -15,3 +15,5 @@ sas-run/data/
 .Rproj.user/
 __pycache__/
 .DS_Store
+
+**/*.quarto_ipynb

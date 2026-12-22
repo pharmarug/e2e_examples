@@ -1,0 +1,69 @@
+SAS 系统
+
+405        
+406        ods graphics / reset=index imagename="cf64cfa82f";
+407        data sdtm_dm;
+408          retain studyid domain usubjid subjid siteid brthdtc age
+409                 ageu sex race arm armcd rficdtc rfstdtc rfxstdtc
+410                 dmdtc dmdy;
+411          length studyid $8 domain $2 usubjid $20 subjid $7 siteid $3
+412                 brthdtc rficdtc rfstdtc rfxstdtc dmdtc $10
+413                 ageu $5 sex $1 race $40 arm $40 armcd $8;
+414          set raw_dm;
+415        
+416          studyid = 'STUDY001';
+417          domain  = 'DM';
+418          usubjid = catx('-', studyid, subject_id);
+419          subjid  = subject_id;
+420          siteid  = site;
+421          brthdtc = birth_date;
+422        
+423          /* 知情同意日的周岁年龄（可重复） */
+424          _brth = input(birth_date, yymmdd10.);
+425          _icdt = input(consent_dt, yymmdd10.);
+426          age   = intck('year', _brth, _icdt, 'c');
+427          ageu  = 'YEARS';
+428        
+429          sex = sex_code;
+430          select (race_code);
+431            when (1) race = 'WHITE';
+432            when (2) race = 'BLACK OR AFRICAN AMERICAN';
+433            otherwise race = '';
+434          end;
+435        
+436          arm = trt_arm;
+437          select (trt_arm);
+438            when ('Drug A')  armcd = 'DRUGA';
+439            when ('Placebo') armcd = 'PLACEBO';
+440            otherwise armcd = '';
+441          end;
+442        
+443          rficdtc  = consent_dt;
+444          rfstdtc  = rand_dt;
+445          rfxstdtc = first_dose_dt;
+446          dmdtc    = consent_dt;
+447        
+448          /* 研究日：没有第 0 天 */
+449          _dmdt = _icdt;
+450          _rfst = input(rfstdtc, yymmdd10.);
+451          if _dmdt >= _rfst then dmdy = _dmdt - _rfst + 1;
+452          else dmdy = _dmdt - _rfst;
+453        
+454          keep studyid--dmdy;
+455        run;
+
+NOTE: 从数据集 WORK.RAW_DM. 读取了 3 个观测
+NOTE: 数据集 WORK.SDTM_DM 有 3 个观测和 17 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+456        
+457        quit;run;
+458        
+459        
+460        
+SAS 系统
+
+461        

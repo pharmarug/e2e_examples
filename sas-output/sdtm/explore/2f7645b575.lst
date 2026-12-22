@@ -1,0 +1,14 @@
+SAS 系统
+
+var         n_miss
+
+RFICDTC       306
+ACTARMUD      306
+DTHDTC        303
+DTHFL         303
+ARMNRS        254
+RFXENDTC       54
+RFSTDTC        52
+RFENDTC        52
+RFXSTDTC       52
+DMDY           52

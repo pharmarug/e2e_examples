@@ -1,0 +1,74 @@
+SAS 系统
+
+4108       
+4109       ods graphics / reset=index imagename="cc3d910fd2";
+4110       ods graphics / width=7in height=4in;
+4111       
+4112       data adtr;
+4113         set adam.adtr;
+4114         where paramcd = 'SDIAM';
+4115       run;
+
+NOTE: 从数据集 ADAM.ADTR. 读取了 25 个观测
+      WHERE paramcd='SDIAM';
+NOTE: 数据集 WORK.ADTR 有 25 个观测和 100 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.04 秒
+      
+
+4116       
+4117       proc sql;
+4118         create table best as
+4119         select usubjid, arm, min(pchg) as best_pchg
+4120         from adtr
+4121         where avisitn > 0 and not missing(pchg)
+4122         group by usubjid, arm
+4123         order by best_pchg desc;
+NOTE: 表 WORK.BEST 创建完成，有 6 行，3 列。
+
+4124       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.14 秒
+      CPU 时间          0.11 秒
+      
+
+4125       
+4126       data best;
+4127         set best;
+4128         ord = _n_;
+4129       run;
+
+NOTE: 从数据集 WORK.BEST. 读取了 6 个观测
+NOTE: 数据集 WORK.BEST 有 6 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+4130       
+4131       title 'Best Percentage Change from Baseline in Target Lesions';
+4132       proc sgplot data=best;
+4133         vbarparm category=ord response=best_pchg / group=arm;
+4134         refline -30 20 / axis=y lineattrs=(pattern=dash color=red);
+4135         xaxis display=(novalues noticks) label='Subject';
+4136         yaxis label='Best % Change from Baseline';
+4137       run;
+
+NOTE: 因为未分配任何格式，所以数值类别变量将使用默认值 BEST6。
+NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
+      实际时间          0.48 秒
+      CPU 时间          0.17 秒
+      
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\cc3d910fd2.png 的图像输出。
+NOTE: 从数据集 WORK.BEST. 读取了 6 个观测
+
+4138       title;
+4139       
+4140       quit;run;
+4141       
+4142       
+4143       
+SAS 系统
+
+4144       

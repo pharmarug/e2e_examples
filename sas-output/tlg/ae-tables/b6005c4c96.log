@@ -1,0 +1,176 @@
+SAS 系统
+
+444        
+445        ods graphics / reset=index imagename="b6005c4c96";
+446        data adae_f;
+447          set adam.adae;
+448          where saffl = 'Y' and trtemfl = 'Y';
+449          fl_teae = 1;
+450          fl_ser  = (aeser  = 'Y');
+451          fl_rel  = (arel in ('POSSIBLE' 'PROBABLE'));
+452          fl_sev  = (asev   = 'SEVERE');
+453          fl_dth  = (aesdth = 'Y');
+454        run;
+
+NOTE: 从数据集 ADAM.ADAE. 读取了 1122 个观测
+      WHERE (saffl='Y') and (trtemfl='Y');
+NOTE: 数据集 WORK.ADAE_F 有 1122 个观测和 112 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+455        
+456        /* 每个受试者每个标志取最大值 = 是否至少发生一次 */
+457        proc means data=adae_f nway noprint;
+458          class trt01a usubjid;
+459          var fl_:;
+460          output out=subj_fl(drop=_type_ _freq_) max=;
+461        run;
+
+NOTE: 从数据集 WORK.ADAE_F. 读取了 1122 个观测
+NOTE: 数据集 WORK.SUBJ_FL 有 217 个观测和 7 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.06 秒
+      
+
+462        
+463        proc means data=subj_fl nway noprint;
+464          class trt01a;
+465          var fl_:;
+466          output out=n_fl(drop=_type_ _freq_) sum=;
+467        run;
+
+NOTE: 从数据集 WORK.SUBJ_FL. 读取了 217 个观测
+NOTE: 数据集 WORK.N_FL 有 3 个观测和 6 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+468        
+469        /* 行 = 标志 × 治疗组；n (%) 的分母用 bign (ADSL 人数) */
+470        proc sort data=bign; by trt01a; run;
+
+NOTE: 输入数据集已排序，故未进行排序。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+SAS 系统
+
+
+471        
+472        data fl_long;
+473          merge n_fl bign;
+474          by trt01a;
+475          length label $40 tsh $8 value $20;
+476          array fl[*] fl_teae fl_ser fl_rel fl_sev fl_dth;
+477          array lb[5] $40 _temporary_
+478            ('  Any TEAE' '  Serious TEAE' '  Related TEAE' '  Severe TEAE'
+479             '  TEAE with fatal outcome');
+480          if trt01a = 'Placebo' then tsh = 'PLACEBO';
+481          else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+482          else tsh = 'XAN_LOW';
+483          do ord = 1 to 5;
+484            n = fl[ord];
+485            label = lb[ord];
+486            if n = 0 then value = '0';
+487            else value = strip(put(n, 3.)) || ' (' ||
+488                         strip(put(n / bign * 100, 5.1)) || '%)';
+489            output;
+490          end;
+491          keep ord label tsh value;
+492        run;
+
+NOTE: 从数据集 WORK.N_FL. 读取了 3 个观测
+NOTE: 从数据集 WORK.BIGN. 读取了 3 个观测
+NOTE: 数据集 WORK.FL_LONG 有 15 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+493        
+494        /* 节标题行: 各列留空 */
+495        data fl_hdr;
+496          length label $50 tsh $8 value $20;
+497          label = 'Total number of subjects with at least one';
+498          value = '';
+499          do tsh = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW';
+500            ord = 0;
+501            output;
+502          end;
+503        run;
+
+NOTE: 数据集 WORK.FL_HDR 有 3 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+504        
+505        data fl_all;
+506          set fl_hdr fl_long;
+507        run;
+
+NOTE: 从数据集 WORK.FL_HDR. 读取了 3 个观测
+NOTE: 从数据集 WORK.FL_LONG. 读取了 15 个观测
+NOTE: 数据集 WORK.FL_ALL 有 18 个观测和 4 个变量。
+SAS 系统
+
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+508        
+509        proc sort data=fl_all; by ord tsh; run;
+
+NOTE: 从数据集 WORK.FL_ALL. 读取了 18 个观测
+NOTE: 数据集 WORK.FL_ALL 有 18 个观测和 4 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+510        
+511        proc transpose data=fl_all out=fl_w(drop=_name_);
+512          by ord label;
+513          id tsh;
+514          var value;
+515        run;
+
+NOTE: 从数据集 WORK.FL_ALL. 读取了 18 个观测
+NOTE: 数据集 WORK.FL_W 有 6 个观测和 5 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+516        
+517        proc report data=fl_w nowd headline split='|';
+518          column ord label PLACEBO XAN_HIGH XAN_LOW;
+519          define ord      / order noprint;
+520          define label    / display ' ' width=44;
+521          define PLACEBO  / display "Placebo|(N=&n1)";
+522          define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+523          define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+524        run;
+
+NOTE: 从数据集 WORK.FL_W. 读取了 6 个观测
+NOTE: PROCEDURE REPORT 已打印第 3 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+525        
+526        quit;run;
+527        
+528        
+529        
+SAS 系统
+
+530        

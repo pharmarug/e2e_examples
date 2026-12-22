@@ -1,0 +1,74 @@
+SAS 系统
+
+2800       
+2801       ods graphics / reset=index imagename="37e0b2b143";
+2802       /* 导出 v5 传输文件供 R / FDA 使用 (与 R 端导出的列一致) */
+2803       data work.adsl;
+2804         set adam.adsl(keep=usubjid age sex trt01a saffl);
+2805       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL 有 306 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
+      
+
+2806       
+2807       libname xptout xport "&outdir./adsl.xpt";
+NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\USER\sas2r\out\workflow\qc\adsl.xpt
+2808       proc copy in=work out=xptout memtype=data;
+2809         select adsl;
+2810       run;
+
+NOTE: 正在复制 WORK.ADSL 至 XPTOUT.ADSL (memtype=DATA)。
+NOTE: 从数据集 WORK.ADSL. 读取了 306 个观测
+NOTE: 数据集 XPTOUT.ADSL 有 306 个观测和 5 个变量。
+NOTE: “PROCEDURE COPY”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+2811       libname xptout clear;
+NOTE: 已取消对逻辑库引用名 XPTOUT 的分配。
+2812       
+2813       /* 读回检查 (相当于 R 的 read_xpt() + str()) */
+2814       libname rstat xport "&outdir./adsl.xpt";
+NOTE: 已成功分配逻辑库引用名“RSTAT”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\USER\sas2r\out\workflow\qc\adsl.xpt
+2815       
+2816       /* XPORT 引擎不在 CONTENTS 里报观测数, 单独数一下 */
+2817       proc sql;
+2818         title "读回检查: 观测数";
+2819         select count(*) as nobs from rstat.adsl;
+2820         title;
+2821       quit;
+NOTE: PROCEDURE SQL 已打印第 31 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+2822       
+2823       proc contents data=rstat.adsl;
+2824       run;
+
+NOTE: “PROCEDURE CONTENTS”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+NOTE: PROCEDURE CONTENTS 已打印第 32 页。
+
+2825       libname rstat clear;
+NOTE: 已取消对逻辑库引用名 RSTAT 的分配。
+2826       
+2827       quit;run;
+2828       
+2829       
+2830       
+SAS 系统
+
+2831       

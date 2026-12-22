@@ -1,0 +1,27 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="843aff3fda";
+171        proc report data=adam.adsl(where=(saffl='Y'))
+172                    nowd headline;
+173          column arm,age;
+174          define arm / across 'Treatment';
+175          define age / analysis mean 'Mean Age' format=8.2;
+176        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: PROCEDURE REPORT 已打印第 1 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.09 秒
+      
+
+177        
+178        quit;run;
+179        
+180        
+181        
+SAS 系统
+
+182        

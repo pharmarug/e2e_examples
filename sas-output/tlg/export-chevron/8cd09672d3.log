@@ -1,0 +1,19 @@
+SAS 系统
+
+6742       
+6743       ods graphics / reset=index imagename="8cd09672d3";
+6744       /* SAS 没有直接对应的开源方案:
+6745          - SAS Visual Analytics / SAS Studio 任务
+6746          - 或 Stored Process + Web 页面
+6747          参数由用户在界面上选择, 后台调用标准宏 */
+6748       %macro sp_demog(trt=, vars=);
+6749         %t_dm(inds=adam.adsl, trtvar=&trt, vars=&vars);
+6750       %mend;
+6751       
+6752       quit;run;
+6753       
+6754       
+6755       
+SAS 系统
+
+6756       

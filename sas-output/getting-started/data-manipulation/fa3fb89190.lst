@@ -1,0 +1,10 @@
+SAS 系统
+
+观测      USUBJID      AGE    SEX    RACE                           ARM       age_group
+
+   1    01-701-1118     52     M     WHITE                        Placebo    Non-Elderly
+   2    01-708-1296     57     M     BLACK OR AFRICAN AMERICAN    Placebo    Non-Elderly
+   3    01-708-1342     59     F     WHITE                        Placebo    Non-Elderly
+   4    01-715-1155     59     F     WHITE                        Placebo    Non-Elderly
+   5    01-709-1306     60     F     WHITE                        Placebo    Non-Elderly
+   6    01-708-1253     61     M     WHITE                        Placebo    Non-Elderly

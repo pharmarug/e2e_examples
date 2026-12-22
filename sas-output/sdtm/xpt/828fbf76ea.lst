@@ -1,0 +1,13 @@
+Column Name                       Column Label
+------------------------------------------------------------------------------------------------------------------------------------
+AGE                               Age
+SEX                               Sex
+
+ name      label
+
+STUDYID    Study Identifier
+DOMAIN     Domain Abbreviation
+USUBJID    Unique Subject Identifier
+SUBJID     Subject Identifier for the Study
+RFSTDTC    Subject Reference Start Date/Time
+RFENDTC    Subject Reference End Date/Time

@@ -36,8 +36,6 @@ lb <- convert_blanks_to_na(pharmaversesdtm::lb)
 
 ::: {.sas-r}
 ```sas
-libname sdtm "/project/data/sdtm" access=readonly;
-
 data adsl_base;
   set sdtm.dm(keep=studyid usubjid subjid siteid arm armcd
                    actarm actarmcd age ageu sex race ethnic
@@ -49,6 +47,10 @@ proc sql noprint;
   select count(*) into :n_adsl trimmed from adsl_base;
 quit;
 %put NOTE: ADSL subjects = &n_adsl;
+
+proc sql;
+  select count(*) as n_adsl from adsl_base;
+quit;
 ```
 
 ```{r}
@@ -87,6 +89,10 @@ data adsl_trt;
   trt01a  = actarm;
   trt01pn = input(trt01p, trtn.);
   trt01an = input(trt01a, trtn.);
+run;
+
+proc freq data=adsl_trt;
+  tables trt01pn*trt01p*trt01an*trt01a / list missing nocum nopercent;
 run;
 ```
 
@@ -130,12 +136,22 @@ data ex_ext;
   /* 只保留有效剂量：活性药 >0 或 安慰剂 0 */
   where exdose > 0 or
         (exdose = 0 and index(upcase(extrt), 'PLACEBO') > 0);
-  /* ISO 8601 -> 数值日期（不插补日期） */
-  if length(exstdtc) >= 10 then
-    exstdt = input(substr(exstdtc, 1, 10), yymmdd10.);
-  if length(exendtc) >= 10 then
-    exendt = input(substr(exendtc, 1, 10), yymmdd10.);
-  format exstdt exendt date9.;
+  /* ISO 8601 -> 数值日期时间；日期完整时时间补 00:00:00（标志 H） */
+  length exsttmf $1;
+  if length(exstdtc) >= 10 then do;
+    exstdt  = input(substr(exstdtc, 1, 10), yymmdd10.);
+    exstdtm = dhms(exstdt, 0, 0, 0);
+    exsttmf = 'H';
+  end;
+  if length(exendtc) >= 10 then do;
+    exendt  = input(substr(exendtc, 1, 10), yymmdd10.);
+    exendtm = dhms(exendt, 23, 59, 59);  /* R 侧 time_imputation="last" */
+  end;
+  format exstdt exendt date9. exstdtm e8601dt19.;
+run;
+
+proc print data=ex_ext(obs=3) noobs;
+  var usubjid extrt exdose exstdtc exstdt exsttmf;
 run;
 ```
 
@@ -174,6 +190,7 @@ proc sql;
   group by usubjid;
 quit;
 
+proc sort data=trtdt; by usubjid; run;
 proc sort data=adsl_trt; by usubjid; run;
 
 data adsl_dt;
@@ -181,6 +198,10 @@ data adsl_dt;
   by usubjid;
   if a;
   if nmiss(trtsdt, trtedt) = 0 then trtdurd = trtedt - trtsdt + 1;
+run;
+
+proc print data=adsl_dt(obs=6) noobs;
+  var usubjid trt01a trtsdt trtedt trtdurd;
 run;
 ```
 
@@ -240,6 +261,10 @@ data adsl_demo;
     otherwise                                 racen = 99;
   end;
 run;
+
+proc freq data=adsl_demo;
+  tables agegr1n*agegr1 racen*race / list missing nocum nopercent;
+run;
 ```
 
 ```{r}
@@ -296,6 +321,10 @@ data adsl_pop;
   ittfl = ifc(r, 'Y', 'N');
   saffl = ifc(d, 'Y', 'N');
 run;
+
+proc freq data=adsl_pop;
+  tables trt01a*ittfl*saffl / list missing nocum nopercent;
+run;
 ```
 
 ```{r}
@@ -338,6 +367,11 @@ data adsl_dth;
   if not missing(dthdtc) then dthdt = input(_dtc, yymmdd10.);
   format dthdt date9.;
   drop _dtc;
+run;
+
+proc print data=adsl_dth noobs;
+  where dthfl = 'Y';
+  var usubjid dthfl dthdtc dthdt trtsdt;
 run;
 ```
 
@@ -392,6 +426,10 @@ proc sql;
           from alive group by usubjid) as b
     on a.usubjid = b.usubjid;
 quit;
+
+proc print data=adsl(obs=6) noobs;
+  var usubjid trtedt dthdt lstalvdt;
+run;
 ```
 
 ```{r}
@@ -485,13 +523,19 @@ dim(adsl)
 
 ::: {.sas-r}
 ```sas
-proc sort data=adam_ref.adsl(where=(arm ne 'Screen Failure'))
+proc sort data=adam.adsl(where=(arm ne 'Screen Failure'))
           out=ref_adsl;
   by usubjid;
 run;
 
+proc sql;
+  select 'ours' as dataset, count(*) as n from adsl
+  union all select 'reference', count(*) from ref_adsl
+  order by dataset;
+quit;
+
 proc compare base=ref_adsl compare=adsl
-             listall criterion=0;
+             criterion=0;
   id usubjid;
   var trtsdt trtedt trtdurd saffl dthdt lstalvdt;
 run;

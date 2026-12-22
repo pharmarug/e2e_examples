@@ -86,13 +86,15 @@ SAS 用 `LIBNAME` 指向逻辑库；R 里没有逻辑库的概念，通常把路
 ::: {.sas-r}
 ```sas
 /* autoexec.sas / setup.sas */
-%let root = /study_abc123;
+%let root = study_abc123;
 
 libname raw  "&root/data/raw";
 libname sdtm "&root/data/sdtm";
 libname adam "&root/data/adam";
 
 options mautosource sasautos=("&root/macros" sasautos);
+
+%put &root/data/sdtm;
 ```
 
 ```{r}
@@ -135,8 +137,11 @@ lb <- pharmaversesdtm::lb   # Lab Results
 
 ::: {.sas-r}
 ```sas
+/* 只保留数据结构 (Attributes) 与变量清单；ENGINEHOST 表里有本机路径，省略 */
+ods select Attributes Position;
 proc contents data=sdtm.dm varnum;
 run;
+ods select all;
 
 /* 只要行列数 */
 proc sql;
@@ -173,7 +178,8 @@ dm %>%
 
 ::: {.sas-r}
 ```sas
-proc means data=sdtm.dm n mean std min median max maxdec=1;
+/* 与 R 的 summary() 对齐: Min, Q1, Median, Mean, Q3, Max */
+proc means data=sdtm.dm n min q1 median mean q3 max std maxdec=1;
   var age;
 run;
 
@@ -201,12 +207,15 @@ dm %>%
 ::: {.sas-r}
 ```sas
 proc freq data=sdtm.dm;
-  tables arm;          /* 单向频数   */
-  tables sex*arm;      /* 交叉表     */
+  tables arm / nocum nopercent;                  /* 单向频数 */
+  tables sex*arm / nocum nopercent norow nocol;  /* 交叉表   */
 run;
 
 proc freq data=sdtm.dm noprint;
   tables arm*sex / out=cnt(drop=percent) list;
+run;
+
+proc print data=cnt;
 run;
 ```
 
@@ -254,6 +263,10 @@ data adsl;
   /* Derive age group per SAP Section 3.2 */
   if . < age < 65 then agegr1 = '<65';
   else if age >= 65 then agegr1 = '>=65';
+run;
+
+proc freq data=adsl;
+  tables trt01p*agegr1 / nocum nopercent list;
 run;
 ```
 

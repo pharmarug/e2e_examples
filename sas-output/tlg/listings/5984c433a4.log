@@ -1,0 +1,68 @@
+SAS 系统
+
+389        
+390        ods graphics / reset=index imagename="5984c433a4";
+391        data l_lb;
+392          set adam.adlb;
+393          where saffl = 'Y' and paramcd in ('ALT' 'AST')
+394                and anrind = 'HIGH' and missing(dtype);
+395          length c_range $20;
+396          c_range = catx(' - ', put(anrlo, best.), put(anrhi, best.));
+397        run;
+
+NOTE: 从数据集 ADAM.ADLB. 读取了 175 个观测
+      WHERE (saffl='Y') and paramcd in ('ALT', 'AST') and (anrind='HIGH') and MISSING(dtype);
+NOTE: 数据集 WORK.L_LB 有 175 个观测和 116 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.22 秒
+      CPU 时间          0.17 秒
+      
+
+398        
+399        proc sort data=l_lb;
+400          by param trt01a usubjid adt;
+401        run;
+
+NOTE: 从数据集 WORK.L_LB. 读取了 175 个观测
+NOTE: 数据集 WORK.L_LB 有 175 个观测和 116 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+402        
+403        options ls=132 ps=60;
+404        title1 'Listing 16.2.8.1';
+405        title2 'Listing of Laboratory Values Above ULN';
+406        footnote1 'Source: ADLB';
+407        /* (obs=10): 与 R 的 head(l_lb, 10) 对齐 */
+408        proc report data=l_lb(obs=10) nowd headline split='|';
+409          by param;                 /* 每个参数单独一组/页 */
+410          column trt01a usubjid avisit adt aval c_range anrind;
+411          define trt01a  / order id 'Treatment';
+412          define usubjid / order id 'Subject ID';
+413          define avisit  / display 'Visit';
+414          define adt     / display 'Date' format=yymmdd10.;
+415          define aval    / display 'Result';
+416          define c_range / display 'Normal Range';
+417          define anrind  / display 'Flag';
+418        run;
+
+NOTE: 从数据集 WORK.L_LB. 读取了 10 个观测
+NOTE: PROCEDURE REPORT 已打印第 5 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+419        title; footnote;
+420        
+421        quit;run;
+SAS 系统
+
+422        
+423        
+424        
+SAS 系统
+
+425        

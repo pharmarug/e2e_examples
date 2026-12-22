@@ -1,0 +1,23 @@
+SAS 系统
+
+591        
+592        ods graphics / reset=index imagename="fab88548b6";
+593        proc print data=sdtm.dm(obs=10) noobs;
+594          var usubjid arm age sex race;
+595        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 10 个观测
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+596        
+597        quit;run;
+598        
+599        
+600        
+SAS 系统
+
+601        

@@ -1,0 +1,80 @@
+SAS 系统
+
+342        
+343        ods graphics / reset=index imagename="62a1ba7d16";
+344        data ae_dates;
+345          set sdtm.ae;
+346          length _st _en $10;
+347          /* 开始日期：缺日补 01，缺月补 01-01 */
+348          select (length(aestdtc));
+349            when (10) _st = aestdtc;
+350            when (7)  _st = cats(aestdtc, '-01');
+351            when (4)  _st = cats(aestdtc, '-01-01');
+352            otherwise _st = '';
+353          end;
+354          aestdt = input(_st, ?? yymmdd10.);
+355        
+356          /* 结束日期：缺日补月末，缺月补 12-31 */
+357          select (length(aeendtc));
+358            when (10) aeendt = input(aeendtc, yymmdd10.);
+359            when (7)  aeendt = intnx('month',
+360                        input(cats(aeendtc,'-01'), yymmdd10.), 0, 'e');
+361            when (4)  aeendt = mdy(12, 31, input(aeendtc, 4.));
+362            otherwise aeendt = .;
+363          end;
+364          format aestdt aeendt date9.;
+365          drop _st _en;
+366        run;
+
+NOTE: 变量 _en 未初始化。
+NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
+NOTE: 数据集 WORK.AE_DATES 有 1191 个观测和 37 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+367        
+368        /* 保序去重：等价于 R 的 distinct()，再取前 6 行同 head(6) */
+369        data ae_imp;
+370          set ae_dates;
+371          where length(aestdtc) < 10;
+372          if _n_ = 1 then do;
+373            dcl hash h();
+374            h.definekey('aestdtc', 'aestdt', 'aeendtc', 'aeendt');
+375            h.definedone();
+376          end;
+377          if h.check() ne 0 then do;
+378            h.add();
+379            output;
+380          end;
+381        run;
+
+NOTE: 从数据集 WORK.AE_DATES. 读取了 26 个观测
+      WHERE LENGTH(aestdtc)<10;
+NOTE: 数据集 WORK.AE_IMP 有 19 个观测和 37 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+382        
+383        proc print data=ae_imp(obs=6) noobs;
+384          var aestdtc aestdt aeendtc aeendt;
+385        run;
+
+NOTE: 从数据集 WORK.AE_IMP. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 3 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+386        
+387        quit;run;
+388        
+389        
+390        
+SAS 系统
+
+391        

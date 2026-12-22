@@ -45,6 +45,10 @@ data dm2;
     trtdurd = rfendt - rfstdt + 1;
   format rfstdt rfendt date9.;
 run;
+
+proc print data=dm2(obs=6) noobs;
+  var usubjid rfstdtc rfstdt rfendt trtdurd;
+run;
 ```
 
 ```{r}
@@ -104,6 +108,25 @@ data ae_dates;
   format aestdt aeendt date9.;
   drop _st _en;
 run;
+
+/* 保序去重：等价于 R 的 distinct()，再取前 6 行同 head(6) */
+data ae_imp;
+  set ae_dates;
+  where length(aestdtc) < 10;
+  if _n_ = 1 then do;
+    dcl hash h();
+    h.definekey('aestdtc', 'aestdt', 'aeendtc', 'aeendt');
+    h.definedone();
+  end;
+  if h.check() ne 0 then do;
+    h.add();
+    output;
+  end;
+run;
+
+proc print data=ae_imp(obs=6) noobs;
+  var aestdtc aestdt aeendtc aeendt;
+run;
 ```
 
 ```{r}
@@ -142,6 +165,24 @@ data adae;
   else if length(aestdtc) = 4 then astdtf = 'M';
   format astdt date9.;
 run;
+
+data adae_imp;
+  set adae;
+  where not missing(astdtf);
+  if _n_ = 1 then do;
+    dcl hash h();
+    h.definekey('aestdtc', 'astdt', 'astdtf');
+    h.definedone();
+  end;
+  if h.check() ne 0 then do;
+    h.add();
+    output;
+  end;
+run;
+
+proc print data=adae_imp(obs=6) noobs;
+  var aestdtc astdt astdtf;
+run;
 ```
 
 ```{r}
@@ -176,6 +217,10 @@ data ex_dtm;
   exstdtm = input(_dtc, ?? e8601dt19.);
   format exstdtm e8601dt19.;
   drop _dtc;
+run;
+
+proc print data=ex_dtm(obs=3) noobs;
+  var usubjid exstdtc exstdtm;
 run;
 ```
 
@@ -227,7 +272,7 @@ admiral 的日期填补函数是对 SAS 宏 `%impute_date` 的完美替代，且
 
 ::: {.sas-r}
 ```sas
-proc means data=sdtm.lb n nmiss;
+proc means data=sdtm.lb n nmiss mean;
   var lbstresn;
 run;
 
@@ -235,6 +280,10 @@ data lb_nomiss;
   set sdtm.lb;
   where not missing(lbstresn);
 run;
+
+proc sql;
+  select count(*) as nobs from lb_nomiss;
+quit;
 ```
 
 ```{r}
@@ -266,8 +315,11 @@ proc sql;
            as pct_miss format=percent8.1
   from sdtm.lb
   group by visitnum, visit
-  order by visitnum;
+  order by calculated pct_miss descending, visitnum;
 quit;
+
+proc print data=miss_rate(obs=6);
+run;
 ```
 
 ```{r}
@@ -303,6 +355,12 @@ data lb_locf;
   else lbstresn = _last;            /* LOCF */
   drop _last;
 run;
+
+proc sql;
+  select 'before' as when, nmiss(lbstresn) as n_miss from lb
+  union all
+  select 'after', nmiss(lbstresn) from lb_locf;
+quit;
 ```
 
 ```{r}
@@ -337,6 +395,10 @@ data lb_bocf;
   by usubjid lbtestcd;
   if a;
   if missing(lbstresn) then lbstresn = base;   /* BOCF */
+run;
+
+proc print data=lb_bocf(obs=6) noobs;
+  var usubjid lbtestcd visitnum lbblfl base lbstresn;
 run;
 ```
 

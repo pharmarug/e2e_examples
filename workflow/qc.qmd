@@ -30,10 +30,19 @@ adsl <- pharmaverseadam::adsl
 
 `diffdf` 是 pharmaverse 推荐的 `PROC COMPARE` 替代品（本环境未安装，以下代码不执行）：
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
-proc sort data=prod.adsl out=base; by usubjid; run;
-proc sort data=qc.adsl   out=comp; by usubjid; run;
+/* 用 WORK 库模拟 prod / qc 两个版本 (本演示两版一致) */
+data prod_adsl;
+  set adam.adsl(keep=usubjid age sex trt01a agegr1);
+run;
+
+data qc_adsl;
+  set adam.adsl(keep=usubjid age sex trt01a agegr1);
+run;
+
+proc sort data=prod_adsl out=base; by usubjid; run;
+proc sort data=qc_adsl   out=comp; by usubjid; run;
 
 proc compare base=base compare=comp
              listall criterion=1e-10 method=absolute
@@ -68,20 +77,24 @@ diffdf(production_adsl, qc_adsl, keys = "USUBJID",
 
 ::: {.sas-r}
 ```sas
-/* QC 程序员独立推导 */
+/* QC 程序员独立推导 (故意把 >= 65 写成 > 65) */
 data qc_adsl;
-  set prod.adsl(keep=usubjid age sex trt01a);
+  set adam.adsl(keep=usubjid age sex trt01a);
   length agegr1 $5;
   if age > 65 then agegr1 = '>64';      /* bug: 应为 >= 65 */
   else if not missing(age) then agegr1 = '18-64';
 run;
 
-proc compare base=prod.adsl(keep=usubjid age sex trt01a agegr1)
-             compare=qc_adsl listequalvar out=diff outnoequal;
+proc compare base=adam.adsl(keep=usubjid age sex trt01a agegr1)
+             compare=qc_adsl listall out=diff outnoequal outbase outcomp outdif;
   id usubjid;
 run;
 
-proc print data=diff; run;
+/* diff 里 DIF 行只是占位符 (E / XXXXX)；打印 BASE / COMPARE 两行的实际取值 */
+proc print data=diff noobs;
+  where _type_ ne 'DIF';
+  var _type_ usubjid age agegr1;
+run;
 ```
 
 ```{r}
@@ -143,7 +156,7 @@ proc sql noprint;
   select count(*)            into :nmiss trimmed
     from adam.adsl where saffl = 'Y' and missing(trt01a);
   select count(*)            into :nbad  trimmed
-    from adam.adsl where . < trtedt < trtsdt;
+    from adam.adsl where trtedt > . and trtedt < trtsdt;
   select count(distinct usubjid) - count(*) into :ndup trimmed
     from adam.adsl;
 quit;
@@ -206,19 +219,39 @@ test_that("QC AGEGR1 matches production", {
 
 ### 3. 日志记录
 
-::: {.sas-r}
+::: {.sas-r sas-run="true"}
 ```sas
-proc printto log="&root./logs/adsl.log" new; run;
+/* 日志写文件 (PROC PRINTTO LOG= 相当于 logger 的 appender_file)；
+   NOSOURCE / NOSTIMER 让日志只保留消息行，不夹带源码回显和计时 NOTE */
+options nosource nostimer;
+proc printto log="&outdir./adsl.log" new; run;
 
-%put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL;
+%put NOTE: [%sysfunc(datetime(), e8601dt.)] Starting ADSL development;
 proc sql noprint;
-  select count(*) into :ndm trimmed from sdtm.dm;
+  select count(*) into :ndm     trimmed from sdtm.dm;
+  select count(*) into :nadsl   trimmed from adam.adsl;
+  select count(*) into :nsaf    trimmed from adam.adsl where saffl = 'Y';
+  select count(*) into :ntrtsdt trimmed from adam.adsl where missing(trtsdt);
 quit;
 %put NOTE: Input: DM(&ndm obs);
-/* ... */
 %put NOTE: ADSL created: &nadsl subjects;
+%put NOTE: Safety: &nsaf;
+/* 本机 SAS 对开放代码里的单语句 %then 会报 "Expected %DO",
+   所以统一用 %do/%end 块写法 */
+%if &ntrtsdt > 0 %then %do;
+  %put WARNING: &ntrtsdt subjects without TRTSDT;
+%end;
 
 proc printto; run;
+options source stimer;
+
+/* 回显日志内容 (对应 R 的 appender_stdout 把日志打到屏幕) */
+data _null_;
+  infile "&outdir./adsl.log" lrecl=300;
+  input;
+  file print;
+  put _infile_;
+run;
 ```
 
 ```{r}
@@ -243,10 +276,20 @@ pharmaverse 还提供了专门的 **logrx** 包（`logrx::axecute("adsl.R")`）�
 ::: {.sas-r}
 ```sas
 /* 在 LOG 中记录环境信息 */
-%put NOTE: SAS &sysvlong on &sysscpl, user &sysuserid;
+%put NOTE: SAS &sysvlong on &sysscpl;
 %put NOTE: Run at &sysdate9 &systime;
-proc setinit; run;
-proc options option=(fmtsearch sasautos); run;
+
+/* 关键环境信息做成小表 (对应 R 端的包版本表) */
+data sesinfo;
+  length item $24 value $80;
+  item = 'SAS version'; value = "&sysvlong";           output;
+  item = 'Platform';    value = "&sysscpl";            output;
+  item = 'Run at';      value = "&sysdate9 &systime";  output;
+run;
+
+proc print data=sesinfo noobs;
+  var item value;
+run;
 ```
 
 ```{r}
@@ -400,17 +443,35 @@ targets 自动检测哪些步骤的输入（数据、代码、参数）变了，
 
 ::: {.sas-r}
 ```sas
-/* SAS: 先建索引, 再 WHERE + CLASS 汇总 */
-proc datasets lib=adam nolist;
+/* SAS: 先建索引, 再 WHERE + CLASS 汇总
+   (adam 库是只读的, 先复制到 WORK 再建索引) */
+data work.adlb;
+  set adam.adlb;
+run;
+
+proc datasets lib=work nolist;
   modify adlb;
   index create paramcd;
 quit;
 
-proc means data=adam.adlb nway noprint;
+/* R 端先打印 nrow(adlb), 这里对应输出总行数 */
+proc sql;
+  title "adlb 行数 (nrow(adlb))";
+  select count(*) as rows from work.adlb;
+  title;
+quit;
+
+proc means data=work.adlb nway noprint;
   where paramcd = 'ALT' and ablfl = 'Y';
   class trt01a;
   var aval;
-  output out=alt_bl mean=mean;
+  output out=alt_bl n=n mean=mean;
+run;
+
+/* 只列 R 端展示的三列, 均值保留 5 位小数与其对齐 */
+proc print data=alt_bl noobs;
+  var trt01a n mean;
+  format mean 12.5;
 run;
 ```
 
@@ -546,13 +607,30 @@ git tag -a v1.0-dbl -m "Database lock"
 
 ::: {.sas-r}
 ```sas
-libname adam "/project/study01/data/adam";
+/* 导出 v5 传输文件供 R / FDA 使用 (与 R 端导出的列一致) */
+data work.adsl;
+  set adam.adsl(keep=usubjid age sex trt01a saffl);
+run;
 
-/* 导出 v5 传输文件供 R / FDA 使用 */
-libname xptout xport "/project/study01/data/adam/adsl.xpt";
-proc copy in=adam out=xptout memtype=data;
+libname xptout xport "&outdir./adsl.xpt";
+proc copy in=work out=xptout memtype=data;
   select adsl;
 run;
+libname xptout clear;
+
+/* 读回检查 (相当于 R 的 read_xpt() + str()) */
+libname rstat xport "&outdir./adsl.xpt";
+
+/* XPORT 引擎不在 CONTENTS 里报观测数, 单独数一下 */
+proc sql;
+  title "读回检查: 观测数";
+  select count(*) as nobs from rstat.adsl;
+  title;
+quit;
+
+proc contents data=rstat.adsl;
+run;
+libname rstat clear;
 ```
 
 ```{r}
@@ -572,14 +650,17 @@ str(adsl_sas[1:3, ])
 
 SAS 做 Production、R 做 QC（或反过来），比对的是**最终数据集**或**表格中的数字**：
 
-::: {.sas-r}
+::: {.sas-r sas-output="none"}
 ```sas
-/* R 产出的 XPT 读回 SAS, 再 PROC COMPARE */
-libname r_out xport "/project/study01/r_output/adsl.xpt";
-proc compare base=adam.adsl compare=r_out.adsl
+/* "R 产出"的 XPT 读回 SAS, 再 PROC COMPARE
+   (此处用上一步导出的同名 XPT 演示; 实际中读 R 端写出的文件) */
+libname r_out xport "&outdir./adsl.xpt";
+proc compare base=adam.adsl(keep=usubjid age sex trt01a saffl)
+             compare=r_out.adsl
              criterion=1e-8 listall;
   id usubjid;
 run;
+libname r_out clear;
 ```
 
 ```{r}

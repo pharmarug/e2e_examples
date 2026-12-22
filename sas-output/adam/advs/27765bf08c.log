@@ -1,0 +1,58 @@
+SAS 系统
+
+547        
+548        ods graphics / reset=index imagename="27765bf08c";
+549        data advs3;
+550          set advs2;
+551          length avisit $20;
+552          if visit = 'BASELINE' then do;
+553            avisit  = 'Baseline';
+554            avisitn = 0;
+555          end;
+556          else if prxmatch('/^WEEK \d+$/', strip(visit)) then do;
+557            avisitn = input(scan(visit, 2, ' '), best.);
+558            avisit  = catx(' ', 'Week', avisitn);
+559          end;
+560        run;
+
+NOTE: 从数据集 WORK.ADVS2. 读取了 29643 个观测
+NOTE: 数据集 WORK.ADVS3 有 29643 个观测和 38 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.09 秒
+      CPU 时间          0.11 秒
+      
+
+561        
+562        proc sql;
+563          create table v3_cnt as
+564          select visitnum, visit, avisitn, avisit, count(*) as n
+565          from advs3
+566          group by visitnum, visit, avisitn, avisit
+567          order by visitnum, visit, avisitn, avisit;
+NOTE: 表 WORK.V3_CNT 创建完成，有 16 行，5 列。
+
+568        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.09 秒
+      CPU 时间          0.10 秒
+      
+
+569        
+570        proc print data=v3_cnt(obs=8) noobs;
+571        run;
+
+NOTE: 从数据集 WORK.V3_CNT. 读取了 8 个观测
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+572        
+573        quit;run;
+574        
+575        
+576        
+SAS 系统
+
+577        

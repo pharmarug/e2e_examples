@@ -1,0 +1,39 @@
+SAS 系统
+
+1608       
+1609       ods graphics / reset=index imagename="3f2a132aad";
+1610       data dm_agegr;
+1611         set sdtm.dm;
+1612         length agegr1 $5;
+1613         if      . < age < 65  then do; agegr1 = '<65';   agegr1n = 1; end;
+1614         else if 65 <= age < 75 then do; agegr1 = '65-74'; agegr1n = 2; end;
+1615         else if age >= 75      then do; agegr1 = '>=75';  agegr1n = 3; end;
+1616       run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM_AGEGR 有 306 个观测和 30 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+1617       
+1618       proc freq data=dm_agegr;
+1619         tables agegr1n*agegr1 / list nocum;
+1620       run;
+
+NOTE: 从数据集 WORK.DM_AGEGR. 读取了 306 个观测
+NOTE: PROCEDURE FREQ 已打印第 13 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+1621       
+1622       quit;run;
+1623       
+1624       
+1625       
+SAS 系统
+
+1626       

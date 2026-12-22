@@ -1,0 +1,98 @@
+SAS 系统
+
+901        
+902        ods graphics / reset=index imagename="d09aef8794";
+903        %macro chk_subj(dom);
+904          proc sql;
+905            create table orphan_&dom as
+906            select distinct usubjid
+907            from sdtm.&dom
+908            where usubjid not in (select usubjid from sdtm.dm);
+909          quit;
+910          %put NOTE: &dom: &sqlobs subject(s) not in DM;
+911        %mend chk_subj;
+912        
+913        %chk_subj(ae) %chk_subj(ex) %chk_subj(lb)
+NOTE: 表 WORK.ORPHAN_AE 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+NOTE: ae: 0 subject(s) not in DM
+NOTE: 表 WORK.ORPHAN_EX 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+NOTE: ex: 0 subject(s) not in DM
+NOTE: 表 WORK.ORPHAN_LB 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+NOTE: lb: 0 subject(s) not in DM
+914        %chk_subj(vs) %chk_subj(ds) %chk_subj(mh) %chk_subj(cm)
+NOTE: 表 WORK.ORPHAN_VS 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.00 秒
+      
+
+NOTE: vs: 0 subject(s) not in DM
+NOTE: 表 WORK.ORPHAN_DS 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+NOTE: ds: 0 subject(s) not in DM
+NOTE: 表 WORK.ORPHAN_MH 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+NOTE: mh: 0 subject(s) not in DM
+NOTE: 表 WORK.ORPHAN_CM 创建完成，有 0 行，1 列。
+
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.03 秒
+      
+
+NOTE: cm: 0 subject(s) not in DM
+915        
+916        /* 结果汇总：各域不在 DM 中的受试者数 */
+917        proc sql;
+918          select 'AE' as domain, count(*) as n_orphan from orphan_ae
+919          union all select 'CM', count(*) from orphan_cm
+920          union all select 'DS', count(*) from orphan_ds
+921          union all select 'EX', count(*) from orphan_ex
+922          union all select 'LB', count(*) from orphan_lb
+923          union all select 'MH', count(*) from orphan_mh
+924          union all select 'VS', count(*) from orphan_vs
+925          order by domain;
+926        quit;
+NOTE: PROCEDURE SQL 已打印第 11 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.01 秒
+      
+
+927        
+928        quit;run;
+929        
+930        
+931        
+SAS 系统
+
+932        

@@ -1,0 +1,83 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="a29564083f";
+171        data adsl_xpt;
+172          attrib
+173            STUDYID length=$12 label='Study Identifier'
+174            USUBJID length=$20 label='Unique Subject Identifier'
+175            SUBJID  length=$8  label='Subject Identifier for the Study'
+176            SITEID  length=$4  label='Study Site Identifier'
+177            ARM     length=$40 label='Description of Planned Arm'
+178            TRT01P  length=$40 label='Planned Treatment for Period 01'
+179            TRT01A  length=$40 label='Actual Treatment for Period 01'
+180            AGE     length=8   label='Age'
+181            AGEGR1  length=$10 label='Pooled Age Group 1'
+182            SEX     length=$1  label='Sex'
+183            RACE    length=$60 label='Race';
+184          set adam.adsl(keep=studyid usubjid subjid siteid arm trt01p
+185                             trt01a age agegr1 sex race);
+186        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 306 个观测
+NOTE: 数据集 WORK.ADSL_XPT 有 306 个观测和 11 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+187        
+188        proc datasets lib=work nolist;
+189          modify adsl_xpt(label='Subject-Level Analysis Dataset');
+190        quit;
+
+NOTE: MODIFY was successful for WORK.ADSL_XPT.DATA.
+NOTE: “PROCEDURE DATASETS”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+191        
+192        libname xptout xport "%sysfunc(pathname(work))/adsl2.xpt";
+NOTE: 已成功分配逻辑库引用名“XPTOUT”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
+193        proc copy in=work out=xptout memtype=data;
+194          select adsl_xpt;
+195        run;
+
+NOTE: 正在复制 WORK.ADSL_XPT 至 XPTOUT.ADSL_XPT (memtype=DATA)。
+NOTE: 从数据集 WORK.ADSL_XPT. 读取了 306 个观测
+NOTE: 数据集 XPTOUT.ADSL_XPT 有 306 个观测和 11 个变量。
+NOTE: “PROCEDURE COPY”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+196        libname xptout clear;
+NOTE: 已取消对逻辑库引用名 XPTOUT 的分配。
+197        
+198        /* 读回检查：数据集标签、变量标签 / 长度 */
+199        libname xptin xport "%sysfunc(pathname(work))/adsl2.xpt";
+NOTE: 已成功分配逻辑库引用名“XPTIN”，如下所示: 
+       引擎:        XPORT 
+       物理名: C:\Users\USER\AppData\Local\Temp\SAS Temporary Files\_TD30544_HRB1L03886_\Prc2\adsl2.xpt
+200        proc contents data=xptin.adsl_xpt varnum;
+201        run;
+
+NOTE: “PROCEDURE CONTENTS”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+NOTE: PROCEDURE CONTENTS 已打印第 1 页。
+
+202        libname xptin clear;
+NOTE: 已取消对逻辑库引用名 XPTIN 的分配。
+203        
+204        quit;run;
+205        
+206        
+207        
+SAS 系统
+
+208        

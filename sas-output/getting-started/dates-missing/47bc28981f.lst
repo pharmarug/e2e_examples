@@ -1,0 +1,10 @@
+SAS 系统
+
+  USUBJID      LBTESTCD    VISITNUM    LBBLFL    base    LBSTRESN
+
+01-701-1015      ALB           1         Y        38        38
+01-701-1015      ALB           4                  38        39
+01-701-1015      ALB           5                  38        38
+01-701-1015      ALB           7                  38        37
+01-701-1015      ALB           8                  38        38
+01-701-1015      ALB           9                  38        38

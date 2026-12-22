@@ -1,0 +1,10 @@
+SAS 系统
+
+  USUBJID      paramcd    TRT01A                    startdt          adt    aval    cnsr    evntdesc            srcseq
+
+01-701-1015     OS        Placebo                 02JAN2014    02JUL2014     182      1     LAST KNOWN ALIVE       .
+01-701-1015     TTAE      Placebo                 02JAN2014    03JAN2014       2      0     FIRST TEAE             1
+01-701-1023     OS        Placebo                 05AUG2012    02SEP2012      29      1     LAST KNOWN ALIVE       .
+01-701-1023     TTAE      Placebo                 05AUG2012    07AUG2012       3      0     FIRST TEAE             1
+01-701-1028     OS        Xanomeline High Dose    19JUL2013    14JAN2014     180      1     LAST KNOWN ALIVE       .
+01-701-1028     TTAE      Xanomeline High Dose    19JUL2013    21JUL2013       3      0     FIRST TEAE             1

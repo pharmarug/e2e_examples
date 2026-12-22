@@ -1,0 +1,48 @@
+SAS 系统
+
+7039       
+7040       ods graphics / reset=index imagename="305ea983e5";
+7041       data adsl_base;
+7042         set sdtm.dm(keep=studyid usubjid subjid siteid arm armcd
+7043                          actarm actarmcd age ageu sex race ethnic
+7044                          country dthfl dthdtc rfstdtc rfendtc);
+7045         where not missing(arm) and arm ne 'Screen Failure';
+7046       run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 254 个观测
+      WHERE (not MISSING(arm)) and (arm not = 'Screen Failure');
+NOTE: 数据集 WORK.ADSL_BASE 有 254 个观测和 18 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+7047       
+7048       proc sql noprint;
+7049         select count(*) into :n_adsl trimmed from adsl_base;
+7050       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+7051       %put NOTE: ADSL subjects = &n_adsl;
+NOTE: ADSL subjects = 254
+7052       
+7053       proc sql;
+7054         select count(*) as n_adsl from adsl_base;
+7055       quit;
+NOTE: PROCEDURE SQL 已打印第 71 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+7056       
+7057       quit;run;
+7058       
+7059       
+7060       
+SAS 系统
+
+7061       

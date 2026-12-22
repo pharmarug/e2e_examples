@@ -1,0 +1,89 @@
+SAS 系统
+
+348        
+349        ods graphics / reset=index imagename="331201f0d5";
+350        data adae2;
+351          set adae1;
+352          length astdtf aendtf $1;
+353        
+354          /* ---- ASTDT: 插补到最早，但不早于 TRTSDT ---- */
+355          if length(aestdtc) >= 10 then
+356            astdt = input(substr(aestdtc, 1, 10), yymmdd10.);
+357          else if length(aestdtc) = 7 then do;
+358            astdt  = input(cats(aestdtc, '-01'), yymmdd10.);
+359            astdtf = 'D';
+360            /* 与首次给药同年同月：取 TRTSDT */
+361            if put(trtsdt, yymmd7.) = aestdtc then astdt = trtsdt;
+362          end;
+363          else if length(aestdtc) = 4 then do;
+364            astdt  = input(cats(aestdtc, '-01-01'), yymmdd10.);
+365            astdtf = 'M';
+366            if year(trtsdt) = input(aestdtc, 4.) then
+367              astdt = max(astdt, trtsdt);
+368          end;
+369        
+370          /* ---- AENDT: 插补到最晚，但不晚于 DTHDT / EOSDT ---- */
+371          if length(aeendtc) >= 10 then
+372            aendt = input(substr(aeendtc, 1, 10), yymmdd10.);
+373          else if length(aeendtc) = 7 then do;
+374            aendt  = intnx('month',
+375                           input(cats(aeendtc, '-01'), yymmdd10.), 0, 'e');
+376            aendtf = 'D';
+377          end;
+378          else if length(aeendtc) = 4 then do;
+379            aendt  = mdy(12, 31, input(aeendtc, 4.));
+380            aendtf = 'M';
+381          end;
+382          if not missing(aendt) and aendtf ne ' ' then
+383            aendt = min(aendt, dthdt, eosdt);
+384        
+385          /* ---- 持续时间（天）---- */
+386          if nmiss(astdt, aendt) = 0 then do;
+387            adurn = aendt - astdt + 1;
+388            aduru = 'DAYS';
+389          end;
+390          format astdt aendt date9.;
+391        run;
+
+NOTE: 从数据集 WORK.ADAE1. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE2 有 1191 个观测和 51 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.07 秒
+      CPU 时间          0.04 秒
+      
+
+392        
+393        /* 只看发生过插补的记录，与 R 的 filter(!is.na(ASTDTF) | !is.na(AENDTF)) 一致 */
+394        data adae_imp;
+395          set adae2;
+396          where not missing(astdtf) or not missing(aendtf);
+397        run;
+
+NOTE: 从数据集 WORK.ADAE2. 读取了 26 个观测
+      WHERE (not MISSING(astdtf)) or (not MISSING(aendtf));
+NOTE: 数据集 WORK.ADAE_IMP 有 26 个观测和 51 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+398        
+399        proc print data=adae_imp(obs=6) noobs;
+400          var usubjid aestdtc astdt astdtf aeendtc aendt aendtf adurn;
+401        run;
+
+NOTE: 从数据集 WORK.ADAE_IMP. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 3 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+402        
+403        quit;run;
+404        
+405        
+406        
+SAS 系统
+
+407        

@@ -1,0 +1,12 @@
+SAS 系统
+
+VISITNUM    VISIT                  avisitn     avisit        n
+
+   1.0      SCREENING 1               .                   3044
+   2.0      SCREENING 2               .                   2496
+   3.0      BASELINE                  0       Baseline    2783
+   3.1      UNSCHEDULED 3.1           .                     10
+   3.5      AMBUL ECG PLACEMENT       .                   2060
+   4.0      WEEK 2                    2       Week 2      2736
+   5.0      WEEK 4                    4       Week 4      2495
+   6.0      AMBUL ECG REMOVAL         .                   1890

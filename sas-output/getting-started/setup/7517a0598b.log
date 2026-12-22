@@ -1,0 +1,22 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="7517a0598b";
+171        /* autoexec.sas / setup.sas */
+172        %let root = study_abc123;
+173        /* [sas-run] RAW 库已由运行器定义 */
+174        /* [sas-run] SDTM 库已由运行器定义 */
+175        /* [sas-run] ADAM 库已由运行器定义 */
+176        
+177        options mautosource sasautos=("&root/macros" sasautos);
+178        
+179        %put &root/data/sdtm;
+study_abc123/data/sdtm
+180        
+181        quit;run;
+182        
+183        
+184        
+SAS 系统
+
+185        

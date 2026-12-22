@@ -1,0 +1,51 @@
+SAS 系统
+
+7401       
+7402       ods graphics / reset=index imagename="e692c28973";
+7403       data ex_ext;
+7404         set sdtm.ex;
+7405         /* 只保留有效剂量：活性药 >0 或 安慰剂 0 */
+7406         where exdose > 0 or
+7407               (exdose = 0 and index(upcase(extrt), 'PLACEBO') > 0);
+7408         /* ISO 8601 -> 数值日期时间；日期完整时时间补 00:00:00（标志 H） */
+7409         length exsttmf $1;
+7410         if length(exstdtc) >= 10 then do;
+7411           exstdt  = input(substr(exstdtc, 1, 10), yymmdd10.);
+7412           exstdtm = dhms(exstdt, 0, 0, 0);
+7413           exsttmf = 'H';
+7414         end;
+7415         if length(exendtc) >= 10 then do;
+7416           exendt  = input(substr(exendtc, 1, 10), yymmdd10.);
+7417           exendtm = dhms(exendt, 23, 59, 59);  /* R 侧 time_imputation="last" */
+7418         end;
+7419         format exstdt exendt date9. exstdtm e8601dt19.;
+7420       run;
+
+NOTE: 从数据集 SDTM.EX. 读取了 591 个观测
+      WHERE (exdose>0) or ((exdose=0) and (INDEX(UPCASE(extrt), 'PLACEBO')>0));
+NOTE: 数据集 WORK.EX_EXT 有 591 个观测和 22 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.04 秒
+      
+
+7421       
+7422       proc print data=ex_ext(obs=3) noobs;
+7423         var usubjid extrt exdose exstdtc exstdt exsttmf;
+7424       run;
+
+NOTE: 从数据集 WORK.EX_EXT. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 75 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.01 秒
+      
+
+7425       
+7426       quit;run;
+7427       
+7428       
+7429       
+SAS 系统
+
+7430       

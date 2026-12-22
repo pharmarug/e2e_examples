@@ -1,0 +1,10 @@
+SAS 系统
+
+  USUBJID      ARM                     ITT    SAFETY    EFFICACY    COMPLT24
+
+01-701-1015    Placebo                  Y       Y          Y           Y
+01-701-1023    Placebo                  Y       Y          Y
+01-701-1028    Xanomeline High Dose     Y       Y          Y           Y
+01-701-1033    Xanomeline Low Dose      Y       Y          Y
+01-701-1034    Xanomeline High Dose     Y       Y          Y           Y
+01-701-1047    Placebo                  Y       Y          Y

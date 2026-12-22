@@ -1,0 +1,186 @@
+SAS 系统
+
+1316       
+1317       ods graphics / reset=index imagename="bb1f2804d2";
+1318       /* 每个受试者的 0/1 指标 (全 Safety 人群, 无事件者为 0) */
+1319       proc sql noprint;
+1320         create table ev_fl as
+1321         select usubjid,
+1322                max(trtemfl = 'Y') as fl_teae,
+1323                max(trtemfl = 'Y' and aeser = 'Y') as fl_ser
+1324         from adam.adae
+1325         where saffl = 'Y'
+1326         group by usubjid;
+NOTE: 表 WORK.EV_FL 创建完成，有 225 行，3 列。
+
+1327       
+1328         create table subj_rd as
+1329         select a.trt01a, a.usubjid,
+1330                coalesce(e.fl_teae, 0) as fl_teae,
+1331                coalesce(e.fl_ser, 0)  as fl_ser
+1332         from adam.adsl a left join ev_fl e on a.usubjid = e.usubjid
+1333         where a.saffl = 'Y' and a.trt01a in ('Xanomeline High Dose' 'Placebo');
+NOTE: 表 WORK.SUBJ_RD 创建完成，有 158 行，4 列。
+
+1334       
+1335         select count(distinct usubjid) into :nrd trimmed
+1336         from subj_rd;
+1337       quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.08 秒
+      CPU 时间          0.09 秒
+      
+
+1338       
+1339       /* 两组比例差 (Wald 95% CI); 差异行 = 第一行(Placebo) - 第二行(High) */
+1340       ods exclude all;
+1341       proc freq data=subj_rd;
+1342         tables trt01a * fl_teae / riskdiff(cl=wald column=2);
+1343         ods output RiskDiffCol2 = rd_teae;
+1344       run;
+
+NOTE: 数据集 WORK.RD_TEAE 有 4 个观测和 9 个变量。
+NOTE: 从数据集 WORK.SUBJ_RD. 读取了 158 个观测
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+1345       proc freq data=subj_rd;
+1346         tables trt01a * fl_ser / riskdiff(cl=wald column=2);
+1347         ods output RiskDiffCol2 = rd_ser;
+1348       run;
+
+NOTE: 数据集 WORK.RD_SER 有 4 个观测和 9 个变量。
+NOTE: 从数据集 WORK.SUBJ_RD. 读取了 158 个观测
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+SAS 系统
+
+1349       ods exclude none;
+1350       
+1351       /* n (%): 三个治疗组 */
+1352       data rd_counts;
+1353         merge n_fl bign;
+1354         by trt01a;
+1355         length label $20 tsh $8 value $20;
+1356         if trt01a = 'Placebo' then tsh = 'PLACEBO';
+1357         else if trt01a = 'Xanomeline High Dose' then tsh = 'XAN_HIGH';
+1358         else tsh = 'XAN_LOW';
+1359         ord = 1; label = 'Any TEAE'; n = fl_teae;
+1360         if n = 0 then value = '0';
+1361         else value = strip(put(n, 3.)) || ' (' ||
+1362                      strip(put(n / bign * 100, 5.1)) || '%)';
+1363         output;
+1364         ord = 2; label = 'Any serious TEAE'; n = fl_ser;
+1365         if n = 0 then value = '0';
+1366         else value = strip(put(n, 3.)) || ' (' ||
+1367                      strip(put(n / bign * 100, 5.1)) || '%)';
+1368         output;
+1369         keep ord label tsh value;
+1370       run;
+
+NOTE: 从数据集 WORK.N_FL. 读取了 3 个观测
+NOTE: 从数据集 WORK.BIGN. 读取了 3 个观测
+NOTE: 数据集 WORK.RD_COUNTS 有 6 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1371       
+1372       /* 风险差列: 高剂量 - 安慰剂 (SAS 输出安慰剂 - 高剂量, 取负) */
+1373       data rd_diff;
+1374         set rd_teae(where=(Control = '1') in=t)
+1375             rd_ser(where=(Control = '1') in=s);
+1376         length label $20 tsh $8 value $20;
+1377         tsh = 'RD';
+1378         if t then do; ord = 1; label = 'Any TEAE';         end;
+1379         else do;      ord = 2; label = 'Any serious TEAE'; end;
+1380         value = strip(put(-Risk * 100, 5.1)) || ' (' ||
+1381                 strip(put(-UpperCL * 100, 5.1)) || ' - ' ||
+1382                 strip(put(-LowerCL * 100, 5.1)) || ')';
+1383         keep ord label tsh value;
+1384       run;
+
+NOTE: 从数据集 WORK.RD_TEAE. 读取了 1 个观测
+      WHERE Control='1';
+NOTE: 从数据集 WORK.RD_SER. 读取了 1 个观测
+      WHERE Control='1';
+NOTE: 数据集 WORK.RD_DIFF 有 2 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1385       
+1386       data rd_all;
+SAS 系统
+
+1387         set rd_counts rd_diff;
+1388       run;
+
+NOTE: 从数据集 WORK.RD_COUNTS. 读取了 6 个观测
+NOTE: 从数据集 WORK.RD_DIFF. 读取了 2 个观测
+NOTE: 数据集 WORK.RD_ALL 有 8 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1389       
+1390       proc sort data=rd_all; by ord label tsh; run;
+
+NOTE: 从数据集 WORK.RD_ALL. 读取了 8 个观测
+NOTE: 数据集 WORK.RD_ALL 有 8 个观测和 4 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1391       
+1392       proc transpose data=rd_all out=rd_w(drop=_name_);
+1393         by ord label;
+1394         id tsh;
+1395         var value;
+1396       run;
+
+NOTE: 从数据集 WORK.RD_ALL. 读取了 8 个观测
+NOTE: 数据集 WORK.RD_W 有 2 个观测和 6 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1397       
+1398       options ps=60 ls=200;
+1399       proc report data=rd_w nowd headline split='|';
+1400         column ord label PLACEBO XAN_HIGH XAN_LOW RD;
+1401         define ord      / order noprint;
+1402         define label    / display ' ' width=20;
+1403         define PLACEBO  / display "Placebo|(N=&n1)";
+1404         define XAN_HIGH / display "Xanomeline High Dose|(N=&n2)";
+1405         define XAN_LOW  / display "Xanomeline Low Dose|(N=&n3)";
+1406         define RD       / display "Risk Difference (%) (95% CI)|(N=&nrd)";
+1407       run;
+
+NOTE: 从数据集 WORK.RD_W. 读取了 2 个观测
+NOTE: PROCEDURE REPORT 已打印第 7 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+1408       
+1409       quit;run;
+1410       
+1411       
+SAS 系统
+
+1412       
+SAS 系统
+
+1413       

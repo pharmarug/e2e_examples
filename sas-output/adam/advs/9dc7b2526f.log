@@ -1,0 +1,40 @@
+SAS 系统
+
+378        
+379        ods graphics / reset=index imagename="9dc7b2526f";
+380        data advs2;
+381          set advs1;
+382          if length(vsdtc) >= 10 then
+383            adt = input(substr(vsdtc, 1, 10), yymmdd10.);
+384          if nmiss(adt, trtsdt) = 0 then
+385            ady = adt - trtsdt + (adt >= trtsdt);
+386          format adt date9.;
+387        run;
+
+NOTE: 从数据集 WORK.ADVS1. 读取了 29643 个观测
+NOTE: 数据集 WORK.ADVS2 有 29643 个观测和 36 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.10 秒
+      CPU 时间          0.10 秒
+      
+
+388        
+389        proc print data=advs2(obs=3) noobs;
+390          var usubjid visit vsdtc adt trtsdt ady;
+391        run;
+
+NOTE: 从数据集 WORK.ADVS2. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 3 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+392        
+393        quit;run;
+394        
+395        
+396        
+SAS 系统
+
+397        

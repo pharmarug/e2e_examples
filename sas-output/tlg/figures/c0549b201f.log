@@ -1,0 +1,83 @@
+SAS 系统
+
+5041       
+5042       ods graphics / reset=index imagename="c0549b201f";
+5043       /* 保存高分辨率图片: 对应 R 的 ggsave() */
+5044       ods listing gpath="&outdir." image_dpi=300;
+5045       ods graphics on / reset imagename='f_km_os'
+5046                         imagefmt=png width=10in height=7in;
+5047       proc sgplot data=km_plot;
+5048         step x=time y=survival / group=stratum;
+5049         xaxis label='Time (Days)';
+5050         yaxis label='Overall Survival Probability';
+5051       run;
+
+NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
+      实际时间          1.37 秒
+      CPU 时间          0.68 秒
+      
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\f_km_os.png 的图像输出。
+NOTE: 从数据集 WORK.KM_PLOT. 读取了 217 个观测
+
+5052       
+5053       /* 第二张图存为 PDF (对应 ggsave 的 .pdf) */
+5054       options orientation=landscape;
+5055       ods pdf file="&outdir./f_alt_box.pdf";
+NOTE: 正在将 ODS PDF 输出写入 DISK 目标“C:\Users\USER\sas2r\out\tlg\figures\f_alt_box.pdf”，打印机为“PDF”。
+5056       proc sgplot data=alt;
+5057         vbox aval / category=avisit group=trt01a
+5058                     groupdisplay=cluster;
+5059         xaxis label='Visit' discreteorder=data;
+5060         yaxis label='ALT (U/L)';
+5061       run;
+
+NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
+      实际时间          2.58 秒
+      CPU 时间          1.59 秒
+      
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\f_km_os1.png 的图像输出。
+NOTE: 从数据集 WORK.ALT. 读取了 1185 个观测
+
+5062       ods pdf close;
+NOTE: ODS PDF 打印了 1 页，位置: C:\Users\USER\sas2r\out\tlg\figures\f_alt_box.pdf。
+5063       
+5064       ods graphics off;
+5065       
+5066       /* 对应 R 的 file.exists() */
+5067       data chk;
+5068         length file $20;
+5069         file = 'f_km_os.png';
+5070         ok   = fileexist("&outdir./f_km_os.png");
+5071         output;
+5072         file = 'f_alt_box.pdf';
+5073         ok   = fileexist("&outdir./f_alt_box.pdf");
+5074         output;
+5075       run;
+
+NOTE: 数据集 WORK.CHK 有 2 个观测和 2 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+5076       
+5077       proc print data=chk label noobs;
+5078         var file ok;
+5079         label ok = 'exists';
+5080       run;
+
+NOTE: 从数据集 WORK.CHK. 读取了 2 个观测
+NOTE: PROCEDURE PRINT 已打印第 55 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+5081       
+5082       quit;run;
+5083       
+5084       
+5085       
+SAS 系统
+
+5086       

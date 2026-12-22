@@ -1,0 +1,26 @@
+SAS 系统
+
+1167       
+1168       ods graphics / reset=index imagename="c208a8934b";
+1169       proc means data=adam.adsl(where=(saffl='Y'))
+1170                  n mean std median min max maxdec=1 nway;
+1171         class sex arm;
+1172         var age;
+1173       run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: PROCEDURE MEANS 已打印第 11 页。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.06 秒
+      
+
+1174       
+1175       quit;run;
+1176       
+1177       
+1178       
+SAS 系统
+
+1179       

@@ -1,0 +1,439 @@
+SAS 系统
+
+747        
+748        ods graphics / reset=index imagename="a971e837d8";
+749        data teae;
+750          set adam.adae;
+751          where saffl = 'Y' and trtemfl = 'Y';
+752        run;
+
+NOTE: 从数据集 ADAM.ADAE. 读取了 1122 个观测
+      WHERE (saffl='Y') and (trtemfl='Y');
+NOTE: 数据集 WORK.TEAE 有 1122 个观测和 107 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+753        
+754        /* 三个治疗组 + Total 列: 每条记录复制一份归入 TOTAL */
+755        data teae_all;
+756          set teae;
+757          length trtcol $8;
+758          if trt01a = 'Placebo' then trtcol = 'PLACEBO';
+759          else if trt01a = 'Xanomeline High Dose' then trtcol = 'XAN_HIGH';
+760          else trtcol = 'XAN_LOW';
+761          output;
+762          trtcol = 'TOTAL';
+763          output;
+764        run;
+
+NOTE: 从数据集 WORK.TEAE. 读取了 1122 个观测
+NOTE: 数据集 WORK.TEAE_ALL 有 2244 个观测和 108 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+765        
+766        /* 分母: ADSL 各治疗组 + Total */
+767        data adsl_s;
+768          set adam.adsl;
+769          where saffl = 'Y';
+770          length trtcol $8;
+771          if trt01a = 'Placebo' then trtcol = 'PLACEBO';
+772          else if trt01a = 'Xanomeline High Dose' then trtcol = 'XAN_HIGH';
+773          else if trt01a = 'Xanomeline Low Dose' then trtcol = 'XAN_LOW';
+774          else return;
+775          output;
+776          trtcol = 'TOTAL';
+777          output;
+778        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.ADSL_S 有 508 个观测和 58 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+SAS 系统
+
+779        
+780        proc sql noprint;
+781          create table bign4 as
+782          select trtcol, count(distinct usubjid) as bign
+783          from adsl_s group by trtcol;
+NOTE: 表 WORK.BIGN4 创建完成，有 4 行，2 列。
+
+784        
+785          /* 总体: 至少一次 TEAE 的受试者数 */
+786          create table top_cnt as
+787          select trtcol, count(distinct usubjid) as n
+788          from teae_all group by trtcol;
+NOTE: 表 WORK.TOP_CNT 创建完成，有 4 行，2 列。
+
+789        
+790          /* SOC 层: 受试者数 + 事件数 */
+791          create table soc_cnt as
+792          select trtcol, aebodsys,
+793                 count(distinct usubjid) as nsubj,
+794                 count(*)                as nevt
+795          from teae_all group by trtcol, aebodsys;
+NOTE: 表 WORK.SOC_CNT 创建完成，有 83 行，4 列。
+
+796        
+797          /* PT 层: 受试者数 */
+798          create table pt_cnt as
+799          select trtcol, aebodsys, aedecod,
+800                 count(distinct usubjid) as n
+801          from teae_all group by trtcol, aebodsys, aedecod;
+NOTE: 表 WORK.PT_CNT 创建完成，有 584 行，4 列。
+
+802        
+803          /* 只保留任一组发生率 >= 5% 的 PT (不含 Total 列) */
+804          create table pt_keep as
+805          select p.aebodsys, p.aedecod
+806          from pt_cnt p join bign4 b on p.trtcol = b.trtcol
+807          where p.trtcol ne 'TOTAL'
+808          group by p.aebodsys, p.aedecod
+809          having max(p.n / b.bign) >= 0.05;
+NOTE: 表 WORK.PT_KEEP 创建完成，有 24 行，2 列。
+
+810        
+811          /* 至少保留一个 PT 的 SOC (同 R: 无 PT 的 SOC 整段剔除) */
+812          create table soc_keep as
+813          select distinct aebodsys from pt_keep;
+NOTE: 表 WORK.SOC_KEEP 创建完成，有 7 行，1 列。
+
+814        
+815          /* 排序分数: 各列受试者数之和 (降序) */
+816          create table soc_score as
+817          select aebodsys, sum(nsubj) as score
+818          from soc_cnt
+819          where aebodsys in (select aebodsys from soc_keep)
+820          group by aebodsys;
+NOTE: 表 WORK.SOC_SCORE 创建完成，有 7 行，2 列。
+
+821          create table pt_score as
+822          select aebodsys, aedecod, sum(n) as score
+SAS 系统
+
+823          from pt_cnt group by aebodsys, aedecod;
+NOTE: 表 WORK.PT_SCORE 创建完成，有 230 行，3 列。
+
+824        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.25 秒
+      CPU 时间          0.28 秒
+      
+
+825        
+826        /* SOC 排序 / PT 排序 (同 R 的 cont_n_allcols / score_occurrences) */
+827        proc sort data=soc_score; by descending score aebodsys; run;
+
+NOTE: 从数据集 WORK.SOC_SCORE. 读取了 7 个观测
+NOTE: 数据集 WORK.SOC_SCORE 有 7 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+828        data soc_rank;
+829          set soc_score;
+830          ord = _n_;
+831        run;
+
+NOTE: 从数据集 WORK.SOC_SCORE. 读取了 7 个观测
+NOTE: 数据集 WORK.SOC_RANK 有 7 个观测和 3 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+832        
+833        proc sort data=pt_score; by aebodsys descending score aedecod; run;
+
+NOTE: 从数据集 WORK.PT_SCORE. 读取了 230 个观测
+NOTE: 数据集 WORK.PT_SCORE 有 230 个观测和 3 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+834        proc sort data=soc_rank; by aebodsys; run;
+
+NOTE: 从数据集 WORK.SOC_RANK. 读取了 7 个观测
+NOTE: 数据集 WORK.SOC_RANK 有 7 个观测和 3 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+835        data pt_rank;
+836          merge pt_score soc_rank(keep=aebodsys ord);
+837          by aebodsys;
+838          if first.aebodsys then pto = 0;
+839          pto + 1;
+840        run;
+
+SAS 系统
+
+NOTE: 从数据集 WORK.PT_SCORE. 读取了 230 个观测
+NOTE: 从数据集 WORK.SOC_RANK. 读取了 7 个观测
+NOTE: 数据集 WORK.PT_RANK 有 230 个观测和 5 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+841        proc sort data=pt_rank; by aebodsys aedecod; run;
+
+NOTE: 从数据集 WORK.PT_RANK. 读取了 230 个观测
+NOTE: 数据集 WORK.PT_RANK 有 230 个观测和 5 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+842        
+843        /* 总体汇总行 */
+844        proc sort data=top_cnt; by trtcol; run;
+
+NOTE: 输入数据集已排序，故未进行排序。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+845        proc sort data=bign4;   by trtcol; run;
+
+NOTE: 输入数据集已排序，故未进行排序。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+846        data rep_top;
+847          merge top_cnt bign4;
+848          by trtcol;
+849          length label $60 value $20;
+850          ord = 0; sub = 0; pto = 0;
+851          label = 'Total number of subjects with at least one TEAE';
+852          value = strip(put(n, 3.)) || ' (' || strip(put(n / bign * 100, 5.1)) || '%)';
+853          keep ord sub pto label trtcol value;
+854        run;
+
+NOTE: 从数据集 WORK.TOP_CNT. 读取了 4 个观测
+NOTE: 从数据集 WORK.BIGN4. 读取了 4 个观测
+NOTE: 数据集 WORK.REP_TOP 有 4 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+855        
+856        /* SOC 标题行 + SOC 汇总行 */
+857        proc sql;
+858          create table soc_pct as
+859          select s.trtcol, s.aebodsys, s.nsubj, s.nevt,
+SAS 系统
+
+860                 b.bign, s.nsubj / b.bign * 100 as pct
+861          from soc_cnt s join bign4 b on s.trtcol = b.trtcol
+862          where s.aebodsys in (select aebodsys from soc_keep)
+863          order by s.aebodsys, s.trtcol;
+NOTE: 表 WORK.SOC_PCT 创建完成，有 28 行，6 列。
+
+864        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.06 秒
+      
+
+865        
+866        data rep_soc_hdr;
+867          set soc_rank;
+868          length label $60 value $20;
+869          sub = 0; pto = 0;
+870          label = aebodsys;
+871          value = '';
+872          do trtcol = 'PLACEBO', 'XAN_HIGH', 'XAN_LOW', 'TOTAL';
+873            output;
+874          end;
+875          keep ord sub pto label trtcol value;
+876        run;
+
+NOTE: 从数据集 WORK.SOC_RANK. 读取了 7 个观测
+NOTE: 数据集 WORK.REP_SOC_HDR 有 28 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+877        
+878        data rep_soc_u rep_soc_e;
+879          merge soc_pct(in=a) soc_rank(keep=aebodsys ord);
+880          by aebodsys;
+881          if a;
+882          length label $60 value $20;
+883          sub = 1; pto = 0;
+884          label = '  Total number of subjects with at least one TEAE';
+885          value = strip(put(nsubj, 3.)) || ' (' || strip(put(pct, 5.1)) || '%)';
+886          output rep_soc_u;
+887          sub = 2;
+888          label = '  Total number of TEAEs';
+889          value = strip(put(nevt, 3.));
+890          output rep_soc_e;
+891        run;
+
+NOTE: 从数据集 WORK.SOC_PCT. 读取了 28 个观测
+NOTE: 从数据集 WORK.SOC_RANK. 读取了 7 个观测
+NOTE: 数据集 WORK.REP_SOC_U 有 28 个观测和 11 个变量。
+NOTE: 数据集 WORK.REP_SOC_E 有 28 个观测和 11 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+892        
+SAS 系统
+
+893        /* PT 行 */
+894        proc sql;
+895          create table pt_rows as
+896          select p.trtcol, p.aebodsys, p.aedecod, p.n, b.bign,
+897                 p.n / b.bign * 100 as pct
+898          from pt_cnt p
+899               join bign4   b on p.trtcol = b.trtcol
+900               join pt_keep k on p.aebodsys = k.aebodsys and p.aedecod = k.aedecod
+901          order by p.aebodsys, p.aedecod, p.trtcol;
+NOTE: 表 WORK.PT_ROWS 创建完成，有 92 行，6 列。
+
+902        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+903        
+904        data rep_pt;
+905          merge pt_rows(in=a) pt_rank;
+906          by aebodsys aedecod;
+907          if a;
+908          length label $60 value $20;
+909          sub = 3;
+910          label = '  ' || aedecod;
+911          if n = 0 then value = '0';
+912          else do;
+913            /* R 的百分比按 0.5 取偶舍入 (6.25 -> 6.2); SAS PUT 为四舍五入, 单独修正 */
+914            x  = pct * 10;
+915            rx = round(x);
+916            if abs(x - int(x) - 0.5) < 1e-9 and mod(int(x), 2) = 0 then rx = int(x);
+917            value = strip(put(n, 3.)) || ' (' || strip(put(rx / 10, 5.1)) || '%)';
+918          end;
+919          keep ord sub pto label trtcol value;
+920        run;
+
+NOTE: 从数据集 WORK.PT_ROWS. 读取了 92 个观测
+NOTE: 从数据集 WORK.PT_RANK. 读取了 230 个观测
+NOTE: 数据集 WORK.REP_PT 有 92 个观测和 6 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+921        
+922        /* 拼接、转置 TRT 为列 */
+923        data final_soc;
+924          set rep_top rep_soc_hdr rep_soc_u rep_soc_e rep_pt;
+925        run;
+
+NOTE: 从数据集 WORK.REP_TOP. 读取了 4 个观测
+NOTE: 从数据集 WORK.REP_SOC_HDR. 读取了 28 个观测
+NOTE: 从数据集 WORK.REP_SOC_U. 读取了 28 个观测
+NOTE: 从数据集 WORK.REP_SOC_E. 读取了 28 个观测
+NOTE: 从数据集 WORK.REP_PT. 读取了 92 个观测
+NOTE: 数据集 WORK.FINAL_SOC 有 180 个观测和 11 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+SAS 系统
+
+      CPU 时间          0.01 秒
+      
+
+926        
+927        proc sort data=final_soc; by ord sub pto label trtcol; run;
+
+NOTE: 从数据集 WORK.FINAL_SOC. 读取了 180 个观测
+NOTE: 数据集 WORK.FINAL_SOC 有 180 个观测和 11 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+928        
+929        proc transpose data=final_soc out=soc_w(drop=_name_);
+930          by ord sub pto label;
+931          id trtcol;
+932          var value;
+933        run;
+
+NOTE: 从数据集 WORK.FINAL_SOC. 读取了 180 个观测
+NOTE: 数据集 WORK.SOC_W 有 46 个观测和 9 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.03 秒
+      
+
+934        
+935        /* 列标题用 ADSL 大 N */
+936        proc sql noprint;
+937          select bign into :npl trimmed from bign4 where trtcol = 'PLACEBO';
+938          select bign into :nxh trimmed from bign4 where trtcol = 'XAN_HIGH';
+939          select bign into :nxl trimmed from bign4 where trtcol = 'XAN_LOW';
+940          select bign into :ntt trimmed from bign4 where trtcol = 'TOTAL';
+941        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+942        
+943        options ps=60 ls=200;
+944        title1 'Table 14.3.2';
+945        title2 'TEAEs by System Organ Class and Preferred Term';
+946        title3 '(Preferred Terms with incidence >= 5% in any group)';
+947        footnote1 'Source: ADAE; Safety Population';
+948        proc report data=soc_w nowd headline split='|';
+949          column ord sub pto label PLACEBO XAN_HIGH XAN_LOW TOTAL;
+950          define ord      / order noprint;
+951          define sub      / order noprint;
+952          define pto      / order noprint;
+953          define label    / display 'System Organ Class|  Dictionary-Derived Term'
+954                            width=55;
+955          define PLACEBO  / display "Placebo|(N=&npl)";
+956          define XAN_HIGH / display "Xanomeline High Dose|(N=&nxh)";
+957          define XAN_LOW  / display "Xanomeline Low Dose|(N=&nxl)";
+958          define TOTAL    / display "Total|(N=&ntt)";
+959        run;
+SAS 系统
+
+
+NOTE: 从数据集 WORK.SOC_W. 读取了 46 个观测
+NOTE: PROCEDURE REPORT 已打印第 5 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+960        title; footnote;
+961        
+962        quit;run;
+963        
+964        
+965        
+SAS 系统
+
+966        

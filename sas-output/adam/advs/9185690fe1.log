@@ -1,0 +1,60 @@
+SAS 系统
+
+169        
+170        ods graphics / reset=index imagename="9185690fe1";
+171        data param_lookup;
+172          length vstestcd paramcd $8 param $40;
+173          infile datalines dlm='|';
+174          input vstestcd $ paramcd $ param $ paramn;
+175        datalines;
+
+NOTE: 数据集 WORK.PARAM_LOOKUP 有 6 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+182        ;
+183        run;
+184        
+185        proc sql;
+186          create table advs1 as
+187          select v.*, s.trtsdt, s.trtedt, s.trt01p, s.trt01a,
+188                 p.paramcd, p.param, p.paramn,
+189                 v.vsstresn as aval,
+190                 v.vstpt    as atpt length=40,
+191                 v.vstptnum as atptn
+192          from sdtm.vs as v
+193               left join adam.adsl as s
+194                 on v.studyid = s.studyid and v.usubjid = s.usubjid
+195               left join param_lookup as p
+196                 on v.vstestcd = p.vstestcd
+197          order by usubjid, paramn, vsdtc;
+NOTE: 表 WORK.ADVS1 创建完成，有 29643 行，34 列。
+
+198        quit;
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.27 秒
+      CPU 时间          0.28 秒
+      
+
+199        
+200        proc freq data=advs1;
+201          tables paramn*paramcd*param / list missing nocum nopercent;
+202        run;
+
+NOTE: 从数据集 WORK.ADVS1. 读取了 29643 个观测
+NOTE: PROCEDURE FREQ 已打印第 1 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.06 秒
+      CPU 时间          0.06 秒
+      
+
+203        
+204        quit;run;
+205        
+206        
+207        
+SAS 系统
+
+208        

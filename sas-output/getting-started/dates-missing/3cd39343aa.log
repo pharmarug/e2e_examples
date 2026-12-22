@@ -1,0 +1,43 @@
+SAS 系统
+
+768        
+769        ods graphics / reset=index imagename="3cd39343aa";
+770        data ex_dtm;
+771          set sdtm.ex;
+772          length _dtc $19;
+773          /* 只有日期时补 T00:00:00；有 HH:MM 时补 :00 */
+774          if length(exstdtc) = 10 then _dtc = cats(exstdtc, 'T00:00:00');
+775          else if length(exstdtc) = 16 then _dtc = cats(exstdtc, ':00');
+776          else _dtc = exstdtc;
+777          exstdtm = input(_dtc, ?? e8601dt19.);
+778          format exstdtm e8601dt19.;
+779          drop _dtc;
+780        run;
+
+NOTE: 从数据集 SDTM.EX. 读取了 591 个观测
+NOTE: 数据集 WORK.EX_DTM 有 591 个观测和 18 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+781        
+782        proc print data=ex_dtm(obs=3) noobs;
+783          var usubjid exstdtc exstdtm;
+784        run;
+
+NOTE: 从数据集 WORK.EX_DTM. 读取了 3 个观测
+NOTE: PROCEDURE PRINT 已打印第 7 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.00 秒
+      
+
+785        
+786        quit;run;
+787        
+788        
+789        
+SAS 系统
+
+790        

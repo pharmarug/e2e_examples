@@ -1,0 +1,39 @@
+SAS 系统
+
+597        
+598        ods graphics / reset=index imagename="8b6415150a";
+599        data adae3;
+600          set adae2;
+601          if nmiss(astdt, trtsdt) = 0 then
+602            astdy = astdt - trtsdt + (astdt >= trtsdt);
+603          if nmiss(aendt, trtsdt) = 0 then
+604            aendy = aendt - trtsdt + (aendt >= trtsdt);
+605        run;
+
+NOTE: 从数据集 WORK.ADAE2. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE3 有 1191 个观测和 53 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+606        
+607        proc print data=adae3(obs=6) noobs;
+608          var usubjid trtsdt astdt astdy aendt aendy;
+609        run;
+
+NOTE: 从数据集 WORK.ADAE3. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+610        
+611        quit;run;
+612        
+613        
+614        
+SAS 系统
+
+615        

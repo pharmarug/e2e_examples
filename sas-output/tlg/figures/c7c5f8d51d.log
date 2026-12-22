@@ -1,0 +1,47 @@
+SAS 系统
+
+4738       
+4739       ods graphics / reset=index imagename="c7c5f8d51d";
+4740       ods graphics / width=8in height=4in;
+4741       
+4742       data alt;
+4743         set adam.adlb;
+4744         where saffl = 'Y' and paramcd = 'ALT' and missing(dtype)
+4745               and avisit in ('Baseline' 'Week 2' 'Week 4' 'Week 8'
+4746                              'Week 12' 'Week 24');
+4747       run;
+
+NOTE: 从数据集 ADAM.ADLB. 读取了 1185 个观测
+      WHERE (saffl='Y') and (paramcd='ALT') and MISSING(dtype) and avisit in ('Baseline', 'Week 12', 'Week 2', 'Week 24', 'Week 4', 
+      'Week 8');
+NOTE: 数据集 WORK.ALT 有 1185 个观测和 115 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.18 秒
+      CPU 时间          0.09 秒
+      
+
+4748       
+4749       title 'Alanine Aminotransferase by Visit';
+4750       proc sgplot data=alt;
+4751         vbox aval / category=avisit group=trt01a
+4752                     groupdisplay=cluster;
+4753         xaxis label='Visit' discreteorder=data;
+4754         yaxis label='ALT (U/L)';
+4755       run;
+
+NOTE: “PROCEDURE SGPLOT”所用时间（总处理时间）:
+      实际时间          0.57 秒
+      CPU 时间          0.15 秒
+      
+NOTE: 列出写入 C:\Users\USER\sas2r\out\tlg\figures\c7c5f8d51d.png 的图像输出。
+NOTE: 从数据集 WORK.ALT. 读取了 1185 个观测
+
+4756       title;
+4757       
+4758       quit;run;
+4759       
+4760       
+4761       
+SAS 系统
+
+4762       

@@ -66,10 +66,16 @@ data adtte_os;
     srcvar   = 'LSTALVDT';
   end;
 
+  if nmiss(adt, startdt) = 0 and adt < startdt then adt = startdt;
+
   if nmiss(adt, startdt) = 0 then aval = adt - startdt + 1;
   format startdt adt date9.;
   keep studyid usubjid paramcd param startdt adt aval cnsr
        evntdesc srcdom srcvar;
+run;
+
+proc freq data=adtte_os;
+  tables paramcd*cnsr*evntdesc / list missing nocum nopercent;
 run;
 ```
 
@@ -170,7 +176,19 @@ data adtte_ttae;
     adt = tewindt; cnsr = 1; evntdesc = 'END OF TEAE WINDOW';
     srcdom = 'ADSL'; srcvar = 'TRTEDT'; srcseq = .;
   end;
+
+  /* admiral 语义：早于 STARTDT 的事件/删失日期截断到 STARTDT */
+  if nmiss(adt, startdt) = 0 and adt < startdt then adt = startdt;
   format startdt adt date9.;
+run;
+
+/* R 侧 adtte 在此已包含 OS + TTAE，这里同样合并后再计数 */
+data adtte2_all;
+  set adtte_os adtte_ttae;
+run;
+
+proc freq data=adtte2_all;
+  tables paramcd*cnsr*evntdesc / list missing nocum nopercent;
 run;
 ```
 
@@ -237,12 +255,17 @@ run;
 
 proc sort data=adtte; by studyid usubjid paramcd; run;
 
-data adam.adtte;
+/* ADAM 库在运行环境是只读的，成品留在 WORK */
+data adtte;
   merge adtte(in=a)
         adam.adsl(keep=studyid usubjid trt01p trt01a age sex
                        race saffl);
   by studyid usubjid;
   if a;
+run;
+
+proc print data=adtte(obs=6) noobs;
+  var usubjid paramcd trt01a startdt adt aval cnsr evntdesc srcseq;
 run;
 ```
 
@@ -273,15 +296,24 @@ adtte %>%
 
 ::: {.sas-r}
 ```sas
-proc freq data=adam.adtte;
-  tables paramcd*cnsr / nocol nopercent;
-run;
+proc sql;
+  select paramcd,
+         count(*) as n,
+         sum(cnsr = 0) as events,
+         sum(cnsr = 1) as censored,
+         sum(adt < startdt) as bad_dates
+  from adtte
+  group by paramcd
+  order by paramcd;
+quit;
 
-proc lifetest data=adam.adtte(where=(paramcd = 'TTAE'))
+ods select censoredsummary quartiles;
+proc lifetest data=adtte(where=(paramcd = 'TTAE'))
               plots=none;
   time aval * cnsr(1);
   strata trt01a;
 run;
+ods select all;
 ```
 
 ```{r}

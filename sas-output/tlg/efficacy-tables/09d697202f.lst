@@ -1,0 +1,60 @@
+Table 14.2.5
+Time to Event Analysis - Overall Survival
+
+                                                 Placebo                         Xanomeline Low Dose             Xanomeline High Dose
+                                                 (N=86)                          (N=84)                          (N=84)
+  ---------------------------------------------------------------------------------------------------------------------------------------------
+  Patients with event (%)                        2 (2.3%)                        1 (1.2%)                        0
+  Time to Event (Days)
+    Median                                       NA                              NA                              NA
+      95% CI                                     NA                              NA                              NA
+    25% and 75%-ile                              NA                              NA                              NA
+    Range                                        1.0 to 211.0 {1}                7.0 to 213.0 {1}                1.0 to 200.0 {1}
+  Unstratified Analysis
+    p-value (log-rank)                                                           0.7896                          0.2437
+    Hazard Ratio                                                                 0.72                            <0.01
+      95% CI                                                                     (0.06, 8.17)                    (0.00, Inf)
+  90 Days
+    Patients remaining at risk                   68                              45                              40
+    Event Free Rate (%)                          98.82                           98.25                           100.00
+    95% CI                                       (96.53, 100.00)                 (94.84, 100.00)                 (100.00, 100.00)
+    Difference in Event Free Rate                                                -0.58                           1.18
+      95% CI                                                                     (-4.69, 3.53)                   (-1.12, 3.47)
+      p-value (Z-test)                                                           0.7827                          0.3144
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{1} - Censored observations: range minimum & maximum

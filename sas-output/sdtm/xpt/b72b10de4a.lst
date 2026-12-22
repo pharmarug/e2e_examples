@@ -1,0 +1,16 @@
+_TYPE_     _OBS_      USUBJID      TRT01A                  AGE    SEX    SAFFL
+
+BASE         1      01-701-1015    Placebo                  63     F       Y
+COMPARE      1      01-701-1015    Placebo                  64     F       Y
+BASE         2      01-701-1023    Placebo                  64     M       Y
+COMPARE      2      01-701-1023    Placebo                  64     F       Y
+BASE         3      01-701-1028    Xanomeline High Dose     71     M       Y
+
+  USUBJID
+
+01-701-1028
+
+dataset           n
+-------------------
+only_base         1
+only_comp         0

@@ -1,0 +1,40 @@
+SAS 系统
+
+FREQ 过程
+
+   Description of Planned Arm
+
+ARM                       频数
+--------------------------------
+Placebo                       86
+Screen Failure                52
+Xanomeline High Dose          84
+Xanomeline Low Dose           84
+
+
+SEX-ARM表
+
+SEX(Sex)     ARM(Description of Planned Arm)
+
+频数    |Placebo |Screen F|Xanomeli|Xanomeli|   合计
+        |        |ailure  |ne High |ne Low D|
+        |        |        |Dose    |ose     |
+--------+--------+--------+--------+--------+
+F       |     53 |     36 |     40 |     50 |    179
+--------+--------+--------+--------+--------+
+M       |     33 |     16 |     44 |     34 |    127
+--------+--------+--------+--------+--------+
+合计          86       52       84       84      306
+
+SAS 系统
+
+观测    ARM                     SEX    COUNT
+
+  1     Placebo                  F       53
+  2     Placebo                  M       33
+  3     Screen Failure           F       36
+  4     Screen Failure           M       16
+  5     Xanomeline High Dose     F       40
+  6     Xanomeline High Dose     M       44
+  7     Xanomeline Low Dose      F       50
+  8     Xanomeline Low Dose      M       34

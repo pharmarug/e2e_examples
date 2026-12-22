@@ -1,0 +1,73 @@
+SAS 系统
+
+2877       
+2878       ods graphics / reset=index imagename="1c3c4d8818";
+2879       /* 在 AE 中但不在 DM 中的受试者 */
+2880       proc sort data=sdtm.ae out=ae; by usubjid; run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
+NOTE: 数据集 WORK.AE 有 1191 个观测和 35 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+2881       proc sort data=sdtm.dm out=dm(keep=usubjid arm); by usubjid; run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM 有 306 个观测和 2 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+2882       
+2883       data orphan_ae  /* 应为 0 条 */
+2884            no_ae;     /* 无 AE 的受试者 */
+2885         merge ae(in=a) dm(in=b);
+2886         by usubjid;
+2887         if a and not b then output orphan_ae;
+2888         if b and not a then output no_ae;
+2889       run;
+
+NOTE: 从数据集 WORK.AE. 读取了 1191 个观测
+NOTE: 从数据集 WORK.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.ORPHAN_AE 有 0 个观测和 36 个变量。
+NOTE: 数据集 WORK.NO_AE 有 81 个观测和 36 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.03 秒
+      
+
+2890       
+2891       proc sql;
+2892         select 'orphan_ae' as dataset, count(*) as n from orphan_ae
+2893         union all
+2894         select 'no_ae', count(*) from no_ae;
+2895       quit;
+NOTE: PROCEDURE SQL 已打印第 27 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+2896       
+2897       proc freq data=no_ae;
+2898         tables arm / nocum nopercent;
+2899       run;
+
+NOTE: 从数据集 WORK.NO_AE. 读取了 81 个观测
+NOTE: PROCEDURE FREQ 已打印第 28 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+2900       
+2901       quit;run;
+2902       
+2903       
+2904       
+SAS 系统
+
+2905       

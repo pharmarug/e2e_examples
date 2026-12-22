@@ -1,0 +1,53 @@
+SAS 系统
+
+1285       
+1286       ods graphics / reset=index imagename="8a44588035";
+1287       proc sort data=sdtm.lb out=lb;
+1288         by usubjid lbtestcd visitnum;
+1289       run;
+
+NOTE: 从数据集 SDTM.LB. 读取了 59580 个观测
+NOTE: 数据集 WORK.LB 有 59580 个观测和 23 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+1290       
+1291       data lb_locf;
+1292         set lb;
+1293         by usubjid lbtestcd;
+1294         retain _last;
+1295         if first.lbtestcd then _last = .;
+1296         if not missing(lbstresn) then _last = lbstresn;
+1297         else lbstresn = _last;            /* LOCF */
+1298         drop _last;
+1299       run;
+
+NOTE: 从数据集 WORK.LB. 读取了 59580 个观测
+NOTE: 数据集 WORK.LB_LOCF 有 59580 个观测和 23 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.03 秒
+      
+
+1300       
+1301       proc sql;
+1302         select 'before' as when, nmiss(lbstresn) as n_miss from lb
+1303         union all
+1304         select 'after', nmiss(lbstresn) from lb_locf;
+1305       quit;
+NOTE: PROCEDURE SQL 已打印第 15 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1306       
+1307       quit;run;
+1308       
+1309       
+1310       
+SAS 系统
+
+1311       

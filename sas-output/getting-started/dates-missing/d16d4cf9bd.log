@@ -1,0 +1,63 @@
+SAS 系统
+
+571        
+572        ods graphics / reset=index imagename="d16d4cf9bd";
+573        data adae;
+574          set ae_dates;
+575          length astdtf $1;
+576          astdt = aestdt;
+577          if      length(aestdtc) = 7 then astdtf = 'D';
+578          else if length(aestdtc) = 4 then astdtf = 'M';
+579          format astdt date9.;
+580        run;
+
+NOTE: 从数据集 WORK.AE_DATES. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE 有 1191 个观测和 39 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+581        
+582        data adae_imp;
+583          set adae;
+584          where not missing(astdtf);
+585          if _n_ = 1 then do;
+586            dcl hash h();
+587            h.definekey('aestdtc', 'astdt', 'astdtf');
+588            h.definedone();
+589          end;
+590          if h.check() ne 0 then do;
+591            h.add();
+592            output;
+593          end;
+594        run;
+
+NOTE: 从数据集 WORK.ADAE. 读取了 26 个观测
+      WHERE not MISSING(astdtf);
+NOTE: 数据集 WORK.ADAE_IMP 有 18 个观测和 39 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+595        
+596        proc print data=adae_imp(obs=6) noobs;
+597          var aestdtc astdt astdtf;
+598        run;
+
+NOTE: 从数据集 WORK.ADAE_IMP. 读取了 6 个观测
+NOTE: PROCEDURE PRINT 已打印第 5 页。
+NOTE: “PROCEDURE PRINT”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+599        
+600        quit;run;
+601        
+602        
+603        
+SAS 系统
+
+604        

@@ -1,0 +1,11 @@
+adlb 行数 (nrow(adlb))
+
+    rows
+--------
+   83652
+
+TRT01A                   n            mean
+
+Placebo                 86        17.48837
+Xanomeline High Dose    72        19.05556
+Xanomeline Low Dose     96        18.05208

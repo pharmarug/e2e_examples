@@ -1,0 +1,35 @@
+SAS 系统
+
+742        
+743        ods graphics / reset=index imagename="404c7418e8";
+744        proc freq data=sdtm.dm;
+745          tables armcd*arm / list missing nocum nopercent;
+746        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: PROCEDURE FREQ 已打印第 7 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.05 秒
+      CPU 时间          0.04 秒
+      
+
+747        
+748        proc freq data=sdtm.ae;
+749          tables aeser / missing nocum nopercent;
+750        run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 1191 个观测
+NOTE: PROCEDURE FREQ 已打印第 8 页。
+NOTE: “PROCEDURE FREQ”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+751        
+752        quit;run;
+753        
+754        
+755        
+SAS 系统
+
+756        

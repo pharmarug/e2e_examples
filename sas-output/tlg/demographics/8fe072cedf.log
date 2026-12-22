@@ -1,0 +1,88 @@
+SAS 系统
+
+326        
+327        ods graphics / reset=index imagename="8fe072cedf";
+328        proc means data=adam.adsl(where=(saffl='Y')) nway noprint;
+329          class arm;
+330          var age;
+331          output out=stat n=n mean=mean std=sd;
+332        run;
+
+NOTE: 从数据集 ADAM.ADSL. 读取了 254 个观测
+      WHERE saffl='Y';
+NOTE: 数据集 WORK.STAT 有 3 个观测和 6 个变量。
+NOTE: “PROCEDURE MEANS”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+333        
+334        /* 每个统计量占一行，转置成宽表后输出（与 R 的行列布局一致） */
+335        data stat2;
+336          set stat;
+337          length armshort $8 stat $10 value $20;
+338          armshort = ifc(arm = 'Placebo', 'PLACEBO',
+339                      ifc(arm = 'Xanomeline High Dose', 'XAN_HIGH', 'XAN_LOW'));
+340          ord = 1; stat = 'n';
+341          value = strip(put(n, 3.));                                           output;
+342          ord = 2; stat = 'Mean (SD)';
+343          value = strip(put(mean, 5.1)) || ' (' || strip(put(sd, 5.2)) || ')'; output;
+344          keep ord stat value armshort;
+345        run;
+
+NOTE: 从数据集 WORK.STAT. 读取了 3 个观测
+NOTE: 数据集 WORK.STAT2 有 6 个观测和 4 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.04 秒
+      
+
+346        
+347        proc sort data=stat2; by ord armshort; run;
+
+NOTE: 从数据集 WORK.STAT2. 读取了 6 个观测
+NOTE: 数据集 WORK.STAT2 有 6 个观测和 4 个变量。
+NOTE: “PROCEDURE SORT”所用时间（总处理时间）:
+      实际时间          0.02 秒
+      CPU 时间          0.01 秒
+      
+
+348        
+349        proc transpose data=stat2 out=statw(drop=_name_);
+350          by ord stat;
+351          id armshort;
+352          var value;
+353        run;
+
+NOTE: 从数据集 WORK.STAT2. 读取了 6 个观测
+NOTE: 数据集 WORK.STATW 有 2 个观测和 5 个变量。
+NOTE: “PROCEDURE TRANSPOSE”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.04 秒
+      
+
+354        
+355        proc report data=statw nowd headline;
+356          column ord stat PLACEBO XAN_HIGH XAN_LOW;
+357          define ord      / order noprint;
+358          define stat     / display ' ';
+359          define PLACEBO  / display 'Placebo';
+360          define XAN_HIGH / display 'Xanomeline High Dose';
+361          define XAN_LOW  / display 'Xanomeline Low Dose';
+362        run;
+
+NOTE: 从数据集 WORK.STATW. 读取了 2 个观测
+NOTE: PROCEDURE REPORT 已打印第 3 页。
+NOTE: “PROCEDURE REPORT”所用时间（总处理时间）:
+      实际时间          0.03 秒
+      CPU 时间          0.01 秒
+      
+
+363        
+364        quit;run;
+365        
+366        
+367        
+SAS 系统
+
+368        

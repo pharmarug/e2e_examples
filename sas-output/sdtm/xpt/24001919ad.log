@@ -1,0 +1,37 @@
+SAS 系统
+
+525        
+526        ods graphics / reset=index imagename="24001919ad";
+527        data dm2;
+528          set sdtm.dm;
+529          label AGEGR1 = 'Pooled Age Group 1';
+530          AGEGR1 = ifc(age < 65, '<65', '>=65');
+531        run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 306 个观测
+NOTE: 数据集 WORK.DM2 有 306 个观测和 29 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+532        
+533        proc sql;
+534          select memname, name, label
+535          from dictionary.columns
+536          where libname = 'WORK' and memname = 'DM2' and name = 'AGEGR1';
+537        quit;
+NOTE: PROCEDURE SQL 已打印第 9 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.00 秒
+      CPU 时间          0.01 秒
+      
+
+538        
+539        quit;run;
+540        
+541        
+542        
+SAS 系统
+
+543        

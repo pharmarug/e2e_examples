@@ -1,0 +1,38 @@
+SAS 系统
+
+764        
+765        ods graphics / reset=index imagename="a34e391d52";
+766        data adae4;
+767          set adae3;
+768          length trtemfl $1;
+769          if not missing(astdt) and not missing(trtsdt) and
+770             trtsdt <= astdt <= trtedt + 30 then trtemfl = 'Y';
+771        run;
+
+NOTE: 从数据集 WORK.ADAE3. 读取了 1191 个观测
+NOTE: 数据集 WORK.ADAE4 有 1191 个观测和 54 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+772        
+773        proc sql;
+774          select 'Y' as trtemfl, count(*) as n from adae4 where trtemfl = 'Y'
+775          union all
+776          select 'NA', count(*) from adae4 where missing(trtemfl);
+777        quit;
+NOTE: PROCEDURE SQL 已打印第 7 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.04 秒
+      CPU 时间          0.03 秒
+      
+
+778        
+779        quit;run;
+780        
+781        
+782        
+SAS 系统
+
+783        

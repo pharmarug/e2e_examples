@@ -1,0 +1,56 @@
+SAS 系统
+
+1440       
+1441       ods graphics / reset=index imagename="73a7b79fb5";
+1442       data itt;   set sdtm.dm; where arm ne 'Screen Failure'; run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 254 个观测
+      WHERE arm not = 'Screen Failure';
+NOTE: 数据集 WORK.ITT 有 254 个观测和 28 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1443       data arms;  set sdtm.dm; where armcd in ('Pbo' 'Xan_Hi'); run;
+
+NOTE: 从数据集 SDTM.DM. 读取了 170 个观测
+      WHERE armcd in ('Pbo', 'Xan_Hi');
+NOTE: 数据集 WORK.ARMS 有 170 个观测和 28 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1444       data sae;   set sdtm.ae; where aeser = 'Y'; run;
+
+NOTE: 从数据集 SDTM.AE. 读取了 3 个观测
+      WHERE aeser='Y';
+NOTE: 数据集 WORK.SAE 有 3 个观测和 35 个变量。
+NOTE: “DATA 语句”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.00 秒
+      
+
+1445       
+1446       proc sql;
+1447         select 'itt'  as dataset, count(*) as n from itt
+1448         union all
+1449         select 'arms', count(*) from arms
+1450         union all
+1451         select 'sae',  count(*) from sae;
+1452       quit;
+NOTE: PROCEDURE SQL 已打印第 11 页。
+NOTE: “PROCEDURE SQL”所用时间（总处理时间）:
+      实际时间          0.01 秒
+      CPU 时间          0.01 秒
+      
+
+1453       
+1454       quit;run;
+1455       
+1456       
+1457       
+SAS 系统
+
+1458       

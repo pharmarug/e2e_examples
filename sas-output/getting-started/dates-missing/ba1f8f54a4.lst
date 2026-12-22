@@ -1,0 +1,16 @@
+SAS 系统
+
+MEANS PROCEDURE
+
+分析变量: LBSTRESN Numeric Result/Finding in Standard Units
+
+ 数目    缺失值个数            均值
+-----------------------------------
+58700           880      45.0147837
+-----------------------------------
+
+SAS 系统
+
+    nobs
+--------
+   58700

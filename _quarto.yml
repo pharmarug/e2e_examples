@@ -87,6 +87,9 @@ format:
   html:
     theme:
       light: [cosmo, assets/styles.scss]
+    grid:
+      body-width: 900px
+      margin-width: 224px
     toc: true
     toc-depth: 3
     toc-title: 本页目录

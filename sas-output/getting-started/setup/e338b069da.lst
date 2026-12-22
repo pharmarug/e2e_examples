@@ -1,0 +1,14 @@
+SAS 系统
+
+FREQ 过程
+
+trt01p                  agegr1      频数
+------------------------------------------
+Placebo                 <65             14
+Placebo                 >=65            72
+Screen Failure          <65              9
+Screen Failure          >=65            43
+Xanomeline High Dose    <65             11
+Xanomeline High Dose    >=65            73
+Xanomeline Low Dose     <65              8
+Xanomeline Low Dose     >=65            76
