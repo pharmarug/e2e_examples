@@ -1,11 +1,11 @@
 ---
-title: "rtables 入门 —— R 的 PROC REPORT"
+title: "rtables 入门 —— 与 PROC REPORT 对照"
 subtitle: "Day 15 · basic_table / split_cols_by / analyze / build_table · 人口学特征表 Table 14.1.1"
 ---
 
 ## 学习目标
 
-第三周进入 R Pilot Study 中最核心的部分 —— 用 NEST 系统的 **rtables / tern / rlistings** 产出达到 CSR 级别质量的 TFL。这也是 SAS 程序员最关注的对标领域。
+第三周进入临床报告中最核心的部分 —— TFL 产出。本页把 SAS `PROC REPORT` 与 NEST 的 **rtables / tern / rlistings** 并排放在一起，用两套代码产出同一张 CSR 级别的表格。
 
 今天理解 rtables 的**分层表格模型**，并用 `tern::analyze_vars()` 做出经典的人口学特征表 Table 14.1.1。
 
@@ -116,7 +116,7 @@ basic_table() %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 rtables 的 **layout + build_table** 模式比 SAS PROC REPORT 更模块化：layout 只描述结构，不绑定数据。一旦定义好 layout，可以原样应用到 ITT、Safety、亚组等不同数据集 —— 相当于把 PROC REPORT 写成了一个可复用的宏，却不需要任何宏变量。
 :::
 
@@ -292,9 +292,9 @@ tbl_dm
 :::
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 实现说明
 
-- 原教程把 `AGE`、`SEX`、`RACE` 放在同一个 `analyze_vars()` 中并只给 `.stats = c("n", "mean_sd", "count_fraction")`，这本身可以运行（tern 会按变量类型自动选择适用的统计量），但为了得到 CSR 式的排版，推荐把连续变量和分类变量分成两次调用，分别控制统计量、标签和格式。
+- 把 `AGE`、`SEX`、`RACE` 放在同一个 `analyze_vars()` 中、只给 `.stats = c("n", "mean_sd", "count_fraction")` 也可以运行（tern 会按变量类型自动选择适用的统计量），但为了得到 CSR 式的排版，推荐把连续变量和分类变量分成两次调用，分别控制统计量、标签和格式。
 - 分类变量在 tern 中应为 **factor**。字符型变量会被自动转换并给出提示；生产代码中推荐先调用 `df_explicit_na()`，它会把字符变量转为 factor，并把 `NA` 显式化为 `"<Missing>"` 水平（类似 SAS 中 `PROC FREQ ... / MISSING`）。
 - 列总数 `(N=xx)` 用 `basic_table(show_colcounts = TRUE)` 控制，合计列用 `add_overall_col()`，二者都不需要 SAS 中那种额外的 `OUTPUT` 复制记录或宏变量拼接列标题。
 - `count_fraction` 的默认格式在百分比为整数时会显示 `221 (87%)`；CSR 通常要求固定 1 位小数，可指定 `.formats = c(count_fraction = format_count_fraction_fixed_dp)`，效果等同 SAS 的 `put(pct, 5.1)`。

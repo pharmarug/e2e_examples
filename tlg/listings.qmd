@@ -116,16 +116,16 @@ print(head(lsting, 12))
 :::
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 注意事项
 
-- **顺序问题**：原教程先调用 `as_listing()`，再对 `ae_listing_data` 设置 `var_labels()`。R 是“值语义”，listing 对象在创建时已经复制了数据，之后修改原数据框的标签不会影响已创建的 listing，列标题仍是变量名。必须**先**设置 `var_labels()`，**再**调用 `as_listing()`（或直接对 listing 对象设置 `var_labels(lsting) <- ...`）。
+- **顺序问题**：如果先调用 `as_listing()`，再对 `ae_listing_data` 设置 `var_labels()`，标签不会生效。R 是“值语义”，listing 对象在创建时已经复制了数据，之后修改原数据框的标签不会影响已创建的 listing，列标题仍是变量名。必须**先**设置 `var_labels()`，**再**调用 `as_listing()`（或直接对 listing 对象设置 `var_labels(lsting) <- ...`）。
 - pharmaverseadam 的 ADAE 中，原始字符日期是 `AESTDTC` / `AEENDTC`，分析日期是 `ASTDT` / `AENDT`（Date 型）。这里用 `format()` 转为 `yyyy-mm-dd`，等同 SAS 的 `put(astdt, yymmdd10.)`；缺失值通过 `fmt_config(na_str = "")` 显示为空白，而不是 `NA`。
-- 原教程使用 `AEREL`；ADaM 中的分析变量为 `AREL`。
+- 相关性使用 ADaM 分析变量 `AREL`，而不是 SDTM 的 `AEREL`。
 - `key_cols` 同时也是默认的排序变量（`sort_cols = key_cols`），所以 `arrange()` 仅用于确定 key 内部的记录顺序。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `key_cols` = PROC REPORT 的 `ORDER` + `ID`：重复值只显示一次，并且在分页（含横向分页）时自动在每一页重复。`AEBODSYS` 虽然留在数据里，但不在 `disp_cols` 中，就不会显示 —— 相当于 `DEFINE aebodsys / NOPRINT`。
 :::
 

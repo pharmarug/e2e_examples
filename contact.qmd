@@ -1,10 +1,10 @@
 ---
 title: "联系我们"
-subtitle: "Contact"
-toc: false
+subtitle: "Contact · 贡献指南 Contributing"
+toc: true
 ---
 
-对本站内容有问题、发现错误，或者想参与贡献，欢迎联系我们，也可以在 [GitHub](https://github.com/pharmarug) 上提 issue 或 pull request。
+对本站内容有问题、发现错误，或者想参与贡献，欢迎联系我们，也可以在 [GitHub](https://github.com/pharmarug/e2e_examples) 上提 issue 或 pull request。
 
 ## 联系人 Contacts
 
@@ -13,6 +13,47 @@ toc: false
 | Joe Zhu | [joe.zhu@roche.com](mailto:joe.zhu@roche.com) |
 | Anna Zhang | [na.zhang.nz56@hengrui.com](mailto:na.zhang.nz56@hengrui.com) |
 | Bing He | [bing.he@hengrui.com](mailto:bing.he@hengrui.com) |
+
+## 贡献指南 Contributing
+
+本站是一个开放的社区项目，**非常欢迎大家贡献更多 SAS ⇄ R 的等价案例**。无论你更熟悉 SAS 还是 R，都可以参与：
+
+- 补充一个新的端到端案例（例如新的 ADaM 数据集、新的表格或图形）；
+- 为已有案例补上缺少的 SAS 或 R 实现，或者给出另一种等价写法；
+- 指出 SAS 与 R 输出不一致的地方，或者解释差异的原因；
+- 修正错别字、过时的函数用法或不准确的描述。
+
+### 贡献方式
+
+1. **提 issue**：在 [GitHub Issues](https://github.com/pharmarug/e2e_examples/issues) 中描述问题或你想补充的案例。不确定怎么改也没关系，先提出来一起讨论。
+2. **提 pull request**：fork 仓库，在新分支上修改，然后提交 PR。我们会尽快 review。
+3. **不熟悉 GitHub？** 直接发邮件给上面任何一位联系人，附上你的代码或想法即可。
+
+### 编写案例的约定
+
+- **一个任务，两套代码**：把 SAS 代码块和 R 代码块放在同一个 `::: {.sas-r}` 区块中，网站会自动生成「并排对比 / SAS / R」标签页：
+
+  ````markdown
+  ::: {.sas-r}
+  ```sas
+  proc freq data=sdtm.dm;
+    tables arm;
+  run;
+  ```
+
+  ```{{r}}
+  dm %>% count(ARM)
+  ```
+  :::
+  ````
+
+- **两边做同一件事**：SAS 和 R 代码应完成相同的任务、使用相同的数据（`pharmaversesdtm` / `pharmaverseadam` 示例数据），输出尽量可以一一对照。如果两边结果有差异（例如分位数算法、四舍五入规则不同），请在正文中说明原因。
+- **中立的表述**：本站把 SAS 和 R 视为可以互相对应的两种选择，请避免「替代」「迁移」这类单向的说法，多用「对应」「等价」「对照」。
+- **代码要能运行**：R 代码会在渲染网站时真实执行；无法在本站运行的代码（需要外部文件、未安装的包等）请设 `#| eval: false` 并在正文中说明。
+- **保持简洁**：每行代码尽量不超过 70 个字符，打印的输出尽量短（`head()`、计数表等）。
+- **提示框**：SAS 与 R 的关键异同可以写在 `::: {.callout-tip}` 中，标题用 `## SAS ⇄ R 对照提示`。
+
+更详细的写作规范见仓库中的 [CONTRIBUTING.md](https://github.com/pharmarug/e2e_examples/blob/main/CONTRIBUTING.md)。提交贡献即表示你同意你的贡献按本站的 Apache License 2.0 许可发布。
 
 ## 版权与许可 Copyright & License
 

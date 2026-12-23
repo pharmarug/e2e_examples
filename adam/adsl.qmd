@@ -28,7 +28,7 @@ lb <- convert_blanks_to_na(pharmaversesdtm::lb)
 ```
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `haven::read_sas()` 读入的 SAS 字符缺失值是空字符串 `""`，而 admiral 的函数都按 R 的 `NA` 来判断缺失。所以拿到 SDTM 后第一件事就是 `convert_blanks_to_na()`，相当于把 SAS 的 `' '` 统一成「真正的缺失」。
 :::
 
@@ -70,7 +70,7 @@ nrow(adsl)
 
 ## Step 3: 治疗变量 TRT01P / TRT01A / TRT01PN / TRT01AN
 
-计划治疗取自 `ARM`，**实际治疗应取自 `ACTARM`**（原教程简化为 `TRT01A = ARM`）。数值版本用 `case_when()` 对应 SAS 的 `IF-THEN-ELSE` 或 `SELECT-WHEN`。
+计划治疗取自 `ARM`，**实际治疗应取自 `ACTARM`**（不能简单地写成 `TRT01A = ARM`）。数值版本用 `case_when()` 对应 SAS 的 `IF-THEN-ELSE` 或 `SELECT-WHEN`。
 
 ::: {.sas-r}
 ```sas
@@ -119,13 +119,13 @@ adsl %>% count(TRT01PN, TRT01P, TRT01AN, TRT01A)
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 把重复的 `case_when()` 写成一个小函数（如 `trt_n()`），作用与 SAS 的 `PROC FORMAT` + `INPUT()` 一样：一处定义，多处复用。
 :::
 
 ## Step 4: 治疗起止日期 TRTSDT / TRTEDT 和 TRTDURD
 
-原教程用 `RFSTDTC` / `RFENDTC` 直接转换治疗日期。但 ADaM 规范中 `TRTSDT` / `TRTEDT` 应来自**暴露数据 EX**：首次有效给药（`EXDOSE > 0`，或安慰剂 `EXDOSE = 0`）的开始日期，和最后一次给药的结束日期。admiral 的 ADSL 模板（`admiral::use_ad_template("adsl")`）正是这样做的。
+治疗日期不宜直接由 `RFSTDTC` / `RFENDTC` 转换。ADaM 规范中 `TRTSDT` / `TRTEDT` 应来自**暴露数据 EX**：首次有效给药（`EXDOSE > 0`，或安慰剂 `EXDOSE = 0`）的开始日期，和最后一次给药的结束日期。admiral 的 ADSL 模板（`admiral::use_ad_template("adsl")`）正是这样做的。
 
 ### 4.1 把 EX 的 --DTC 转成日期时间
 
@@ -239,8 +239,8 @@ adsl %>% select(USUBJID, TRT01A, TRTSDT, TRTEDT, TRTDURD) %>% head()
 :::
 
 ::: {.callout-note}
-## 与原教程的差异
-原教程 `derive_vars_dt(new_vars_prefix = "TRTS", dtc = RFSTDTC)` 可以运行，但 `RFSTDTC` 是「受试者参考开始日期」，不一定等于首次给药日期（例如随机后未给药的受试者）。这里改为按 admiral 官方 ADSL 模板从 EX 推导。另外 `derive_var_trtdurd()` 需要 `TRTSDT` / `TRTEDT` 都存在才会计算。
+## 实现说明
+`derive_vars_dt(new_vars_prefix = "TRTS", dtc = RFSTDTC)` 虽然可以运行，但 `RFSTDTC` 是「受试者参考开始日期」，不一定等于首次给药日期（例如随机后未给药的受试者）。因此这里按 admiral 官方 ADSL 模板从 EX 推导。另外 `derive_var_trtdurd()` 需要 `TRTSDT` / `TRTEDT` 都存在才会计算。
 :::
 
 ## Step 5: 人口学分组变量 AGEGR1 / AGEGR1N / RACEN
@@ -295,7 +295,7 @@ adsl %>% count(RACEN, RACE)
 
 ## Step 6: 分析人群标志 ITTFL / SAFFL
 
-原教程写的是 `ITTFL = if_else(!is.na(ARM), "Y", "N")`、`SAFFL = if_else(!is.na(TRTSDT), "Y", "N")`。更贴近实际 SAP 的写法是：
+最简单的写法是 `ITTFL = if_else(!is.na(ARM), "Y", "N")`、`SAFFL = if_else(!is.na(TRTSDT), "Y", "N")`。更贴近实际 SAP 的写法是：
 
 - **ITTFL**：DS 中存在随机化记录（`DSDECOD == "RANDOMIZED"`）；
 - **SAFFL**：EX 中至少有一次有效给药。
@@ -392,7 +392,7 @@ adsl %>%
 
 ### 7.2 LSTALVDT：多个来源中最晚的日期
 
-LSTALVDT 取 AE 开始/结束日期、LB 采样日期、末次给药日期中**最晚**的一个。admiral 1.x 中原教程使用的 `derive_var_extreme_dt()` + `dt_source()` 已被弃用（deprecated），现在统一使用 `derive_vars_extreme_event()` + `event()`。
+LSTALVDT 取 AE 开始/结束日期、LB 采样日期、末次给药日期中**最晚**的一个。admiral 1.x 中，早期常用的 `derive_var_extreme_dt()` + `dt_source()` 已被弃用（deprecated），现在统一使用 `derive_vars_extreme_event()` + `event()`。
 
 在 SAS 里，典型做法是把所有候选日期 `SET` 成一个长表，再 `PROC SQL ... max()` 或 `PROC SORT` + `LAST.`。
 
@@ -488,8 +488,8 @@ adsl %>% select(USUBJID, TRTEDT, DTHDT, LSTALVDT) %>% head()
 :::
 
 ::: {.callout-note}
-## 原教程代码的 API 更新
-原教程的写法
+## API 说明（admiral 1.x）
+较早版本的 admiral 中的写法
 
 ```r
 derive_var_extreme_dt(new_var = LSTALVDT, ..., source = list(dt_source(...)))
@@ -499,7 +499,7 @@ derive_var_extreme_dt(new_var = LSTALVDT, ..., source = list(dt_source(...)))
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 admiral 的 `derive_var*()` / `derive_vars*()` 函数族就像 SAS 的 ADaM 宏，但每一步都透明可控：参数就是宏参数，`filter_add` 就是 `WHERE=`，`order` + `mode` 就是 `PROC SORT` + `FIRST./LAST.`，而且不用担心宏变量作用域和中间数据集的命名冲突。
 :::
 

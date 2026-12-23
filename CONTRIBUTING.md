@@ -1,7 +1,9 @@
 # Authoring conventions for this site
 
-Quarto website comparing SAS and R (pharmaverse / NEST) for clinical programming,
-based on the tutorial 《SAS2R临床试验实战教程》 (PDF in repo root).
+Quarto website showing equivalent SAS and R (pharmaverse / NEST) code for clinical
+programming tasks.
+Tone: present SAS and R as equivalent options in a hybrid workflow, not as a
+one-way migration (avoid wording like "替代", "迁移", "R 版的 XX").
 
 ## SAS vs R comparison blocks
 
@@ -33,7 +35,7 @@ Rules:
 - Keep code lines ≤ ~70 characters so the two columns don't need much scrolling.
 - Use R-only blocks (no `.sas-r`) for setup chunks and for things with no SAS counterpart.
 - Prose in Simplified Chinese (like the tutorial); code comments may be Chinese or English.
-- "SAS 程序员提示" → `::: {.callout-tip}` with `## SAS 程序员提示` heading.
+- SAS/R comparison tips → `::: {.callout-tip}` with `## SAS ⇄ R 对照提示` heading.
 - Each page ends with `## 练习任务` (the tutorial's exercises).
 - Page front matter: `title:` (Chinese) and `subtitle:` ("Day N · ...").
 

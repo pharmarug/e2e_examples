@@ -66,7 +66,7 @@ dm2 %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 R 的 `Date` 类型内部也是「距某天的天数」（R 以 1970-01-01 为 0，SAS 以 1960-01-01 为 0），所以两个日期相减直接得到天数。区别是 R 的日期**自带格式**，打印时总显示为 `YYYY-MM-DD`，不需要 `FORMAT` 语句；要显示 `DATE9.` 风格用 `format(RFSTDT, "%d%b%Y")`。筛败受试者的 `RFSTDTC` 为空，`ymd()` 得到 `NA`，`TRTDURD` 也就自动是 `NA`，与 SAS 缺失值传播一致。
 :::
 
@@ -256,8 +256,8 @@ tibble(
 ```
 
 ::: {.callout-tip}
-## SAS 程序员提示
-admiral 的日期填补函数是对 SAS 宏 `%impute_date` 的完美替代，且参数更清晰。`date_imputation` 除了 `"first"` / `"mid"` / `"last"`，还可以给出固定值如 `"06-15"`；`min_dates` / `max_dates` 可以保证填补后的日期不早于首次给药日、不晚于数据截止日。
+## SAS ⇄ R 对照提示
+admiral 的日期填补函数对应 SAS 中常见的 `%impute_date` 类宏，参数都显式写在函数调用里。`date_imputation` 除了 `"first"` / `"mid"` / `"last"`，还可以给出固定值如 `"06-15"`；`min_dates` / `max_dates` 可以保证填补后的日期不早于首次给药日、不晚于数据截止日。
 :::
 
 ## 缺失值处理
@@ -298,7 +298,7 @@ mean(lb$LBSTRESN, na.rm = TRUE)
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 中数值缺失值比任何数都小，`if x < 0` 会把缺失值也选进来；R 中 `NA < 0` 的结果是 `NA`，`filter()` 会**丢弃**结果为 `NA` 的行。两者行为正好相反，从 SAS 迁移逻辑时要特别注意。
 :::
 
@@ -418,7 +418,7 @@ lb_bocf %>%
 :::
 
 ::: {.callout-note}
-原教程写的是 `BASE = LBSTRESN[LBBLFL == "Y"]`。SDTM 中非基线记录的 `LBBLFL` 是 `NA`，`LBBLFL == "Y"` 会产生 `NA` 下标，而且当某组没有（或有多条）基线记录时，返回值长度与组的行数不符，`mutate()` 会直接报错。用 `which()` 去掉 `NA`，再用 `first()` 保证每组只取一个值（无基线时为 `NA`）。在 ADaM 中，基线通常用 `admiral::derive_var_base()` 推导，见 ADaM 章节。
+常见写法 `BASE = LBSTRESN[LBBLFL == "Y"]` 有问题：SDTM 中非基线记录的 `LBBLFL` 是 `NA`，`LBBLFL == "Y"` 会产生 `NA` 下标，而且当某组没有（或有多条）基线记录时，返回值长度与组的行数不符，`mutate()` 会直接报错。用 `which()` 去掉 `NA`，再用 `first()` 保证每组只取一个值（无基线时为 `NA`）。在 ADaM 中，基线通常用 `admiral::derive_var_base()` 推导，见 ADaM 章节。
 :::
 
 ## 练习任务

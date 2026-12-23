@@ -33,7 +33,7 @@ sdtm <- list(dm = dm, ae = ae, ex = ex, lb = lb, vs = vs,
 ```
 
 ::: {.callout-note}
-原教程还加载了 `data("qs")`。当前版本的 `pharmaversesdtm` 中没有 CDISC Pilot 的 QS 域（只有其他示例研究的 `qs_metabolic`、`qs_ophtha`），所以这里不加载。另外，包内数据集可以直接用 `pharmaversesdtm::dm` 访问，不必再调用 `data()`。
+这里没有加载 QS 域：当前版本的 `pharmaversesdtm` 中没有 CDISC Pilot 的 QS 域（只有其他示例研究的 `qs_metabolic`、`qs_ophtha`）。另外，包内数据集可以直接用 `pharmaversesdtm::dm` 访问，不必再调用 `data()`。
 :::
 
 ### 各域行数与变量数
@@ -164,7 +164,7 @@ dm %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 的字符缺失值就是空格；R 中字符缺失可能是 `NA`，也可能是空字符串 `""`。`pharmaversesdtm` 的数据用 `NA`，而 `haven::read_xpt()` 读入的 SAS 数据集中字符缺失是 `""`。因此检查时写成 `is.na(x) | x %in% ""` 最稳妥；ADaM 开发前也常用 `admiral::convert_blanks_to_na()` 统一处理。
 :::
 
@@ -323,11 +323,11 @@ attr(ae_full$AETRTEM, "label")   # QLABEL 成为变量标签
 :::
 
 ::: {.callout-note}
-原教程使用 `admiral::derive_vars_suppqual(suppdm)`。该函数在 admiral 早期版本中已被弃用并移除，**admiral 1.5 中不存在**，调用会报错 *could not find function*。pharmaverse 现在的标准做法是 `metatools::combine_supp(dataset, supp)`。如果不想引入 metatools，也可以手写 `pivot_wider()` + `left_join()`，见 [数据合并与重塑](../getting-started/merge-reshape.qmd#合并-suppqual)。
+较早的资料中常用 `admiral::derive_vars_suppqual(suppdm)`，该函数在 admiral 早期版本中已被弃用并移除，**admiral 1.5 中不存在**，调用会报错 *could not find function*。pharmaverse 现在的标准做法是 `metatools::combine_supp(dataset, supp)`。如果不想引入 metatools，也可以手写 `pivot_wider()` + `left_join()`，见 [数据合并与重塑](../getting-started/merge-reshape.qmd#合并-suppqual)。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 转置 SUPPAE 时要先把字符型的 `IDVARVAL` 转成数值才能和 `AESEQ` 合并；`combine_supp()` 内部完成了这一步类型转换，并且在 SUPP 中出现父域不存在的记录时会报错提示，相当于自带了一道 QC。
 :::
 

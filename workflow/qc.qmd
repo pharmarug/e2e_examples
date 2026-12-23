@@ -1,6 +1,6 @@
 ---
 title: "QC 验证与工作流整合"
-subtitle: "Day 22–28 · 双人编程 QC · testthat · 日志 · Quarto 报告 · targets · 性能 · Git · SAS 与 R 共存"
+subtitle: "Day 22–28 · 双人编程 QC · testthat · 日志 · Quarto 报告 · targets · 性能 · Git · SAS 与 R 混合工作模式"
 ---
 
 ## 学习目标
@@ -28,7 +28,7 @@ adsl <- pharmaverseadam::adsl
 
 ### 1. 数据集比对：PROC COMPARE vs diffdf
 
-`diffdf` 是 pharmaverse 推荐的 `PROC COMPARE` 替代品（本环境未安装，以下代码不执行）：
+`diffdf` 是 pharmaverse 推荐的、与 `PROC COMPARE` 对应的数据集比对工具（本环境未安装，以下代码不执行）：
 
 ::: {.sas-r sas-output="none"}
 ```sas
@@ -210,10 +210,10 @@ test_that("QC AGEGR1 matches production", {
 ```
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 注意事项
 
-- 原教程检查 `ITTFL`，但 pharmaverseadam 的 ADSL 没有 `ITTFL`；这里改用 `SAFFL`。
-- 原教程 `expect_equal(nrow(adsl), 254)` 会失败：pharmaverseadam 的 ADSL 含 52 例筛选失败者，共 306 行；254 是**安全性人群**的人数。
+- pharmaverseadam 的 ADSL 没有 `ITTFL`，所以这里检查 `SAFFL`。
+- `expect_equal(nrow(adsl), 254)` 会失败：pharmaverseadam 的 ADSL 含 52 例筛选失败者，共 306 行；254 是**安全性人群**的人数。
 - 生产项目中，测试应放在 `tests/testthat/test-adsl.R` 中，用 `testthat::test_dir("tests/testthat")` 批量运行并输出报告（类似 SAS 的批量 LOG 检查）。
 :::
 
@@ -307,7 +307,7 @@ data.frame(
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 在 R 项目中用 **renv**（`renv::init()` / `renv::snapshot()`）把所有包的版本锁定在 `renv.lock` 文件中，相当于把 SAS 的版本 + 宏库版本一起“冻结”。复核时 `renv::restore()` 即可重建完全相同的环境。
 :::
 
@@ -433,7 +433,7 @@ list(
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 targets 自动检测哪些步骤的输入（数据、代码、参数）变了，只重跑受影响的下游部分 —— 比 SAS 的 `%include` 批处理高效得多，也避免了“忘了重跑某个程序”的问题。
 :::
 
@@ -523,7 +523,7 @@ options fullstimer;
 big_data <- data.table::fread("large_clinical_data.csv")
 
 # 2. 内存管理
-lobstr::obj_size(adsl)   # 对象大小 (原教程的 pryr 已不再维护)
+lobstr::obj_size(adsl)   # 对象大小 (pryr 已不再维护, 改用 lobstr)
 rm(temp_data); gc()      # 删除对象 + 垃圾回收
 
 # 3. 并行: future + furrr
@@ -539,7 +539,7 @@ system.time(source("programs/adam/adae.R"))
 :::
 
 ::: {.callout-note}
-原教程使用的 `pryr::object_size()` 已被 `lobstr::obj_size()` 取代；本环境未安装 furrr，且示例依赖项目文件，所以这一段不执行。对于常见的临床数据规模（几万到几十万行），dplyr 已经足够快；只有在百万行以上的数据（如 ADLB、可穿戴设备数据）上，data.table / dtplyr / arrow 才有明显优势。
+`pryr::object_size()` 已被 `lobstr::obj_size()` 取代；本环境未安装 furrr，且示例依赖项目文件，所以这一段不执行。对于常见的临床数据规模（几万到几十万行），dplyr 已经足够快；只有在百万行以上的数据（如 ADLB、可穿戴设备数据）上，data.table / dtplyr / arrow 才有明显优势。
 :::
 
 ## Day 27 · Git 版本控制 —— 临床编程协作
@@ -599,9 +599,9 @@ git tag -a v1.0-dbl -m "Database lock"
 5. 合并到 `develop`；
 6. 数据库锁定时合并到 `main` 并打 tag。
 
-## Day 28 · SAS 与 R 共存策略
+## Day 28 · SAS 与 R 混合工作模式
 
-现实中的 R Pilot Study 通常是 **SAS + R 混合**。
+现实中的临床项目越来越多地采用 **SAS + R 混合（hybrid）** 模式：同一个项目里，不同环节可以用不同的工具，两边的产出互相验证。下面几种组合方式都很常见，选哪一种取决于团队的经验、已有的标准程序和项目要求。
 
 ### 策略 1：R 读取 SAS 产出的数据
 
@@ -682,13 +682,18 @@ diffdf(sas_adsl, r_adsl, keys = "USUBJID")
 - **缺失值排序**：SAS 中缺失值小于任何数值，R 中 `NA` 排在最后。
 :::
 
-### 策略 3：渐进式迁移
+### 策略 3：按环节灵活组合
 
-| 阶段 | SDTM | ADaM | TFL | 说明 |
+SDTM、ADaM、TFL 每个环节都可以独立选择工具，常见的组合例如：
+
+| 组合 | SDTM | ADaM | TFL | 适用场景 |
 |---|---|---|---|---|
-| Phase 1 | SAS | SAS | **R** | 用 R 做 TFL 或 TFL 的 QC，风险最低 |
-| Phase 2 | SAS | **R** | **R** | admiral 推导 ADaM，SAS 双编程验证 |
-| Phase 3 | **R** | **R** | **R** | 全 R 流程（sdtm.oak / admiral / NEST） |
+| A | SAS | SAS | **R** | 沿用 SAS 数据流程，用 R 做 TFL 或 TFL 的 QC |
+| B | SAS | **R** | **R** | admiral 推导 ADaM，SAS 双编程验证 |
+| C | **R** | **R** | **R** | 全 R 流程（sdtm.oak / admiral / NEST） |
+| D | **R** | SAS | SAS | R 做原始数据处理或 SDTM，沿用已有的 SAS 分析宏 |
+
+这些组合没有先后之分，也不必最终走向某一端；同一家公司的不同项目可以选择不同的组合。本站的各个案例就是为了让两边的代码可以互相对照，降低在不同组合之间切换的成本。
 
 ### R 提交 FDA 的现状
 
@@ -699,9 +704,9 @@ R Consortium **R Submissions Working Group** 的试点进展：
 - **Pilot 3**：使用 R（admiral 等）生成 ADaM 数据集并提交，多组织协作完成；
 - **Pilot 4**：探索 WebAssembly（webR / Shinylive）与容器技术，让审评方无需安装 R 即可运行提交的应用。
 
-FDA 已明确声明不要求使用特定的统计软件，R 可以用于监管提交（需要对所用软件做好验证与文档记录）。这意味着 R 在临床试验中的应用已经从试点走向生产，你现在学习的技能正是行业未来的方向。
+FDA 已明确声明不要求使用特定的统计软件，R 可以用于监管提交（需要对所用软件做好验证与文档记录）。这意味着 R 和 SAS 一样，都可以用于生产和提交。同时掌握两套写法，能让团队在工具选择上更灵活。
 
-各主题的 SAS ↔ R 对照汇总见 [核心速查表](cheatsheet.qmd)。
+各主题的 SAS ⇄ R 对照汇总见 [核心速查表](cheatsheet.qmd)。
 
 ## 练习任务
 
@@ -736,4 +741,4 @@ FDA 已明确声明不要求使用特定的统计软件，R 可以用于监管�
 **Day 28 · 共存**
 
 14. 用 `haven::read_xpt()` 读入一个 SAS 产出的数据集，与 R 推导的版本做交叉验证。
-15. 为你的团队制定一份 SAS → R 的分阶段迁移路线图。
+15. 为你的团队设计一份 SAS / R 混合工作方案：哪些环节用哪种工具、两边的产出如何交叉验证。

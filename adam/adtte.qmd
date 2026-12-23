@@ -121,10 +121,10 @@ adtte %>% count(PARAMCD, CNSR, EVNTDESC)
 :::
 
 ::: {.callout-note}
-## 与原教程的差异
-1. 原教程在 `set_values_to` 中写了 `CNSR = 0` / `CNSR = 1`。在 admiral 1.x 中这是多余的：`event_source()` 自动设置 `CNSR = 0`，`censor_source()` 通过 `censor` 参数（默认 1）设置删失值。需要区分多种删失原因时，可用 `censor = 2`、`censor = 3` …。
-2. 原教程直接把全部 ADSL 传给 `dataset_adsl`。`pharmaverseadam::adsl` 包含 52 名筛选失败者（`TRTSDT` 缺失），这里先筛选安全性人群 `SAFFL == "Y"`。
-3. `derive_param_tte()` 只生成 `STARTDT` / `ADT` / `CNSR`，**不会生成 `AVAL`**——原教程漏了这一步，需用 `derive_vars_duration()` 计算（见 Step 3）。
+## 实现说明
+1. 在 admiral 1.x 中，无需在 `set_values_to` 中写 `CNSR = 0` / `CNSR = 1`：`event_source()` 自动设置 `CNSR = 0`，`censor_source()` 通过 `censor` 参数（默认 1）设置删失值。需要区分多种删失原因时，可用 `censor = 2`、`censor = 3` …。
+2. 不要直接把全部 ADSL 传给 `dataset_adsl`：`pharmaverseadam::adsl` 包含 52 名筛选失败者（`TRTSDT` 缺失），因此这里先筛选安全性人群 `SAFFL == "Y"`。
+3. `derive_param_tte()` 只生成 `STARTDT` / `ADT` / `CNSR`，**不会生成 `AVAL`**，需另外用 `derive_vars_duration()` 计算（见 Step 3）。
 :::
 
 ::: {.callout-tip}
@@ -238,7 +238,7 @@ adtte %>% count(PARAMCD, CNSR, EVNTDESC)
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `derive_param_tte()` 的第一个参数 `dataset` 传入已有的 ADTTE 时，新参数会**追加**在后面（相当于 SAS 的 `SET adtte_os adtte_ttae;`）。真正的 PFS 写法完全一样，只是 `event_conditions` 里放两个事件源：`list(progression_event, death_event)`（如肿瘤评估 ADRS 中的 `PD` 和 ADSL 中的死亡），函数会自动取最早的事件——不再需要 SAS 里一长串 `IF ... ELSE IF` 比较多个日期的逻辑。肿瘤终点可参考 `admiralonco` 包。
 :::
 
@@ -337,7 +337,7 @@ summary(fit)$table[, c("records", "events", "median")]
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 admiral 的 `event_source()` / `censor_source()` 对标 SAS 中定义 OS/PFS 的宏逻辑，代码更清晰可读。注意 ADaM 的 `CNSR = 1` 表示删失，而 R `survival::Surv(time, event)` 的第二个参数是**事件**指示（1 = 事件），所以要写 `1 - CNSR`，等价于 SAS `PROC LIFETEST` 的 `time aval * cnsr(1);`。
 :::
 

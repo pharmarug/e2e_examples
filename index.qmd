@@ -1,16 +1,16 @@
 ---
-title: "SAS → R 临床试验实战"
-subtitle: "SAS 程序员的 R 速成教程 · 基于 pharmaverse / NEST · 覆盖 SDTM → ADaM → TLG 全流程"
+title: "SAS ⇄ R 临床试验端到端案例"
+subtitle: "同一个任务，两套等价代码 · SAS 与 R (pharmaverse / NEST) 并排对照 · 覆盖 SDTM → ADaM → TLG 全流程"
 toc: true
 ---
 
 ## 前言
 
-本站专为正在参与 **R Pilot Study** 的 SAS 临床试验程序员设计，内容来自《SAS2R 临床试验实战教程》。教程以 Roche 开源的 **NEST** 框架和 **pharmaverse** 生态系统为核心工具，覆盖从 SDTM 映射、ADaM 推导到 TLG（Tables, Listings, Graphs）产出的完整临床数据分析流程。
+越来越多的临床编程团队采用 **SAS 与 R 混合（hybrid）** 的工作模式：有的环节用 SAS，有的环节用 R，两边的产出互相验证。本站收集了一组**端到端的临床试验案例**，展示同一个任务在 SAS 和 R 中的**等价实现**，覆盖从 SDTM 映射、ADaM 推导到 TLG（Tables, Listings, Graphs）产出的完整流程。
 
-你会发现 R 在临床试验领域已经形成了成熟的开源工具链：pharmaverse 社区汇集了 Roche、GSK、J&J、Atorus 等众多药企的贡献，其中 `admiral` 包已成为行业公认的 ADaM 开发标准工具。
+本站的目的不是把谁「迁移」到哪一边，而是说明：**两套代码在很多地方可以做到等价**，结果可以一一对照。熟悉 SAS 的读者可以借此理解 R，熟悉 R 的读者也可以借此读懂 SAS 程序；团队可以在两者之间平滑过渡、灵活组合。**用哪种工具，最终由你和你的团队根据项目需要来决定。**
 
-与普通 R 教程不同，本站**每一个示例都同时给出 SAS 和 R 代码**，它们完成的是同一件事 —— 你可以用熟悉的 SAS 写法作为「锚点」来理解 R。
+R 一侧以 Roche 开源的 **NEST** 框架和跨药企协作的 **pharmaverse** 生态为主要工具；SAS 一侧使用临床编程中常见的 DATA 步、PROC 和宏写法。每个示例的 SAS 和 R 代码都**真实运行**，两边的输出并排展示，方便核对。
 
 ### 什么是 NEST 和 pharmaverse
 
@@ -20,7 +20,7 @@ toc: true
 ::: {.callout-note appearance="simple" icon="false"}
 ## NEST
 
-**N**ovel **E**xploratory **S**tatistical **T**echniques —— Roche / Genentech 的 Insights Engineering 团队开源的 R 临床试验分析框架。核心组件包括 `teal`（交互式 Shiny 应用框架）、`tern`（统计分析函数）、`rtables`（表格引擎）、`rlistings`（列表引擎）、`chevron`（标准 TLG 模板）等。
+**N**ext-Generation **E**xploratory and **S**tandardized **T**ools —— Roche / Genentech 的 Insights Engineering 团队开源的 R 临床试验分析框架。核心组件包括 `teal`（交互式 Shiny 应用框架）、`tern`（统计分析函数）、`rtables`（表格引擎）、`rlistings`（列表引擎）、`chevron`（标准 TLG 模板）等。
 :::
 :::
 
@@ -34,7 +34,7 @@ toc: true
 
 :::
 
-本站将这两个生态系统有机结合，对标 SAS 的完整临床编程工作流：
+在 R 一侧，这两个生态系统组合起来，可以覆盖与 SAS 相同的完整临床编程工作流：
 
 ```{mermaid}
 flowchart LR
@@ -49,11 +49,11 @@ flowchart LR
 
 每个 SAS / R 对照示例都显示为一组标签页：
 
-- **并排对比 Side by side**（默认）：左边 SAS、右边 R，R 的运行结果显示在下方；
-- **SAS**：只看 SAS 代码；
+- **并排对比 Side by side**（默认）：左边 SAS、右边 R，两边的运行结果并排显示在下方；
+- **SAS**：只看 SAS 代码和运行结果；
 - **R**：只看 R 代码和运行结果。
 
-所有标签页在整个页面同步切换 —— 如果你只想专心看 R，点一次「R」即可。比如下面这个最小示例：
+所有标签页在整个页面同步切换 —— 如果你只想专心看其中一种语言，点一次「SAS」或「R」即可。比如下面这个最小示例：
 
 ```{r}
 #| label: setup
@@ -74,17 +74,17 @@ dm %>% count(ARM)
 ```
 :::
 
-本站所有 R 代码都基于 `pharmaversesdtm` / `pharmaverseadam` 中的 CDISC Pilot 示例数据**真实运行**，输出就是代码的执行结果，你可以直接复制到自己的 R 会话中重现。少数无法在本站运行的代码（需要磁盘文件、未安装的包或 Shiny 应用）会标注 `eval: false` 并在正文中说明。
+本站的 SAS 和 R 代码都基于 `pharmaversesdtm` / `pharmaverseadam` 中的 CDISC Pilot 示例数据**真实运行**（SAS 读取的是由同一份数据导出的 XPT 文件），输出就是代码的执行结果，你可以复制到自己的 SAS 或 R 会话中重现。少数无法在本站运行的代码（需要外部文件、未安装的包或 Shiny 应用）会在正文中说明。
 
 此外，页面中还有两类提示框：
 
 ::: {.callout-tip}
-## SAS 程序员提示
-绿色提示框是写给 SAS 程序员的「迁移经验」：SAS 和 R 在思路或行为上的关键差异。
+## SAS ⇄ R 对照提示
+绿色提示框总结 SAS 和 R 在思路或行为上的关键异同，帮助你在两套代码之间来回切换。
 :::
 
 ::: {.callout-note}
-蓝色提示框通常说明我们对原教程代码所做的修正（例如函数参数在新版本中已变化），以及背后的原因。
+蓝色提示框补充实现细节，例如函数参数在新版本中的变化、容易出错的写法及其原因。
 :::
 
 ## 内容概览
@@ -136,16 +136,16 @@ SDTM 数据质量检查、SUPPQUAL 合并、原始数据 → SDTM 映射、haven
 ::: {.card-body}
 ### [QC & 工作流](workflow/qc.qmd) {.unlisted}
 
-双人编程比对、完整的 SDTM → ADaM → TLG 工作流整合，以及 SAS → R 速查表。
+双人编程比对、SAS 与 R 混合工作模式、完整的 SDTM → ADaM → TLG 工作流整合，以及 SAS ⇄ R 对照速查表。
 :::
 :::
 :::
 
 :::
 
-### 原 30 天学习计划
+### 30 天学习计划
 
-原教程按 30 天编排，本站按主题重新组织，但内容一一对应：
+本站按主题组织，也可以按下面的 30 天计划循序学习：
 
 | 阶段 | 内容 | 本站章节 |
 |---|---|---|
@@ -155,13 +155,13 @@ SDTM 数据质量检查、SUPPQUAL 合并、原始数据 → SDTM 映射、haven
 | 第 4 周（Day 22–28） | 高级主题与完整工作流整合 | QC & 工作流 |
 | 最后冲刺（Day 29–30） | 模拟 CSR 级别的完整产出 | QC & 工作流 |
 
-每页副标题中的「Day N」标明了它对应原教程的哪一天，页面末尾的「练习任务」也来自原教程。
+每页副标题中的「Day N」标明了该页在 30 天计划中的位置，页面末尾的「练习任务」可用于巩固所学内容。
 
 ## 核心 R 包一览
 
 ::: {.pkg-table}
 
-| R 包 | SAS 等价物 | 用途 | 来源 |
+| R 包 | SAS 中的对应做法 | 用途 | 来源 |
 |---|---|---|---|
 | admiral | ADaM SAS 宏 | ADaM 数据集开发 | pharmaverse |
 | admiralonco | ADaM 肿瘤 SAS 宏 | 肿瘤 ADaM（ADRS / ADTTE 等） | pharmaverse |
@@ -181,4 +181,4 @@ SDTM 数据质量检查、SUPPQUAL 合并、原始数据 → SDTM 映射、haven
 
 :::
 
-准备好了吗？从 [环境搭建与第一个临床 R 脚本](getting-started/setup.qmd) 开始吧。
+准备好了吗？从 [环境搭建](getting-started/setup.qmd) 开始，或者直接跳到你关心的 SDTM / ADaM / TLG 案例。

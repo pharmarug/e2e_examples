@@ -69,7 +69,7 @@ ae_dm %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 R 的 join **不需要先排序**，这在临床编程中节省大量 `PROC SORT` 代码。另外，`select()` 可以在选列的同时改名，例如 `select(dm, USUBJID, TRT01A = ACTARM)`，相当于 SAS 的 `keep=` + `rename=` 数据集选项。
 :::
 
@@ -147,7 +147,7 @@ lb_wt %>%
 :::
 
 ::: {.callout-note}
-原教程写的是 `lb %>% inner_join(vs, by = c("USUBJID", "VISITNUM"))`。由于 LB 和 VS 在同一访视都有多条记录，这会产生多对多合并，行数爆炸，dplyr 也会给出 *many-to-many relationship* 警告。SAS 的 `MERGE` 在这种情况下同样会给出 *MERGE statement has more than one data set with repeats of BY values* 提示。`relationship = "many-to-one"` 相当于给合并加了一道断言。
+注意不要直接写 `lb %>% inner_join(vs, by = c("USUBJID", "VISITNUM"))`：由于 LB 和 VS 在同一访视都有多条记录，这会产生多对多合并，行数爆炸，dplyr 也会给出 *many-to-many relationship* 警告。SAS 的 `MERGE` 在这种情况下同样会给出 *MERGE statement has more than one data set with repeats of BY values* 提示。`relationship = "many-to-one"` 相当于给合并加了一道断言。
 :::
 
 ### 合并 SUPPQUAL
@@ -193,7 +193,7 @@ dm_supp %>%
 :::
 
 ::: {.callout-note}
-原教程的 `left_join(suppdm, by = c("USUBJID" = "USUBJID"))` 直接合并长表，会让每个受试者重复 6 行，并产生 `STUDYID.x` / `STUDYID.y` 这样的重名列。在实际项目中，推荐使用现成的 `metatools::combine_supp(dm, suppdm)`，它会同时处理 `IDVAR` / `IDVARVAL`（例如按 `AESEQ` 合并 SUPPAE）和变量标签，见 [SDTM 数据理解与预处理](../sdtm/explore.qmd)。
+如果用 `left_join(suppdm, by = c("USUBJID" = "USUBJID"))` 直接合并长表，会让每个受试者重复 6 行，并产生 `STUDYID.x` / `STUDYID.y` 这样的重名列。在实际项目中，推荐使用现成的 `metatools::combine_supp(dm, suppdm)`，它会同时处理 `IDVAR` / `IDVARVAL`（例如按 `AESEQ` 合并 SUPPAE）和变量标签，见 [SDTM 数据理解与预处理](../sdtm/explore.qmd)。
 :::
 
 ### anti_join：找不匹配的记录（QC）
@@ -268,11 +268,11 @@ head(vs_wide)
 :::
 
 ::: {.callout-note}
-原教程只用 `USUBJID + VISITNUM` 作为 BY 变量。CDISC Pilot 的血压和脉搏在同一访视测量了 3 个体位时间点（`VSTPTNUM`），所以键不唯一：SAS `PROC TRANSPOSE` 会报 *ID value occurs twice in the same BY group*，而 `pivot_wider()` 会给出警告并生成 list 列。加上 `VSTPTNUM` 后每个键唯一。
+只用 `USUBJID + VISITNUM` 作为 BY 变量是不够的。CDISC Pilot 的血压和脉搏在同一访视测量了 3 个体位时间点（`VSTPTNUM`），键不唯一：SAS `PROC TRANSPOSE` 会报 *ID value occurs twice in the same BY group*，而 `pivot_wider()` 会给出警告并生成 list 列。加上 `VSTPTNUM` 后每个键唯一。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `pivot_wider()` 的参数与 `PROC TRANSPOSE` 一一对应：`names_from` = `ID`，`values_from` = `VAR`，**没有出现在这两个参数中的列** = `BY`（且无需排序）。`names_prefix = "VAL_"` 相当于 `PREFIX=`。
 :::
 

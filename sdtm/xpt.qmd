@@ -156,7 +156,7 @@ attr(dm2$AGEGR1, "label")
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 R 中的标签只是一个「属性」，大多数 dplyr 操作会保留它，但 `mutate()` 新建的列没有标签，`rbind()` / 某些转换也可能丢失。所以不要依赖中途保留下来的标签 —— 在导出前用 `xportr_label()` 按规格书**统一**设置，这与 SAS 中在最后一个 DATA 步用 `ATTRIB` 统一设定是同一个思路。
 :::
 
@@ -249,15 +249,15 @@ attr(chk$TRTSDT, "format.sas")
 :::
 
 ::: {.callout-note}
-对原教程代码的修正：
+实现说明：
 
-- 原教程的 `type` 向量是 `c(rep("character", 6), rep("numeric", 1), "character", rep("character", 2))`，只有 10 个元素却有 11 个变量，而且把 `numeric` 放在了第 7 位（`TRT01A`），`AGE` 反而被标成字符型 —— `data.frame()` 会直接报错。这里按变量逐一对齐。
+- `type` 向量要与变量逐一对应。例如 `c(rep("character", 6), rep("numeric", 1), "character", rep("character", 2))` 只有 10 个元素却有 11 个变量，而且把 `numeric` 放在了第 7 位（`TRT01A`），`AGE` 反而被标成字符型 —— `data.frame()` 会直接报错。这里按变量逐一对齐。
 - 当前版本的 `xportr_write()` 已没有 `label =` 参数，数据集标签改用 `xportr_df_label()` 从数据集级规格设置。
 - `xportr_format()` 需要规格中有 `format` 列；用 `xportr_metadata()` 一次性指定规格和 `domain`，后续函数就不必重复传入。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `xportr` 确保导出的 XPT 文件符合 FDA / PMDA 电子提交的技术要求，包括 V5 格式、变量名和标签长度限制等。规格书中有而数据中没有的变量、类型不一致的变量，都会在控制台给出提示 —— 相当于把 SAS 中常写的「对照 specs 检查 ATTRIB」宏内置了。从 define.xml 读取规格的完整流程见 ADaM 章节的元数据驱动编程。
 :::
 

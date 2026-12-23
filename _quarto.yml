@@ -19,8 +19,8 @@ knitr:
       width: 110
 
 website:
-  title: "SAS → R 临床试验实战"
-  description: "SAS2R临床试验实战教程：SAS 与 R (pharmaverse / NEST) 代码并排对比"
+  title: "SAS ⇄ R 临床试验端到端案例"
+  description: "同一个临床编程任务的 SAS 与 R (pharmaverse / NEST) 等价实现，并排对照，覆盖 SDTM → ADaM → TLG"
   page-navigation: true
   search: true
   reader-mode: true
@@ -40,7 +40,7 @@ website:
       - text: QC & 工作流
         href: workflow/qc.qmd
     right:
-      - text: 联系我们
+      - text: 联系与贡献
         href: contact.qmd
   sidebar:
     style: docked
@@ -79,7 +79,7 @@ website:
           - workflow/qc.qmd
           - workflow/cheatsheet.qmd
       - href: contact.qmd
-        text: 联系我们 Contact
+        text: 联系与贡献 Contact
   page-footer:
     center: "Copyright © 2026 pharmarug · [Apache License 2.0](https://github.com/pharmarug/e2e_examples/blob/main/LICENSE)"
 

@@ -1,5 +1,5 @@
 ---
-title: "dplyr 数据操作 —— SAS DATA 步的 R 版"
+title: "dplyr 数据操作 —— 与 SAS DATA 步对照"
 subtitle: "Day 2 · filter / select / mutate / arrange / summarise"
 ---
 
@@ -124,8 +124,8 @@ dm_agegr %>% count(AGEGR1N, AGEGR1)
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
-`case_when()` 是 SAS 多重 `IF-THEN-ELSE` 的完美替代，在 ADaM 推导中大量使用。条件按顺序判断，第一个为 `TRUE` 的分支生效，与 `ELSE IF` 链一致。
+## SAS ⇄ R 对照提示
+`case_when()` 与 SAS 多重 `IF-THEN-ELSE` 一一对应，在 ADaM 推导中大量使用。条件按顺序判断，第一个为 `TRUE` 的分支生效，与 `ELSE IF` 链一致。
 :::
 
 ### 排序 (PROC SORT)
@@ -188,7 +188,7 @@ vs %>%
 :::
 
 ::: {.callout-note}
-SDTM 的 VS 域本身不包含 `ARM`，所以需要先从 DM 合并处理组信息（原教程代码直接 `group_by(ARM)` 会报错）。合并的细节见下一节 [数据合并与重塑](merge-reshape.qmd)。
+SDTM 的 VS 域本身不包含 `ARM`，所以需要先从 DM 合并处理组信息（直接 `group_by(ARM)` 会报错）。合并的细节见下一节 [数据合并与重塑](merge-reshape.qmd)。
 :::
 
 ## 练习任务

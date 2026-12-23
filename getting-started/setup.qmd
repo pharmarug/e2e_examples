@@ -129,7 +129,7 @@ lb <- pharmaversesdtm::lb   # Lab Results
 ```
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `pharmaversesdtm` 自带 CDISC Pilot SDTM 数据，不需要自己准备测试数据。真实项目中，用 `haven::read_xpt()` / `haven::read_sas()` 读取 SAS 数据集，见 [SAS 数据集与 XPT](../sdtm/xpt.qmd)。
 :::
 
@@ -300,7 +300,7 @@ adsl %>% count(TRT01P, AGEGR1)
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 中 `. < age < 65` 用来排除缺失值；R 的 `case_when()` 中 `NA < 65` 的结果是 `NA`（不是 `TRUE`），因此缺失年龄自然落入「未匹配」分支，得到 `NA`，不需要额外写缺失判断。
 :::
 
@@ -339,4 +339,4 @@ sessionInfo()   # R 版本、操作系统、已加载包的版本
 4. 用 `haven::read_sas()` 读取一个真实 SAS 数据集（如果有的话）。
 5. 按规范重写 Day 1–6 的练习代码，加入头部信息和注释。
 6. 用 `renv` 初始化项目包管理。
-7. 回顾：列出 SAS → R 的 10 个核心对应关系。
+7. 回顾：列出 SAS ⇄ R 的 10 个核心对应关系。

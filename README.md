@@ -1,6 +1,8 @@
-# SAS → R 临床试验实战 (Quarto website)
+# SAS ⇄ R 临床试验端到端案例 (Quarto website)
 
-A pharmaverse/examples-style website built from 《SAS2R临床试验实战教程》.
+End-to-end clinical trial examples showing equivalent SAS and R (pharmaverse / NEST)
+code for the same task, side by side. The aim is not a one-way migration but to
+support hybrid SAS + R workflows: the tool choice stays with the user.
 Every example shows the **SAS** and **R (pharmaverse / NEST)** code that do the
 same work, in tabs: **并排对比 Side by side | SAS | R**.
 

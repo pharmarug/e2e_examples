@@ -138,11 +138,11 @@ build_table(lyt, adae, alt_counts_df = adsl)
 :::
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 易错点：分母与表名
 
 1. **分母**：`count_patients_with_event()` 的 `denom` 默认是 `"n"`（当前列在 *ADAE* 中出现的受试者数），即使传入了 `alt_counts_df = adsl`，百分比仍会以 ADAE 中的人数为分母（例如 Placebo 组会显示 `65 (94.2%)` 而非正确的 `65 (75.6%)`）。`alt_counts_df` 只决定列标题中的 `(N=xx)`。要让分母 = ADSL 人数，必须加 `denom = "N_col"`。
 2. 多次调用同一分析函数且 `vars` 相同（都是 `USUBJID`）时，需要给出不同的 `table_names`，否则会报 “duplicate table names” 错误。
-3. 原教程的 “Any SAE / AE Leading to Death” 未限制 `TRTEMFL == "Y"`；这里所有行都限定为治疗中出现的 AE (TEAE)。
+3. 所有行（包括 “Any SAE / AE Leading to Death”）都限定 `TRTEMFL == "Y"`，即只统计治疗中出现的 AE (TEAE)。
 :::
 
 ### 方法二：`count_patients_with_flags()`（TLG Catalog AET01 写法）
@@ -264,7 +264,7 @@ basic_table(show_colcounts = TRUE) %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 `alt_counts_df = adsl` 相当于 SAS 中单独算出的 Big N 数据集 / 宏变量 `&n1-&n3`；`denom = "N_col"` 则相当于在 DATA 步里写 `pct = n / bign * 100`。两者配合，就不必再手动合并分母。
 :::
 
@@ -548,9 +548,9 @@ tbl_soc
 :::
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 实现说明：SOC/PT 统计与排序
 
-- 原教程在 PT 层使用了 `analyze_num_patients(var = "USUBJID", ...)`，并带有不存在的参数组合（标签字符串也未闭合）。`analyze_num_patients()` 统计的是**同一个** `USUBJID` 的去重人数，并不会按 PT 拆分；PT 层的正确函数是 `count_occurrences("AEDECOD")`，它按 PT 统计去重受试者数，分母默认取列总数 N（即 `alt_counts_df` 的人数）。
+- PT 层不要用 `analyze_num_patients(var = "USUBJID", ...)`：它统计的是**同一个** `USUBJID` 的去重人数，并不会按 PT 拆分；PT 层的正确函数是 `count_occurrences("AEDECOD")`，它按 PT 统计去重受试者数，分母默认取列总数 N（即 `alt_counts_df` 的人数）。
 - 按发生率排序用 `sort_at_path()`：SOC 层用 `cont_n_allcols`（SOC 汇总行在所有列的人数之和），PT 层用 `score_occurrences`。这对应 SAS 中先算排序变量、再 `PROC SORT ... DESCENDING`。
 - “发生率 ≥ 5%” 用 `prune_table(keep_rows(has_fraction_in_any_col(...)))` 在**建表后**筛选，SOC 汇总行仍基于全部 PT 计算，与 SAS 中先算 SOC 合计、再用 `HAVING` 筛选 PT 的做法一致。
 :::

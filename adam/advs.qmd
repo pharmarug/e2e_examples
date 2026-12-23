@@ -93,8 +93,8 @@ advs %>% count(PARAMN, PARAMCD, PARAM)
 :::
 
 ::: {.callout-note}
-## 与原教程的差异
-原教程直接 `PARAM = VSTEST`，并用 `AVALC = VSSTRESC`、`AVALU = VSSTRESU`。ADaM 要求 `PARAM` 唯一描述一个分析参数（通常包含单位），且 `PARAMCD` 与 `PARAM` 一一对应。由于部分记录的结果缺失（`VSSTRESU` 也为缺失），用 `paste0(VSTEST, " (", VSSTRESU, ")")` 会得到 `"... (NA)"` 这样的第二个 PARAM，所以改为查找表。`AVALC` 对数值型参数没有额外信息，按 admiral 模板不映射。
+## 实现说明
+这里没有直接写 `PARAM = VSTEST`、`AVALC = VSSTRESC`、`AVALU = VSSTRESU`。ADaM 要求 `PARAM` 唯一描述一个分析参数（通常包含单位），且 `PARAMCD` 与 `PARAM` 一一对应。由于部分记录的结果缺失（`VSSTRESU` 也为缺失），用 `paste0(VSTEST, " (", VSSTRESU, ")")` 会得到 `"... (NA)"` 这样的第二个 PARAM，所以用查找表生成 PARAM。`AVALC` 对数值型参数没有额外信息，按 admiral 模板不映射。
 :::
 
 ## Step 2: 分析日期 ADT / ADY
@@ -175,8 +175,8 @@ advs %>% count(VISITNUM, VISIT, AVISITN, AVISIT) %>% head(8)
 :::
 
 ::: {.callout-note}
-## 与原教程的差异
-原教程按 `VISITNUM == 3 ~ "Week 2"`、`VISITNUM == 5 ~ "Week 4"` 等硬编码映射，与 pharmaversesdtm 实际的访视编号不符（这份数据里 `VISITNUM = 3` 是 `BASELINE`，`4` 才是 `WEEK 2`），并且 `TRUE ~ paste("Visit", VISITNUM)` 会把筛选期和非计划访视也当作分析访视。这里改为根据 `VISIT` 文本推导。
+## 易错点
+不要按 `VISITNUM == 3 ~ "Week 2"`、`VISITNUM == 5 ~ "Week 4"` 等方式硬编码映射：这与 pharmaversesdtm 实际的访视编号不符（这份数据里 `VISITNUM = 3` 是 `BASELINE`，`4` 才是 `WEEK 2`），而且 `TRUE ~ paste("Visit", VISITNUM)` 会把筛选期和非计划访视也当作分析访视。这里根据 `VISIT` 文本推导。
 :::
 
 ## Step 4: 基线标志 ABLFL 与基线值 BASE（关键步骤）
@@ -264,8 +264,8 @@ advs %>%
 :::
 
 ::: {.callout-note}
-## 与原教程的差异
-原教程 `derive_var_extreme_flag(..., filter = ADT <= TRTSDT)` 中的 `filter` 参数在 admiral 1.x 中已不存在（早期版本中已弃用并移除）。现在要「只在部分记录中选基线」，需要用 `restrict_derivation(derivation = derive_var_extreme_flag, args = params(...), filter = ...)`。另外分组中加入了 `ATPTN`，否则同一访视的三个体位测量只会有一条被选为基线。
+## API 说明（admiral 1.x）
+`derive_var_extreme_flag(..., filter = ADT <= TRTSDT)` 这种写法中的 `filter` 参数在 admiral 1.x 中已不存在（早期版本中已弃用并移除）。现在要「只在部分记录中选基线」，需要用 `restrict_derivation(derivation = derive_var_extreme_flag, args = params(...), filter = ...)`。另外分组中加入了 `ATPTN`，否则同一访视的三个体位测量只会有一条被选为基线。
 :::
 
 ## Step 5: 变化值 CHG / PCHG
@@ -315,13 +315,13 @@ advs %>%
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
-`derive_var_base()` + `derive_var_chg()` + `derive_var_pchg()` 是 BDS 的核心三件套，对标 SAS 中用 `RETAIN` / `LAST.` / 合并回原数据集的基线推导。`derive_var_pchg()` 在 `BASE = 0` 时会返回 `NA`，不会像 SAS 那样在日志中出现 "Division by zero" 的 NOTE。原教程对全部记录计算 CHG；按 admiral 模板，基线及基线前记录是否填写 CHG 由申办方决定，这里只对基线后访视计算。
+## SAS ⇄ R 对照提示
+`derive_var_base()` + `derive_var_chg()` + `derive_var_pchg()` 是 BDS 的核心三件套，对标 SAS 中用 `RETAIN` / `LAST.` / 合并回原数据集的基线推导。`derive_var_pchg()` 在 `BASE = 0` 时会返回 `NA`，不会像 SAS 那样在日志中出现 "Division by zero" 的 NOTE。CHG 也可以对全部记录计算；按 admiral 模板，基线及基线前记录是否填写 CHG 由申办方决定，这里只对基线后访视计算。
 :::
 
 ## Step 6: 分析标志 ANL01FL
 
-原教程把 `ANL01FL` 简化为全部 `"Y"`。实际中常用的规则是：每个参数 × 分析访视 × 时间点，如果同一个访视窗口内有多条记录，只保留**最后一条**用于分析。
+`ANL01FL` 不宜简单地全部设为 `"Y"`。实际中常用的规则是：每个参数 × 分析访视 × 时间点，如果同一个访视窗口内有多条记录，只保留**最后一条**用于分析。
 
 ::: {.sas-r}
 ```sas

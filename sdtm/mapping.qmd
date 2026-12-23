@@ -152,15 +152,15 @@ sdtm_dm
 :::
 
 ::: {.callout-note}
-与原教程代码相比，这里做了三处修正：
+实现时有三处需要注意：
 
-1. **AGE**：原教程用 `Sys.Date()` 计算年龄，结果随运行日期变化，同一程序今天和明年跑出的 SDTM 不一样，无法通过 QC 和审计。这里改为知情同意日（`RFICDTC`）时的周岁年龄；也有申办方使用 `RFSTDTC`，以 SAP / 映射规格为准。`time_length(interval(...), "years")` 按日历计算，与 SAS `INTCK('YEAR', ..., 'C')` 的「已满周岁」结果一致，避免了 `/ 365.25` 带来的边界误差。
+1. **AGE**：不要用 `Sys.Date()` 计算年龄，否则结果随运行日期变化，同一程序今天和明年跑出的 SDTM 不一样，无法通过 QC 和审计。这里用知情同意日（`RFICDTC`）时的周岁年龄；也有申办方使用 `RFSTDTC`，以 SAP / 映射规格为准。`time_length(interval(...), "years")` 按日历计算，与 SAS `INTCK('YEAR', ..., 'C')` 的「已满周岁」结果一致，避免了 `/ 365.25` 带来的边界误差。
 2. **RFXSTDTC** 是首次给药日期（通常来自 EX 域），不应等于随机日期，这里加入了 `first_dose_dt`。
-3. **DMDY**：SDTM 研究日没有第 0 天。原教程 `DMDTC - RFSTDTC + 1` 对于参考日之前的日期（如知情同意日早于随机日）会少算 1 天，应为 `DMDTC - RFSTDTC`。
+3. **DMDY**：SDTM 研究日没有第 0 天。若一律用 `DMDTC - RFSTDTC + 1`，对于参考日之前的日期（如知情同意日早于随机日）会少算 1 天，应为 `DMDTC - RFSTDTC`。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 的 `RETAIN` + `KEEP` 用于控制变量顺序；R 中 `select()` 同时完成「保留」和「排序」两件事。变量长度和标签在 R 中不需要在映射时声明，可以在最后导出 XPT 时由 `xportr` 根据规格统一设置，见 [SAS 数据集与 XPT](xpt.qmd)。
 :::
 
@@ -369,7 +369,7 @@ ae <-
 ```
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 sdtm.oak 相当于把公司内部的「SDTM 映射宏库」标准化、开源化：一个算法函数 ≈ 一个通用映射宏。它目前仍在快速开发中，但核心理念已稳定。即使暂时不用 sdtm.oak，用 dplyr 手写映射（如上文）也完全可以产出合规的 SDTM 数据集。
 :::
 

@@ -355,9 +355,9 @@ build_table(lyt_vs, advs_f, alt_counts_df = adsl)
 :::
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 注意事项：分析记录与访视顺序
 
-- 原教程直接用 `advs %>% filter(!is.na(CHG))` 建表。pharmaverseadam 的 ADVS 每个访视有多个体位时间点 (`ATPT`) 和推导记录 (`DTYPE = "LOV"/"AVERAGE"`)，不加筛选会把同一受试者同一访视的多条记录都计入 n。生产代码必须先选定分析记录（`ATPT`、`DTYPE` 或 `ANL01FL`）。
+- 不能直接用 `advs %>% filter(!is.na(CHG))` 建表。pharmaverseadam 的 ADVS 每个访视有多个体位时间点 (`ATPT`) 和推导记录 (`DTYPE = "LOV"/"AVERAGE"`)，不加筛选会把同一受试者同一访视的多条记录都计入 n。生产代码必须先选定分析记录（`ATPT`、`DTYPE` 或 `ANL01FL`）。
 - `AVISIT` 是字符型，默认按字母排序（`Week 12` 会排在 `Week 2` 之前）。用 `factor(..., levels = ...)` 指定顺序，等同于 SAS 中按 `AVISITN` 排序。
 - 加 `alt_counts_df = adsl`，列标题的 `(N=xx)` 才是受试者数，而不是 ADVS 的记录数。
 :::
@@ -696,17 +696,17 @@ build_table(lyt_tte_ex, adtte_ex)
 ```
 
 ::: {.callout-note}
-## 相对原教程的修正
+## 实现说明：TTE 汇总表
 
-- 原教程用 `analyze_vars("is_event", .stats = "count_fraction")` 统计事件数；`analyze_vars()` 对逻辑变量会同时列出 `TRUE` 和 `FALSE` 两行。TLG Catalog (TTET01) 的写法是 `count_values("is_event", values = TRUE)`，只显示事件行。
-- 原教程把 `adtte_os` 的准备代码写在 `build_table()` 之前但在 layout 之后，并使用了 `adtte`/`TRT01A`；`adtte_onco` 中没有 `TRT01A`，应使用 `ARM`。
-- `coxph_pairwise()` 默认的 p 值是 Wald 检验；要得到原教程想要的 **Log-rank p 值**，需设 `control = control_coxph(pval_method = "log-rank")`。
-- 原教程缺少固定时间点生存率，这里补充了 `surv_timepoint()`（对应 SAS `PROC LIFETEST ... TIMELIST=`）。
+- 事件数不宜用 `analyze_vars("is_event", .stats = "count_fraction")` 统计：`analyze_vars()` 对逻辑变量会同时列出 `TRUE` 和 `FALSE` 两行。TLG Catalog (TTET01) 的写法是 `count_values("is_event", values = TRUE)`，只显示事件行。
+- `adtte_os` 的数据准备放在 layout 之前；`adtte_onco` 中没有 `TRT01A`，组别变量应使用 `ARM`。
+- `coxph_pairwise()` 默认的 p 值是 Wald 检验；要得到 **Log-rank p 值**，需设 `control = control_coxph(pval_method = "log-rank")`。
+- 固定时间点生存率用 `surv_timepoint()` 添加（对应 SAS `PROC LIFETEST ... TIMELIST=`）。
 - `split_cols_by(..., ref_group = )` 指定参考组后，HR 与差值都按 “各组 vs 参考组” 计算，相当于 SAS `CLASS arm(ref='Placebo')`。
 :::
 
 ::: {.callout-tip}
-## SAS 程序员提示
+## SAS ⇄ R 对照提示
 SAS 中要拼出一张 TTE 表，通常需要 `PROC LIFETEST` + `PROC PHREG` + 多个 `ODS OUTPUT` 数据集 + 一长串 DATA 步合并与格式化。rtables 中每一块统计量就是 layout 里的一行函数调用，结果自动对齐到各列；如果要做分层分析，只需给 `coxph_pairwise()` 加 `strata = c("STRATA1")`（对应 PHREG 的 `STRATA` 语句）。
 :::
 
