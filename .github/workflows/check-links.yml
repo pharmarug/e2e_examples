@@ -1,0 +1,52 @@
+name: Check links
+
+# Renders the site and checks every link in it (external URLs and links
+# between pages / to images). Runs on pushes and PRs, plus once a week so
+# links that break later (moved docs sites etc.) are caught too.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * 1"   # Mondays 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
+      # R code is not executed: results come from the committed _freeze/
+      - name: Render site
+        uses: quarto-dev/quarto-actions/render@v2
+
+      - name: Restore link-check cache
+        uses: actions/cache@v6
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.sha }}
+          restore-keys: lychee-
+
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          args: >-
+            --config lychee.toml
+            --root-dir ${{ github.workspace }}/_site
+            --exclude-path _site/site_libs
+            --no-progress
+            '_site/**/*.html'
+          fail: true
+          jobSummary: true
+        env:
+          # authenticated requests avoid GitHub rate limits on github.com links
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

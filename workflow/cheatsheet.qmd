@@ -111,7 +111,7 @@ subtitle: "Day 28–30 · 速查表 · 关键资源 · 综合实战项目产出�
 - **insightsengineering GitHub** —— NEST / teal / tern / rtables：<https://github.com/insightsengineering>
 - **admiral 官网** —— ADaM 开发完整文档和模板：<https://pharmaverse.github.io/admiral/>
 - **TLG Catalog** —— 标准表格 / 图形 / 列表代码库：<https://insightsengineering.github.io/tlg-catalog/>
-- **rtables 文档**：<https://insightsengineering.github.io/rtables/>
+- **rtables 文档**：<https://pharmaverse.github.io/rtables/>
 - **chevron 文档**：<https://insightsengineering.github.io/chevron/>
 - **CDISC Pilot 数据**：<https://github.com/cdisc-org/sdtm-adam-pilot-project>
 - **R/Pharma Conference**：<https://rinpharma.com>
